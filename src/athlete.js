@@ -25,17 +25,9 @@ export class Athlete extends T.Group {
     this.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true})
   }
   pose(j,firstPerson) {
-    const {seat,glide,landing,stand,crash,ski,torso,head,roll,shin,knee,telemark,flex,heel,
+    const {seat,glide,landing,stand,release,ski,torso,head,roll,shin,knee,telemark,flex,heel,
       spread,halfStance,crossing,plough,arms,rotate,drive}=posture(j)
     this.position.set(j.x,j.y+.017-.01*landing+.004*plough,0)
-    // The feet lag the centre of mass during extension, then sweep back
-    // under the jumper as the hips flex. The boots rotate about the toes.
-    const leg=.45*Math.sqrt(1-((halfStance-.096)*glide/.9)**2)
-    const hip=ankleAt(heel).applyAxisAngle(Z,ski)
-      .add(along(ski+shin,leg))
-      .add(along(ski+shin+Math.PI-knee,leg))
-    hip.lerp(V(-.35,.69,0),seat)
-    hip.lerp(V(-.012*telemark-.102*flex-.09*plough,.818-.18*flex+.169*stand-.51*crash-.097*plough,0),landing)
     for(const p of this.limbs) {
       const {s}=p
       const forward=s===j.frontFoot
@@ -49,7 +41,7 @@ export class Athlete extends T.Group {
       const angle=mix(ski,Math.atan(j.h.grade(under+.34*Math.cos(ski))),load)
       foot.y=mix(foot.y,j.h.ground(under)-j.h.ground(j.x),load)
       if(forward)foot.y+=.043*crossing
-      const uneven=s*glide*(.085*j.balance+.011*j.gust)
+      const uneven=s*glide*(.044*j.balance+.011*j.gust)
       p.ski.position.copy(foot)
       p.ski.rotation.set(j.balance*.25*glide-s*(.21*glide+.17*plough),-s*spread+uneven,angle+uneven,'ZYX')
       p.flexSki(j,foot)
@@ -57,10 +49,37 @@ export class Athlete extends T.Group {
       p.boot.rotation.z=-lift
       p.ankle=ankleAt(lift).applyQuaternion(p.ski.quaternion).add(foot)
     }
-    // Project the pelvis into the reach of both legs before solving knees.
+    // Work from the actual ankle positions after the boots have pivoted
+    // and the skis have opened. Estimating from the binding centres leaves
+    // slack in the legs, even with a fully extended knee in the pose.
+    const legSpan=.9*Math.sin(knee/2)
+    const legAngle=ski+shin+(Math.PI-knee)/2
+    const hip=V()
+    for(const {ankle,s} of this.limbs){
+      const span=Math.sqrt(Math.max(0,legSpan**2-(ankle.z-.096*s)**2))
+      hip.add(ankle).add(along(legAngle,span))
+    }
+    hip.multiplyScalar(.5)
+    hip.z=0
+    hip.lerp(V(-.35,.69,0),seat)
+    // A tilted ski can move one ankle a little farther away than the
+    // other. While airborne, move that ski with its boot, about the hip.
+    const free=release*(1-landing)*clamp(j.clearance/.35)
+    if(free>0)for(const p of this.limbs){
+      const delta=hip.clone().sub(p.ankle)
+      const span=Math.sqrt(Math.max(0,legSpan**2-(p.ankle.z-.096*p.s)**2))
+      delta.z=0
+      delta.multiplyScalar(free*(1-span/Math.max(.001,delta.length())))
+      p.ski.position.add(delta)
+      p.ankle.add(delta)
+    }
+    // Centre weight over the bindings. Keep the pelvis up and let the
+    // knees absorb the impulse even when the landing costs all style points.
+    const height=.883-.063*telemark-.144*flex+.109*stand-.09*plough
+    hip.lerp(V(-.022*telemark-.061*flex-.085*plough,height,0),landing)
     for(const p of this.limbs){
       const {x,y,z}=p.ankle
-      const reach=Math.sqrt(.898**2-(z-p.s*.096)**2)
+      const reach=Math.sqrt(.8998**2-(z-p.s*.096)**2)
       const distance=Math.hypot(hip.x-x,hip.y-y)
       if(distance>reach)hip.lerp(V(x,y,0),1-reach/distance)
     }

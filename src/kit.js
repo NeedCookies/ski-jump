@@ -208,13 +208,14 @@ export function blade(ski){
   return (j,foot)=>{
     const ramp=j.phase==='ready'||j.phase==='run'
     const contact=j.phase==='air'?clamp(1-j.clearance/.24):1
+    const base=ramp?j.y:j.h.ground(j.x)
     tangent.set(1,0,0).applyQuaternion(ski.quaternion)
     normal.set(0,1,0).applyQuaternion(ski.quaternion)
     for(let i=0;i<rows.length;i+=8){
       const d=rows[i][0],x=j.x+foot.x+d*tangent.x
       const ground=ramp?j.h.inrun(x):j.h.ground(x)
       const grade=ramp?j.h.runGrade(x):j.h.grade(x)
-      const delta=(ground-j.y-foot.y-d*tangent.y)/(normal.y-grade*normal.x)
+      const delta=(ground-base-foot.y-d*tangent.y)/(normal.y-grade*normal.x)
       const bend=contact*clamp(delta,-.018,ramp?.136:.108)
       for(let k=i;k<i+8;k++)p.setY(k,rows[k][1]+bend)
     }

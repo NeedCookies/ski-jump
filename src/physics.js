@@ -84,12 +84,19 @@ export class Jump {
     const v = this.vy - this.h.grade(this.x)*this.vx
     return (v + Math.sqrt(v*v + 16*this.clearance)) / 8
   }
+  // Time spent opening up for landing. A premature click must not make
+  // the jumper stand upright or lock the mouse high above the slope.
+  get preparation() {
+    if(this.landing===null)return 0
+    const elapsed=this.air+this.runout-this.landing
+    return this.phase==='air' ? Math.max(0,Math.min(elapsed,.32-this.untilLand)) : elapsed
+  }
   start() {
     if (this.phase === 'ready') this.phase = 'run'
   }
   press(side) {
     if (this.phase === 'run') this[side] ??= this.time
-    else if (this.phase === 'air' && this.air > .22 && this.landing === null) {
+    else if (this.phase === 'air' && this.air > .22 && this.landing === null && this.untilLand<.62) {
       this.landing=this.air
       this.frontFoot=side==='left'?-1:1
     }
@@ -99,7 +106,7 @@ export class Jump {
     this.steer(dy*.006*sensitivity/100,dx*.004*sensitivity/100)
   }
   steer(forward, right) {
-    if (this.phase !== 'air' || this.landing !== null) return
+    if (this.phase !== 'air' || this.preparation>0) return
     this.target = clamp(this.target + forward, -.65, 1.25)
     this.balance = clamp(this.balance + right, -1, 1)
   }
@@ -128,6 +135,7 @@ export class Jump {
     const impulse=(this.h.k===10?1.67:2.24+.80*clamp((this.h.k-20)/20))*this.quality
     this.vx=v*Math.cos(table)-impulse*Math.sin(table)
     this.vy=v*Math.sin(table)+impulse*Math.cos(table)
+    this.releaseDrive=(this.leg(l).extension+this.leg(r).extension)*.5
     this.pitchRate=2.7*this.quality-.82
     this.target=.12*this.quality-.09
     this.pushLeft=a
@@ -160,7 +168,7 @@ export class Jump {
       const trim=this.skiAngle+(freeTrim-this.skiAngle)*clamp((this.x-.48)/.69)
       this.skiRate+=((trim-this.skiAngle)*(215+60*pressure)-this.skiRate*23)*dt
       this.skiAngle+=this.skiRate*dt
-      const open=this.air>.068 ? Math.sqrt(this.quality) : 0
+      const open=this.air>.068 ? .8+.2*this.quality : 0
       this.openRate+=((open-this.opening)*236-22*this.openRate)*dt
       this.opening+=this.openRate*dt
       this.pitchRate+=((this.target-this.pitch)*434-this.pitchRate*28+pressure*(3*this.gust-5*this.error))*dt
@@ -169,7 +177,7 @@ export class Jump {
       const form = this.efficiency
       this.average += (form-this.average)*dt/this.air
       const dx = this.vx + this.wind, dy = this.vy, v = Math.hypot(dx,dy)
-      const flare = this.landing===null ? 0 : clamp((this.air-this.landing)/.22)
+      const flare = clamp(this.preparation/.22)
       const opening=this.opening
       const angle=this.skiAngle-path
       const area=(.74+.26*opening+opening*(this.spread-1)*.24)*Math.exp(-3.2*(angle-.39)**2)
@@ -191,22 +199,24 @@ export class Jump {
         this.speed=(this.vx+m*this.vy)/norm
         this.distance = Math.round(h.distance(this.x)*2)/2
         const lead = this.landing === null ? 0 : this.air-this.landing
-        this.fall = Math.abs(this.balance) > .50 || Math.abs(this.error) > .77 || lead > .83 || (lead<.04 && this.impact>7.6)
-        this.telemark = !this.fall && lead >= .07 && lead <= .48
+        // A loss of balance invalidates a record. The athlete can still
+        // absorb it on parallel skis and ride out the whole transition.
+        this.unstable = Math.abs(this.balance) > .50 || Math.abs(this.error) > .77 || (lead<.04 && this.impact>7.6)
+        this.telemark = !this.unstable && lead >= .07 && lead <= .48
         // Combine the normal impact speed with how much time the legs had
         // to absorb it. A hard, unbalanced touchdown can pull the tips across.
         const late=1-smooth((lead-.045)/.17)
         this.hardness=clamp(.47*(this.impact-2.6)/5+.67*late+.46*Math.abs(this.balance))
-        this.crossing=this.fall ? 0 : smooth((this.hardness-.62)/.28)
-        const landingScore=this.fall ? 0 : (this.telemark ? 7 : 3)-1.5*this.crossing
+        this.crossing=!this.telemark ? 0 : smooth((this.hardness-.62)/.28)
+        const landingScore=this.unstable ? 0 : (this.telemark ? 7 : 3)-1.5*this.crossing
         this.style=Math.round(10*(5*this.quality+8*this.average+landingScore))/10
         this.phase = 'out'
       } else this.distance = h.distance(this.x)
     } else {
       this.runout += dt
       const m=h.grade(this.x)
-      if (!this.fall && this.x>=h.flatX) this.flatTime+=dt
-      const brake=this.fall ? 23 : .32+(4.5+.047*h.k)*this.plough
+      if (this.x>=h.flatX) this.flatTime+=dt
+      const brake=.32+(4.5+.047*h.k)*this.plough
       this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))
       this.x += this.speed*dt / Math.hypot(1,h.grade(this.x))
       this.y = h.ground(this.x)

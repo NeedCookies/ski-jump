@@ -125,7 +125,7 @@ test('К-10 — ранний, поздний и пропущенный толч�
   const early=takeoff(10,1.2,1,.28)
   const missed=takeoff(10,1.2,1,0)
   for(const j of [clean,late,early,missed])while(j.air<.31)j.tick()
-  assert.ok(posture(clean).knee>posture(late).knee+.3)
+  assert.ok(posture(clean).knee>3 && posture(late).knee>3 && posture(missed).knee>3)
   assert.ok(posture(late).spread>posture(missed).spread)
   for(const j of [clean,late,early,missed])land(j)
   assert.ok(clean.distance-late.distance>=2 && clean.distance-early.distance>=2)
