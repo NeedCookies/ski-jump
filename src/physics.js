@@ -1,0 +1,217 @@
+export const hills = [10, 20, 30, 50, 70, 90]
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const step = 1 / 120
+const g = 9.81
+export const smooth = t => clamp(t)**2*(3-2*clamp(t))
+
+// Coordinates in metres, with the origin on the lip. Both profiles have continuous tangents.
+export class Hill {
+  constructor(k) {
+    this.k = k
+    this.retro = k > 50
+    this.length = k===10 ? 10.4 : k * .55 + 1.4
+    // K20 and K30 use different inruns but share a continuous landing slope.
+    this.landingScale = k===20 || k===30 ? 25 : k
+    this.flatX = 1.45*this.landingScale
+    this.drop = .38 + .015 * this.landingScale
+    this.width = 3.2 + k * .083
+    this.transition = this.landingScale * .46
+    this.pitch = k===10 ? .225 : .44 + k * .001
+    // Integrate along the landing slope so the red line is K metres down the hill.
+    this.metres = [0]
+    for (let i = 1; i <= 20 * (k * 1.8 + 50); i++) {
+      this.metres.push(this.metres[i-1] + Math.hypot(1, this.grade((i-.5)/20)) / 20)
+    }
+  }
+  inrun(x) {
+    const d = -x, flat = this.length * .085, r = this.length * .46 - 2*flat
+    const u = Math.max(0, d-flat)
+    return .15*d + this.pitch * (u > r ? u - r/2 : u*u/(2*r))
+  }
+  runGrade(x) {
+    return -.15 - this.pitch * clamp((-x / this.length - .085) / .29)
+  }
+  grade(x) {
+    if(x>=this.flatX) return 0
+    return -.28 - .39 * clamp(x / this.transition) + .67 * clamp((x / this.landingScale - .89) / .56)
+  }
+  ground(x) {
+    const t = this.transition
+    const u = clamp(x - .89*this.landingScale, 0, .56*this.landingScale)
+    return -this.drop - .28*Math.min(x,this.flatX) - .39 * (x < t ? x*x/(2*t) : Math.min(x,this.flatX)-t/2)
+      + .67 * u*u / (1.12*this.landingScale)
+  }
+  distance(x) {
+    const i = Math.floor(Math.max(x,0)*20)
+    return (this.metres[i] ?? this.metres.at(-1)) + (20*x-i)/20 * Math.hypot(1,this.grade(x))
+  }
+  atDistance(m) {
+    return this.metres.findIndex(d => d >= m) / 20
+  }
+}
+
+export class Jump {
+  constructor(hill, wind = 1.2, spread = 1) {
+    this.h = hill
+    this.wind = wind
+    this.spread = spread
+    this.frontFoot = 1
+    this.skiAngle=Math.atan(hill.runGrade(0))
+    this.skiRate=this.opening=this.openRate=this.gust=0
+    this.flatTime = this.stopped = this.hardness = this.crossing = 0
+    this.phase = 'ready'
+    this.x = -hill.length
+    this.y = hill.inrun(this.x)
+    this.time = this.speed = this.vx = this.vy = this.air = this.runout = 0
+    this.pitchRate = this.impact = this.balance = this.pitch = this.target = this.quality = this.average = 0
+    this.left = this.right = this.landing = null
+    this.clearance = this.distance = 0
+  }
+  get remaining() { return -this.x / Math.max(this.speed, .01) }
+  // Positive wind is a headwind. Dynamic air pressure and a well-timed
+  // take-off help the jumper keep the ski plane close to the body.
+  get support() { return clamp(.31+.15*this.wind+.35*this.quality-.2*Math.abs(this.balance)) }
+  get halfV() {
+    const base=this.h.k===10 ? .228 : .267
+    return base*this.spread*(.81+.22*this.quality+.09*this.support)
+  }
+  get plough() { return smooth((this.flatTime-.65)/.46)*(1-smooth(this.stopped/.42)) }
+  get optimal() { return .30+.16*clamp(-this.vy/Math.max(1,this.vx))+.045*this.wind+.11*this.gust }
+  get error() { return this.pitch - this.optimal }
+  get efficiency() { return Math.exp(-5.8*this.error**2 - 4.5*this.balance**2) }
+  get untilLand() {
+    // Relative closing speed and remaining height give a short-range landing cue.
+    const v = this.vy - this.h.grade(this.x)*this.vx
+    return (v + Math.sqrt(v*v + 16*this.clearance)) / 8
+  }
+  start() {
+    if (this.phase === 'ready') this.phase = 'run'
+  }
+  press(side) {
+    if (this.phase === 'run') this[side] ??= this.time
+    else if (this.phase === 'air' && this.air > .22 && this.landing === null) {
+      this.landing=this.air
+      this.frontFoot=side==='left'?-1:1
+    }
+  }
+  pointer(dx,dy,sensitivity=100) {
+    // Screen y grows downward. Positive pitch lowers the chest towards the skis.
+    this.steer(dy*.006*sensitivity/100,dx*.004*sensitivity/100)
+  }
+  steer(forward, right) {
+    if (this.phase !== 'air' || this.landing !== null) return
+    this.target = clamp(this.target + forward, -.65, 1.25)
+    this.balance = clamp(this.balance + right, -1, 1)
+  }
+  // The leg drive generates momentum only while the skis are in contact.
+  // A press on the very edge has no time to develop force. Early extension
+  // is absorbed by the knees before the jumper reaches the end of the table.
+  leg(t) {
+    if(t===null) return {extension:0,power:0}
+    const age=this.time-t
+    // At first the jumper loads the knees. Most of the travel is
+    // concentrated in the last tenth of a second before release.
+    const extension=age<.032 ? -.063*age/.032 :
+      (-.063+1.063*clamp((age-.032)/.15)**1.39)*(1-smooth((age-.245)/.19))
+    const power=clamp((age-.032)/.126)**1.35*Math.exp(-(Math.max(0,age-.16)**2)/.009)
+    return {extension,power}
+  }
+  launch() {
+    const {left:l, right:r, speed:v} = this
+    const a=this.leg(l).power,b=this.leg(r).power
+    const both=l!==null && r!==null
+    const sync=both ? Math.exp(-((l-r)**2)/.0064) : 0
+    this.quality=(a+b)*(.29+.21*sync)
+    this.balance=.58*(a-b)+(both ? clamp((r-l)*2,-.25,.25) : 0)
+    const table=Math.atan(this.h.runGrade(0))
+    this.pushLead=l===null||r===null ? null : this.time-(l+r)*.5
+    const impulse=(this.h.k===10?1.67:2.24+.80*clamp((this.h.k-20)/20))*this.quality
+    this.vx=v*Math.cos(table)-impulse*Math.sin(table)
+    this.vy=v*Math.sin(table)+impulse*Math.cos(table)
+    this.pitchRate=2.7*this.quality-.82
+    this.target=.12*this.quality-.09
+    this.pushLeft=a
+    this.pushRight=b
+    this.phase = 'air'
+    this.x = this.y = 0
+    this.clearance = this.h.drop
+  }
+  tick(dt = step) {
+    const h = this.h
+    if (this.phase === 'ready' || this.phase === 'result') return
+    this.time += dt
+    if (this.phase === 'run') {
+      const m = h.runGrade(this.x)
+      const c = 1 / Math.hypot(1,m)
+      this.speed += (g*(-m-.025)*c - .0028*this.speed**2)*dt
+      this.x += this.speed*c*dt
+      this.y = h.inrun(this.x)
+      if (this.x >= 0) this.launch()
+    } else if (this.phase === 'air') {
+      this.air += dt
+      // Airflow torques the skis separately from the torso. An impulse
+      // at release and a short delay in spreading the heels are visible
+      // even with the mouse stationary.
+      const relative=Math.hypot(this.vx+this.wind,this.vy)
+      const pressure=clamp(relative/20,.4,1.45)
+      this.gust=(.16+.075*Math.abs(this.wind))*Math.sin(8*this.air+.6*this.wind)
+      const path=Math.atan2(this.vy,this.vx+this.wind)
+      const freeTrim=clamp(path+.235+.177*this.support+.034*this.pitch+.055*this.gust,-.47,.205)
+      const trim=this.skiAngle+(freeTrim-this.skiAngle)*clamp((this.x-.48)/.69)
+      this.skiRate+=((trim-this.skiAngle)*(215+60*pressure)-this.skiRate*23)*dt
+      this.skiAngle+=this.skiRate*dt
+      const open=this.air>.068 ? Math.sqrt(this.quality) : 0
+      this.openRate+=((open-this.opening)*236-22*this.openRate)*dt
+      this.opening+=this.openRate*dt
+      this.pitchRate+=((this.target-this.pitch)*434-this.pitchRate*28+pressure*(3*this.gust-5*this.error))*dt
+      this.pitch+=this.pitchRate*dt
+      this.balance+=dt*(.24*this.gust+.16*(this.pushLeft-this.pushRight)*Math.exp(-this.air*3)-.19*this.balance)
+      const form = this.efficiency
+      this.average += (form-this.average)*dt/this.air
+      const dx = this.vx + this.wind, dy = this.vy, v = Math.hypot(dx,dy)
+      const flare = this.landing===null ? 0 : clamp((this.air-this.landing)/.22)
+      const opening=this.opening
+      const angle=this.skiAngle-path
+      const area=(.74+.26*opening+opening*(this.spread-1)*.24)*Math.exp(-3.2*(angle-.39)**2)
+      const lift = (.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
+      const drag = (.0078 - .0055*form + .008*flare + .0007*(area-1)) * v
+      this.vx += (-dx*drag - dy*lift)*dt
+      this.vy += (dx*lift - dy*drag - g)*dt
+      const gap = this.clearance
+      this.x += this.vx*dt
+      this.y += this.vy*dt
+      this.speed = Math.hypot(this.vx,this.vy)
+      this.clearance = this.y-h.ground(this.x)
+      if (this.clearance <= 0) {
+        this.x += this.vx*dt*this.clearance / (gap-this.clearance)
+        this.y = h.ground(this.x)
+        // Preserve the tangential component of velocity at contact.
+        const m=h.grade(this.x), norm=Math.hypot(1,m)
+        this.impact=(m*this.vx-this.vy)/norm
+        this.speed=(this.vx+m*this.vy)/norm
+        this.distance = Math.round(h.distance(this.x)*2)/2
+        const lead = this.landing === null ? 0 : this.air-this.landing
+        this.fall = Math.abs(this.balance) > .50 || Math.abs(this.error) > .77 || lead > .83 || (lead<.04 && this.impact>7.6)
+        this.telemark = !this.fall && lead >= .07 && lead <= .48
+        // Combine the normal impact speed with how much time the legs had
+        // to absorb it. A hard, unbalanced touchdown can pull the tips across.
+        const late=1-smooth((lead-.045)/.17)
+        this.hardness=clamp(.47*(this.impact-2.6)/5+.67*late+.46*Math.abs(this.balance))
+        this.crossing=this.fall ? 0 : smooth((this.hardness-.62)/.28)
+        const landingScore=this.fall ? 0 : (this.telemark ? 7 : 3)-1.5*this.crossing
+        this.style=Math.round(10*(5*this.quality+8*this.average+landingScore))/10
+        this.phase = 'out'
+      } else this.distance = h.distance(this.x)
+    } else {
+      this.runout += dt
+      const m=h.grade(this.x)
+      if (!this.fall && this.x>=h.flatX) this.flatTime+=dt
+      const brake=this.fall ? 23 : .32+(4.5+.047*h.k)*this.plough
+      this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))
+      this.x += this.speed*dt / Math.hypot(1,h.grade(this.x))
+      this.y = h.ground(this.x)
+      if(this.speed===0) this.stopped+=dt
+      if(this.stopped>.5) this.phase='result'
+    }
+  }
+}

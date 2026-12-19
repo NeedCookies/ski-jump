@@ -1,0 +1,158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Hill,Jump,hills} from '../src/physics.js'
+import {posture} from '../src/pose.js'
+import {complex} from '../src/terrain.js'
+
+function takeoff(k=10,wind=1.2,spread=1,lead=.16) {
+  const j=new Jump(new Hill(k),wind,spread)
+  j.start()
+  while(j.phase==='run') {
+    if(j.remaining<=lead && j.left===null) {j.press('left');j.press('right')}
+    j.tick()
+  }
+  return j
+}
+function land(j,side='left',time=.27){
+  while(j.phase==='air') {
+    j.steer(j.optimal-j.target,0)
+    if(j.untilLand<time) j.press(side)
+    j.tick()
+  }
+  return j
+}
+
+test('Вид снизу и общая гора К-20 / К-30 не зависят от выбранного старта',()=>{
+  for(const k of [10,20,30,50]){
+    const {lanes,height,slopes}=complex(new Hill(k))
+    assert.deepEqual(lanes.map(l=>l.h.k),[10,20,30,50])
+    assert.equal(slopes.length,3)
+    const [a,b,c,d]=lanes
+    assert.ok(a.z>b.z && b.z>c.z && c.z>d.z)
+    for(let x=0;x<40;x+=.5) {
+      assert.equal(height(b.x+x,b.z),height(c.x+x,c.z))
+      assert.equal(height(b.x+x,0),height(c.x+x,c.z))
+    }
+  }
+})
+
+test('Вверх поднимает корпус, вниз опускает, горизонтальное управление сохраняется',()=>{
+  const up=takeoff(),down=takeoff()
+  for(let i=0;i<60;i++) {
+    if(i===20) { up.pointer(15,-60); down.pointer(15,60) }
+    up.tick()
+    down.tick()
+  }
+  assert.ok(posture(up).torso>posture(down).torso)
+  assert.ok(up.balance>0 && up.balance===down.balance)
+})
+test('Слабый толчок и попутный ветер увеличивают зазор между лыжами и корпусом',()=>{
+  function gap(wind,lead) {
+    const j=takeoff(50,wind,1,lead)
+    while(j.air<.66)j.tick()
+    const p=posture(j)
+    return p.torso-p.ski
+  }
+  assert.ok(gap(2.5,.16)<gap(-2.5,.16))
+  assert.ok(gap(1,.16)<gap(1,.035))
+  assert.ok(takeoff(10,1,.76).halfV<takeoff(10,1,1.25).halfV)
+})
+
+test('Ведущая нога зависит от кнопки. Поздняя жёсткая посадка сводит носки',()=>{
+  const clean=land(takeoff(50),'left')
+  const hard=land(takeoff(50),'right',.08)
+  assert.equal(clean.frontFoot,-1)
+  assert.equal(hard.frontFoot,1)
+  for(let i=0;i<18;i++) {clean.tick();hard.tick()}
+  const p=posture(hard)
+  assert.ok(p.crossing>.9 && p.crossing>posture(clean).crossing)
+  assert.ok(p.halfStance+1.79*Math.sin(p.spread)<0)
+  assert.ok(clean.style>hard.style)
+})
+
+for(const k of hills) test('К-'+k+' — телемарк до равнины, обычная стойка, плуг и остановка',()=>{
+  for(const wind of [-2.5,0,2.5]) for(const spread of [.76,1,1.25]){
+    const j=land(takeoff(k,wind,spread))
+    const {finish,origin}=complex(j.h)
+    assert.ok(j.telemark)
+    assert.ok(j.crossing<.68,"Чистый телемарк без скрещивания")
+    let held=false, upright=false, brake=false
+    while(j.phase==='out'){
+      assert.ok(j.time<22)
+      const p=posture(j)
+      if(j.x<j.h.flatX){
+        assert.ok(p.telemark>.999 && p.stand===0 && p.plough===0)
+        held=true
+      }
+      if(p.stand===1 && p.plough===0 && !brake) upright=true
+      if(p.plough>.9) {
+        assert.equal(p.telemark,0)
+        assert.ok(p.spread<0 && p.halfStance+1.79*Math.sin(p.spread)>0)
+        brake=true
+      }
+      j.tick()
+    }
+    assert.ok(held && upright && brake)
+    assert.equal(j.speed,0)
+    assert.ok(j.x+origin.x<finish)
+  }
+})
+
+test('К-10 — загрузка ног, резкое разгибание и запаздывание лыж',()=>{
+  const j=new Jump(new Hill(10))
+  j.start()
+  while(j.remaining>.16)j.tick()
+  const tuck=posture(j)
+  j.press('left')
+  j.press('right')
+  for(let n=0;n<4;n++)j.tick()
+  assert.ok(posture(j).knee<tuck.knee)
+  while(j.phase==='run')j.tick()
+  assert.ok(posture(j).knee>tuck.knee+1)
+  const lip=posture(j)
+  for(let n=0;n<7;n++)j.tick()
+  assert.ok(posture(j).knee>lip.knee+.35)
+  assert.ok(Math.abs(posture(j).ski-lip.ski)<.04)
+  assert.equal(posture(j).spread,0)
+  for(let n=0;n<27;n++)j.tick()
+  assert.ok(posture(j).spread>.21)
+  assert.ok(posture(j).ski>lip.ski+.24)
+})
+
+test('К-10 — ранний, поздний и пропущенный толчок дают разные траектории',()=>{
+  const clean=takeoff()
+  const late=takeoff(10,1.2,1,.09)
+  const early=takeoff(10,1.2,1,.28)
+  const missed=takeoff(10,1.2,1,0)
+  for(const j of [clean,late,early,missed])while(j.air<.31)j.tick()
+  assert.ok(posture(clean).knee>posture(late).knee+.3)
+  assert.ok(posture(late).spread>posture(missed).spread)
+  for(const j of [clean,late,early,missed])land(j)
+  assert.ok(clean.distance-late.distance>=2 && clean.distance-early.distance>=2)
+  assert.ok(missed.distance<late.distance)
+})
+
+test('Толчок одной ногой даёт крен в соответствующую сторону',()=>{
+  const unbalanced=side=>{
+    const j=new Jump(new Hill(10))
+    j.start()
+    while(j.remaining>.16)j.tick()
+    j.press(side)
+    while(j.air<.24)j.tick()
+    return posture(j)
+  }
+  assert.ok(unbalanced('left').roll>.3)
+  assert.ok(unbalanced('right').roll<-.3)
+})
+
+test('При касании колени гасят удар раньше, чем отпускается разножка',()=>{
+  const j=land(takeoff())
+  const impact=posture(j)
+  for(let n=0;n<10;n++)j.tick()
+  const lowest=posture(j)
+  for(let n=0;n<27;n++)j.tick()
+  const recovery=posture(j)
+  assert.ok(lowest.flex>impact.flex+.5 && lowest.flex>recovery.flex+.35)
+  assert.equal(recovery.telemark,1)
+  assert.equal(recovery.arms,1)
+})

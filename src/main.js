@@ -1,0 +1,385 @@
+import {Hill, Jump, step, hills, clamp} from './physics.js'
+import {icon} from './icons.js'
+import {audioOn, windSound, beep, snowContact} from './audio.js'
+
+const $ = id => document.getElementById(id)
+const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}}
+const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди']
+try {
+  const saved=JSON.parse(localStorage.getItem('ski-jump-1'))
+  for (const key of Object.keys(settings)) if (saved?.[key] != null) settings[key]=saved[key]
+} catch {}
+function save() {
+  try { localStorage.setItem('ski-jump-1',JSON.stringify(settings)) } catch {}
+}
+const decimal = x => x.toFixed(1).replace('.',',')
+let overview=false
+let jump, view, last, accumulator, timer, busy = false
+// Store fixed-step poses, including the actual mouse corrections. A replay
+// reads snapshots without running a second scoring or physics pass.
+let historyFrames=[], replay=null
+let wind=settings.windMode==='auto'?1.2:Number(settings.windMode)
+function windName(value) {
+  return value===0?'Штиль':(value>0?'Встречный ':'Попутный ')+decimal(Math.abs(value))+' м/с'
+}
+function updateWind() {
+  for(const label of document.querySelectorAll('.wind')) {
+    label.textContent=windName(wind)
+    label.title=windName(wind)
+  }
+}
+function nextWind(){
+  wind=settings.windMode==='auto'?Math.round((Math.random()*4-1.6)*10)/10:Number(settings.windMode)
+  updateWind()
+}
+const keys = new Set()
+const dialog = $('dialog')
+const soundButton = document.querySelector('[data-do=sound]')
+const fullButton = document.querySelector('.full')
+for(const el of document.querySelectorAll('[data-icon]')) {
+  el.innerHTML = icon(el.dataset.icon)
+  if (el.title) el.setAttribute('aria-label', el.title)
+}
+function updateSound() {
+  soundButton.innerHTML = icon(settings.sound ? 'sound' : 'mute')
+  soundButton.title = settings.sound ? 'Выключить звук' : 'Включить звук'
+  soundButton.setAttribute('aria-label',soundButton.title)
+  if (settings.sound) { audioOn(); beep(660) }
+  else windSound(0)
+}
+if (!settings.sound) soundButton.innerHTML = icon('mute')
+if (!document.fullscreenEnabled) fullButton.hidden = true
+document.addEventListener('fullscreenchange', () => {
+  fullButton.innerHTML = icon(document.fullscreenElement ? 'exit':'full')
+  fullButton.title = document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран'
+  fullButton.setAttribute('aria-label',fullButton.title)
+})
+$('cards').innerHTML = hills.map((k,i)=>`
+  <button class="card ${k<=50?"training":""}" data-k="${k}" style="--x:${k<=50?i%2*100:i%3*50}%;--y:${i>=2?100:0}%"
+    title="${k>50?'Реконструкция недостроенного трамплина':'Альметьевск'} К-${k}">
+    ${k>50?'<span class="tag">Ретро</span>':''}<b>К-${k}</b><span class="check">${icon('check')}</span>
+  </button>`).join('')
+function select(k) {
+  settings.selected = k
+  for (const card of $('cards').children) card.setAttribute('aria-pressed', Number(card.dataset.k)===k)
+  updateWind()
+  save()
+}
+select(settings.selected)
+
+function modal(title,html,close='close') {
+  keys.clear()
+  windSound(0)
+  dialog.innerHTML = `<header><h2><i></i>${title}</h2><button class="round" data-do="${close}" aria-label="Закрыть">${icon('close')}</button></header>${html}`
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop = 0
+}
+const button = (action,text,main=false)=>`<button data-do="${action}" class="${main?'primary':'secondary'}">${text}</button>`
+const row = (a,b) => `<div class="row">${a}<b>${b}</b></div>`
+function help() {
+  modal('Управление',`
+    <p><b>1. Старт.</b> На старте нажмите левую кнопку мыши или пробел. Дождитесь зелёного участка шкалы.</p>
+    <p><b>2. Толчок.</b> Нажмите левую и правую кнопки одновременно и отпустите. Каждая отвечает за одну ногу. С клавиатуры используйте A и D.</p>
+    <p><b>3. Полёт.</b> Плавно ведите мышь вверх, чтобы поднять корпус, и вниз, чтобы наклониться к лыжам. Удерживайте отметку в зелёной зоне. Движениями в стороны выравнивайте крен. Также работают стрелки.</p>
+    <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом.</p>
+    <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
+    <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
+    <p>C — камера · V — обзор перед стартом · R — заново · Esc — пауза</p>
+    ${button('close','Понятно',true)}`)
+}
+function preferences() {
+  modal('Настройки',`
+    <label class="row">Камера<select id="angle">${cameraNames.map((name,i)=>`<option value="${i}" ${settings.camera===i?'selected':''}>${name}</option>`).join('')}</select></label>
+    <label class="row">Ветер<select id="windMode">
+      <option value="auto">Переменный</option>
+      <option value="2.5">Встречный 2,5 м/с</option>
+      <option value="0">Штиль</option>
+      <option value="-2.5">Попутный 2,5 м/с</option>
+    </select></label>
+    <label class="row">Развод лыж<select id="spread">
+      <option value="0.76">Узкий</option><option value="1">Средний</option><option value="1.25">Широкий</option>
+    </select></label>
+    <label class="row">Чувствительность мыши<input id="sensitivity" type="range" min="40" max="200" value="${settings.sensitivity}"></label>
+    <label class="row">Звуки игры<input id="sound" type="checkbox" ${settings.sound?'checked':''}></label>
+    ${jump && jump.phase!=='ready'?'<p>Изменения ветра и развода лыж применятся со следующего старта.</p>':''}
+    ${button('close','Готово',true)}`)
+  $('windMode').value=settings.windMode
+  $('spread').value=String(settings.spread)
+  $('windMode').onchange=e=>{
+    settings.windMode=e.target.value
+    if(!jump || jump.phase==='ready') {
+      nextWind()
+      if(jump) jump.wind=wind
+    }
+    save()
+  }
+  $('spread').onchange=e=>{
+    settings.spread=Number(e.target.value)
+    if(jump?.phase==='ready') jump.spread=settings.spread
+    save()
+  }
+  $('angle').onchange = e=>{ settings.camera=Number(e.target.value); save() }
+  $('sensitivity').oninput = e=>{ settings.sensitivity=Number(e.target.value); save() }
+  $('sound').onchange = e=>{
+    settings.sound=e.target.checked
+    updateSound()
+    save()
+  }
+}
+function records() {
+  modal('Личные рекорды',hills.map(k=>{
+    const record = settings.records[k]
+    return row('К-'+k+(k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20</span>' : '—')
+  }).join('')+'<p>Здесь сохраняется самый дальний прыжок без падения на каждом трамплине в этом браузере.</p><p>К — расчётная точка приземления, отмеченная красной линией. К-70 и К-90 — игровые реконструкции недостроенных трамплинов.</p>')
+}
+function result() {
+  const j = jump, k = j.h.k, best = settings.records[k]
+  const record = !j.fall && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
+  if(record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
+  const pushHint=j.pushLead===null?'Толчок пропущен. Перед краем стола нажмите обе кнопки мыши.' :
+    Math.abs(j.left-j.right)>.055?'Ноги сработали вразнобой. Нажмите обе кнопки одновременно.':
+    j.pushLead>.18?'Ранний толчок. Дайте лыжам подойти ближе к краю стола.':'Поздний толчок. Начните разгибать ноги чуть раньше.'
+  const tip = j.quality<.65 ? pushHint : j.crossing>.68 ? 'Лыжи сошлись при касании. Начните разножку чуть раньше и держите корпус по центру.' :
+    j.average<.76 ? 'Чуть подайтесь вперёд и удерживайте отметку в зелёной зоне.' :
+    !j.telemark ? 'Для телемарка нажмите одну кнопку перед самым касанием.' : 'Отличная техника! Попробуйте улучшить личный рекорд.'
+  modal('Итог прыжка · К-'+k,`
+    <div class="kicker">${j.fall?'Падение':record?'Личный рекорд':j.telemark?'Телемарк':'Приземление'}</div>
+    <div class="result">${decimal(j.distance)} м</div>
+    ${row('Ветер',windName(j.wind))}
+    ${row('Толчок',Math.round(j.quality*100)+' %')}
+    ${row('Положение в полёте',Math.round(j.average*100)+' %')}
+    ${row('Посадка',j.fall?'Падение':j.crossing>.68?'Скрещивание лыж':j.telemark?'Телемарк':'На две лыжи')}
+    ${row('Стиль',decimal(j.style)+' / 20')}
+    <p>${tip}</p>${button('retry','Ещё прыжок',true)}${button('replay','Посмотреть повтор сбоку')}${button('menu','В главное меню')}`,'menu')
+}
+function replayJump() {
+  if(jump?.phase!=='result'||!historyFrames.length)return
+  dialog.close()
+  replay={start:performance.now(),camera:1}
+  $('cameraName').hidden=true
+  $('cue').textContent='Повтор'
+  $('hint').textContent='C — камера · Esc — к результату'
+  $('meter').hidden=true
+}
+function finishReplay(){
+  replay=null
+  windSound(0)
+  feedback()
+  dialog.showModal()
+}
+function pause() {
+  if(replay)return finishReplay()
+  if(!jump || dialog.open || jump.phase==='result') return
+  modal('Пауза',button('close','Продолжить',true)+button('retry','Заново')+button('help','Управление')+button('settings','Настройки')+button('menu','В главное меню'))
+}
+function close() {
+  if(jump?.phase==='result') return menu()
+  last=performance.now()
+  dialog.close()
+  document.activeElement?.blur()
+}
+function menu() {
+  replay=null
+  historyFrames=[]
+  jump=null
+  close()
+  windSound(0)
+  $('game').hidden=true
+  $('menu').hidden=false
+  nextWind()
+  select(settings.selected)
+}
+async function play() {
+  if (busy) return
+  busy=true
+  if(settings.sound) audioOn()
+  const label=document.querySelector('[data-do=play]')
+  const original=label.innerHTML
+  label.textContent='Загрузка…'
+  try {
+    if(!view) {
+      const {World} = await import('./world.js')
+      view=new World($('scene'))
+    }
+    const h = new Hill(settings.selected)
+    if(view.h?.k !== h.k) view.build(h)
+    overview=false
+    if(jump?.phase==='result' || (settings.windMode!=='auto' && wind!==Number(settings.windMode))) nextWind()
+    jump=new Jump(h,wind,settings.spread)
+    historyFrames=[]
+    replay=null
+    $('menu').hidden=true
+    $('game').hidden=false
+    $('hill').textContent='К-'+h.k
+    $('cameraName').hidden=true
+    keys.clear()
+    close()
+    accumulator=0
+    frame(last)
+  } catch(error) {
+    console.error(error)
+    menu()
+    modal('Ошибка запуска','<p>Не удалось загрузить 3D-сцену. Проверьте поддержку WebGL 2 и аппаратное ускорение браузера.</p>')
+  } finally {label.innerHTML=original;busy=false}
+}
+function camera() {
+  overview=false
+  const active=replay||settings
+  active.camera=(active.camera+1)%cameraNames.length
+  if(!replay)save()
+  $('cameraName').hidden=false
+  $('cameraName').textContent=cameraNames[active.camera]
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('cameraName').hidden=true,1300)
+}
+function toggleOverview(){
+  if(jump?.phase==='ready') overview=!overview
+}
+const actions={overview:toggleOverview,play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
+  sound(){settings.sound=!settings.sound; updateSound(); save()},
+  full(){return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('button')
+  if(!btn || busy) return
+  if(btn.dataset.k) { select(Number(btn.dataset.k)); if(settings.sound){audioOn();beep(400+settings.selected*3)} }
+  else actions[btn.dataset.do]?.()
+})
+dialog.oncancel=e=>{e.preventDefault();close()}
+window.onblur=pause
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+function press(side) {
+  if(!jump || dialog.open) return
+  if(replay)return finishReplay()
+  advance(performance.now())
+  if(jump.phase==='ready') { overview=false; jump.start() }
+  else if(side==='both') { jump.press('left'); jump.press('right') }
+  else jump.press(side)
+}
+const canvas=$('scene')
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onmousedown=e=>{ if(e.button===0 || e.button===2) press(e.button===0?'left':'right') }
+function steer(dx,dy) {
+  if(jump && !dialog.open && !replay){
+    advance(performance.now())
+    jump.pointer(dx,dy,settings.sensitivity)
+  }
+}
+canvas.onmousemove=e=>{if(!dialog.open) steer(e.movementX,e.movementY)}
+let touch
+canvas.ontouchstart=e=>{
+  e.preventDefault()
+  touch=e.touches[0]
+  if(jump.phase!=='air'||jump.untilLand<.7) press('both')
+}
+canvas.ontouchmove=e=>{
+  e.preventDefault()
+  const next=e.touches[0]
+  if(touch) steer(next.clientX-touch.clientX,next.clientY-touch.clientY)
+  touch=next
+}
+document.onkeydown=e=>{
+  if (dialog.open || e.repeat || !jump) return
+  if(e.code==='Escape') return pause()
+  if(e.code==='KeyR') return play()
+  if(e.code==='KeyC') return camera()
+  if(e.code==='KeyV') return toggleOverview()
+  keys.add(e.code)
+  if(e.code==='Space'){e.preventDefault();if(jump.phase!=='run')press('both')}
+  if(e.code==='KeyA')press('left')
+  if(e.code==='KeyD')press('right')
+}
+document.onkeyup=e=>keys.delete(e.code)
+
+function feedback() {
+  const j=jump
+  $('overview').hidden=j.phase!=='ready'
+  $('overview').textContent=overview?'К старту':'Обзор комплекса'
+  $('speed').textContent=Math.round(j.speed*3.6)
+  $('distance').textContent=decimal(j.distance)
+  let title, hint, value, center, width, good=false
+  switch(j.phase) {
+    case 'ready':
+      title=overview?'Альметьевск · К-'+j.h.k:'Нажмите для старта'
+      hint=overview?'V — к старту · Пробел — начать разгон':'Щелчок или пробел · C — сменить камеру'
+      break
+    case 'run':
+      value=clamp(1-j.remaining/1.45)
+      center=.884
+      width=.068
+      good=Math.abs(value-center)<width/2
+      title=good?'Толчок!':'Разгон'
+      hint=(j.left!==null?'✓ ':'')+'ЛКМ + '+(j.right!==null?'✓ ':'')+'ПКМ вместе в зелёной зоне'
+      break
+    case 'air':
+      title='Полёт'
+      value=clamp(.5+j.error*.58)
+      center=.5
+      width=.22
+      good=Math.abs(j.error)<.19 && Math.abs(j.balance)<.25
+      hint=Math.abs(j.balance)>.25 ? (j.balance>0?'← Мышь влево':'Мышь вправо →') : good?'Удерживайте положение':j.error<0?'↓ Мышь вниз · наклонитесь':'↑ Мышь вверх · поднимите корпус'
+      if(j.landing!==null || j.untilLand<.44 && j.air>.23) {
+        title=j.landing!==null?'Посадка':'Телемарк!'
+        hint=j.landing!==null?'Готовьтесь к касанию':'Нажмите одну кнопку мыши'
+        value=undefined
+        good=true
+      }
+      break
+    default:
+      title=j.fall?'Падение':j.stopped?'Остановка':j.plough>.03?'Торможение плугом':
+        j.flatTime>0?'Выкат':j.crossing>.68 && j.runout<.46?'Жёсткая посадка':j.telemark?'Телемарк!':'На две лыжи'
+      hint=decimal(j.distance)+' м'
+  }
+  $('cue').textContent=title
+  $('cue').style.color=good?'#73f8b8':'white'
+  $('hint').textContent=hint
+  $('meter').hidden=value===undefined
+  if(value!==undefined) {
+    $('zone').style.left=(center-width/2)*100+'%'
+    $('zone').style.width=width*100+'%'
+    $('pointer').style.left=value*100+'%'
+  }
+}
+
+let request
+function frame(now) {
+  cancelAnimationFrame(request)
+  if(!jump) return
+  if(replay) {
+    const index=Math.max(0,Math.floor((now-replay.start)/(1000*step)))
+    const snapshot=historyFrames[index]
+    if(!snapshot)finishReplay()
+    else {
+      view.draw(snapshot,replay.camera)
+      $('speed').textContent=Math.round(snapshot.speed*3.6)
+      $('distance').textContent=decimal(snapshot.distance)
+      if(settings.sound)windSound(snapshot.speed,snapshot.phase==='air')
+    }
+  } else if (!dialog.open) {
+    const j=jump
+    advance(now)
+    if(settings.sound) windSound(j.speed,j.phase==='air')
+    view.draw(j,settings.camera,overview)
+    feedback()
+    if(j.phase==='result')result()
+  }
+  request=requestAnimationFrame(frame)
+}
+
+// Resolve input against the same fixed-step clock as rendering.
+function advance(now){
+    if(now<=last)return
+    const j=jump
+    accumulator+=Math.max(0,(now-last)/1000)
+    while(accumulator>=step && j.phase!=='result') {
+      j.steer((keys.has('ArrowDown')-keys.has('ArrowUp'))*step*1.1,(keys.has('ArrowRight')-keys.has('ArrowLeft'))*step)
+      const phase=j.phase, before=j.remaining
+      j.tick()
+      if(phase!=='ready')historyFrames.push(Object.assign(Object.create(Jump.prototype),j))
+      if(settings.sound && phase==='run' && before>.255 && j.remaining<=.255) beep(860,.18)
+      if(settings.sound && phase==='run' && j.phase==='air')snowContact(.16+j.quality*.48)
+      if(settings.sound && phase==='air' && j.phase==='out')snowContact(.38+j.hardness*.75,true)
+      accumulator-=step
+    }
+    last=now
+}

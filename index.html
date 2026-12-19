@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061528">
+  <title>Ski Jump — Альметьевск</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="preload" href="/flight.png" as="image">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <main id="menu">
+    <header>
+      <div class="brand"><img src="/mark.svg" alt=""><b>SKI JUMP</b></div>
+      <nav>
+        <button class="round" data-do="records" title="Рекорды" data-icon="cup"></button>
+        <i></i>
+        <button class="round" data-do="sound" title="Звук" data-icon="sound"></button>
+        <button class="round" data-do="settings" title="Настройки" data-icon="settings"></button>
+        <button class="round full" data-do="full" title="Полный экран" data-icon="full"></button>
+      </nav>
+    </header>
+    <section class="intro">
+      <div class="place"><span data-icon="pin"></span>Альметьевск <em></em> Татарстан</div>
+      <h1>Прыжки<br>с трамплина</h1>
+      <div class="actions">
+        <button data-do="play" class="primary"><span data-icon="play"></span>Начать прыжок</button>
+        <button data-do="help" class="secondary"><span data-icon="mouse"></span>Управление</button>
+      </div>
+    </section>
+    <section class="selection">
+      <div class="section-title"><h2><i></i>Выбор трамплина</h2><hr>
+        <div class="weather"><span data-icon="sun"></span>−8 °C<i></i><span data-icon="wind"></span><span class="wind"></span></div>
+      </div>
+      <div id="cards"></div>
+    </section>
+  </main>
+  <main id="game" hidden>
+    <canvas id="scene" aria-label="Лыжный трамплин"></canvas>
+    <div id="hud">
+      <header>
+        <div class="panel hill"><strong id="hill"></strong><i></i><span data-icon="wind"></span><span class="wind"></span></div>
+        <nav>
+          <button data-do="camera" class="round" data-icon="camera" title="Сменить камеру (C)"></button>
+          <button data-do="retry" class="round" data-icon="retry" title="Заново (R)"></button>
+          <button data-do="pause" class="round" data-icon="pause" title="Пауза (Esc)"></button>
+        </nav>
+      </header>
+      <button id="overview" data-do="overview" class="panel" title="Обзор комплекса (V)">Обзор комплекса</button>
+      <div id="cameraName" hidden></div>
+      <div class="dashboard">
+        <div class="metric"><strong id="speed">0</strong> км/ч</div>
+        <div class="panel guide">
+          <div id="cue"></div>
+          <div id="meter" hidden><div id="zone"></div><div id="pointer"></div></div>
+          <div id="hint"></div>
+        </div>
+        <div class="metric"><strong id="distance">0</strong> м</div>
+      </div>
+    </div>
+  </main>
+  <dialog id="dialog"></dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
