@@ -15,8 +15,9 @@ def palette():
         ('Bib', (.74, .79, .85), .68, 0),
         ('Shell', (.66, .72, .78), .32, .1),
         ('Trim', (.015, .023, .034), .5, 0),
-        ('Lens', (.032, .089, .147), .17, .65),
-        ('Face', (.52, .43, .37), .72, 0),
+        ('Lens', (.96, .29, .015), .15, .55),
+        ('Frame', (.006, .013, .023), .25, .15),
+        ('Hood', (.038, .054, .083), .86, 0),
         ('Ski', (.22, .31, .40), .37, .22),
     ):
         m = bpy.data.materials.new(name)
@@ -27,6 +28,11 @@ def palette():
         shader.inputs['Base Color'].default_value = (*rgb, 1)
         shader.inputs['Roughness'].default_value = roughness
         shader.inputs['Metallic'].default_value = metallic
+        if name == 'Lens':
+            tint = m.node_tree.nodes.new('ShaderNodeVertexColor')
+            tint.layer_name = 'Mirror'
+            tint.location = (-500, 300)
+            m.node_tree.links.new(tint.outputs['Color'], shader.inputs['Base Color'])
         result[name] = m
     return result
 
@@ -251,48 +257,74 @@ def body(scene, materials, tuck):
 
 
 def head(scene, materials, tuck):
-    # The lower edge of the shield arches over the bridge of the nose.
-    # A single closed shell includes the chin, goggle band and helmet.
+    """12-sided shell with an inset wraparound goggle rim, 68 quads."""
     p = Mesh()
     origin = (597, 0, 782) if tuck else (18, 0, 1710)
-    angle = radians(16 if tuck else 4)
-    last = None
-    for k, (z, x, depth, width) in enumerate([
-        (-120, 45, 50, 44), (-86, 13, 98, 75), (-47, 2, 114, 100),
-        (-39, 3, 137, 111), (29, 3, 142, 119),
-        (92, -7, 115, 99), (127, -10, 65, 56)]):
-        loop = []
-        for i in range(10):
-            a = tau*i/10
-            front = min(i, 10-i)
-            u, h = x+depth*cos(a), z
-            if k in (0, 1, 2):
-                h += (0, -13, -20)[k]*sin(a)**2
-            if k in (2, 3) and i == 0:
-                u += 13 if k == 2 else -3
-                h += 21
-            if k == 4:
-                h += 7*cos(a)
-            y = width*sin(a)*1.045
-            if front == 1 and k in (2, 3, 4):
-                u += 8
-                y *= 1.14
-            loop.append(p.v(origin[0]+u*cos(angle)+h*sin(angle), y,
-                            origin[2]+h*cos(angle)-u*sin(angle)))
-        def surface(i):
-            j = min(i, 9-i)
-            if k <= 2:
-                return 'Face' if j <= 1 else 'Trim'
-            if k == 4 and j <= 1:
-                return 'Lens'
-            return 'Trim' if k <= 4 else 'Shell'
-        if last:
-            p.join(last, loop, surface)
-        else:
-            p.cap(loop, 'Trim')
-        last = loop
-    p.cap(last, 'Shell')
-    p.finish(scene, 'Helmet', materials, origin, 57)
+    angle = radians(12 if tuck else 4)
+
+    def point(x, y, z):
+        return p.v(origin[0]+x*cos(angle)+z*sin(angle), y,
+                   origin[2]+z*cos(angle)-x*sin(angle))
+
+    def contour(half):
+        return [point(*v) for v in half] + [point(x, -y, z) for x, y, z in half[-2:0:-1]]
+
+    # Centre front to centre back. The lower edge follows the jaw,
+    # ear covers and nape. The next two contours carry the goggle strap.
+    jaw = contour([(97, 0, -118), (87, 30, -115), (64, 50, -106),
+                   (27, 73, -89), (-26, 91, -94), (-90, 68, -62), (-117, 0, -58)])
+    cheek = contour([(126, 0, -25), (117, 29, -59), (94, 76, -53),
+                     (40, 104, -29), (-28, 111, -21), (-106, 79, -19), (-134, 0, -18)])
+    brow = contour([(141, 0, 37), (134, 43, 36), (105, 84, 31),
+                    (44, 113, 19), (-29, 115, 15), (-108, 81, 13), (-136, 0, 14)])
+    dome = contour([(115, 0, 91), (104, 49, 90), (68, 86, 88),
+                    (12, 104, 84), (-54, 100, 79), (-112, 62, 70), (-129, 0, 68)])
+    crown = contour([(64, 0, 126), (39, 49, 125), (-13, 61, 123),
+                     (-67, 47, 119), (-89, 0, 117)])
+    p.cap(jaw, 'Trim')
+    p.join(jaw, cheek, lambda i: ('Hood', 'Hood', 'Trim', 'Hood', 'Trim', 'Shell')[min(i, 11-i)])
+    p.join(cheek, brow, 'Trim', (0, 1, 2, 9, 10, 11))
+    p.join(brow, dome, 'Shell')
+    # Reduce from twelve to eight at the crown, away from the face.
+    for i, j in ((0, 0), (6, 4)):
+        p.face([dome[i-1], dome[i], dome[i+1], crown[j]], 'Shell')
+        for k in range(4):
+            p.face([dome[i+1+k], dome[i+2+k], crown[(j+k+1)%8], crown[j+k]], 'Shell')
+    p.cap(crown, 'Shell')
+
+    # Forward offset of the mirrored lens relative to its frame.
+    # A narrow cutout over the bridge rises between the cheekbones.
+    def lens(half):
+        return [point(x, -y, z) for x,y,z in half[:0:-1]] + [point(*v) for v in half]
+
+    lower = lens([(141, 0, -13), (134, 26, -48), (110, 69, -43), (59, 99, -22)])
+    upper = lens([(148, 0, 27), (141, 40, 26), (115, 77, 20), (59, 102, 12)])
+    frame = [cheek[i] for i in range(-3,4)] + [brow[i] for i in range(3,-4,-1)]
+    p.join(frame, lower + upper[::-1], 'Frame')
+    p.join(lower, upper, 'Lens', (6,))
+    helmet = p.finish(scene, 'Helmet', materials, origin, 55)
+    mesh = helmet.data
+    # Colour only the inner glass. The frame shares the same vertices.
+    amber = [(1., .57, .025), (1., .72, .042), (1., .32, .005), (.85, .049, .007)]
+    ruby = [(.43, .021, .009), (.52, .028, .009), (.35, .005, .044), (.087, .012, .094)]
+    colors = mesh.color_attributes.new(name='Mirror', type='BYTE_COLOR', domain='CORNER')
+    lens_slot = mesh.materials.find('Lens')
+    normals = [(0., 0., 0.)] * len(mesh.loops)
+    for f in mesh.polygons:
+        for i in f.loop_indices:
+            value = (1., 1., 1.)
+            if f.material_index == lens_slot:
+                index = mesh.loops[i].vertex_index
+                row, shades = (upper, ruby) if index in upper else (lower, amber)
+                column = row.index(index) - 3
+                value = shades[abs(column)]
+                # Continuous cylindrical reflection across the nose cutout.
+                phi = radians((0, 17, 39, 68)[abs(column)] * (-1 if column < 0 else 1))
+                u, h = cos(phi), .08 if row is upper else -.23
+                normals[i] = Vector((u*cos(angle)+h*sin(angle), sin(phi),
+                                     h*cos(angle)-u*sin(angle))).normalized()
+            colors.data[i].color = (*value, 1)
+    mesh.normals_split_custom_set(normals)
 
 
 def equipment(scene, materials, sign, side, tuck):
