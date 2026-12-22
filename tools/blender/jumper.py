@@ -109,13 +109,13 @@ def legs(p, tuck):
         (99, 732, -88, 732, 109, 84),
         (108, 850, -115, 850, 100, 94)]
     crouched = [
-        (108, 169, -21, 182, 145, 58),
-        (241, 298, 114, 364, 142, 73),
-        (324, 377, 205, 414, 137, 62),
-        (352, 445, 218, 430, 135, 67),
-        (323, 512, 197, 441, 130, 71),
-        (201, 567, 124, 423, 119, 84),
-        (91, 599, -21, 466, 106, 94)]
+        (99, 155, -35, 173, 145, 63),
+        (244, 275, 96, 358, 146, 84),
+        (331, 363, 191, 383, 142, 76),
+        (376, 438, 216, 400, 137, 80),
+        (334, 518, 188, 408, 133, 85),
+        (187, 547, 99, 377, 120, 98),
+        (44, 554, -25, 386, 107, 101)]
     shared = {}
     sides = {}
     for sign, side in SIDES:
@@ -137,8 +137,8 @@ def legs(p, tuck):
             last = loop
         # The two inner edges are shared by both legs. The remaining
         # six edges on each side form a single 12-edge pelvis loop.
-        seam = ([(43, 82, 611), (-9, 161, 586), (-65, 192, 554), (-108, 157, 533),
-                 (-118, 85, 522), (-122, 0, 528), (-32, 0, 530), (48, 0, 609)]
+        seam = ([(18, 82, 568), (-28, 168, 541), (-102, 194, 499), (-161, 145, 449),
+                 (-133, 82, 409), (-125, 0, 419), (-62, 0, 491), (30, 0, 562)]
                 if tuck else
                 [(104, 78, 980), (59, 153, 993), (-17, 187, 995), (-99, 155, 986),
                  (-141, 80, 971), (-144, 0, 964), (-8, 0, 891), (110, 0, 974)])
@@ -170,15 +170,15 @@ def sleeve(p, sign, last, tuck):
         (50, 426, 876, 49, 23, 10, 12),
         (55, 434, 813, 33, 14, 3, 10)]
     crouched = [
-        (357, 228, 781, 78, 70, -85, 49),
-        (252, 254, 771, 72, 69, -91, 6),
-        (131, 250, 776, 59, 57, -94, -4),
-        (80, 238, 781, 56, 55, -98, -6),
-        (8, 229, 792, 61, 58, -101, -9),
-        (-150, 195, 821, 34, 37, -98, -12),
-        (-211, 182, 829, 25, 52, -97, -12),
-        (-259, 171, 835, 20, 50, -96, -12),
-        (-323, 160, 838, 13, 39, -91, -10)]
+        (315, 221, 669, 74, 67, -85, 49),
+        (222, 244, 660, 67, 65, -85, 6),
+        (108, 225, 645, 56, 53, -84, -4),
+        (58, 221, 637, 54, 53, -84, -6),
+        (-16, 225, 628, 57, 55, -84, -6),
+        (-171, 191, 614, 34, 37, -85, -12),
+        (-229, 168, 609, 25, 52, -83, -12),
+        (-277, 154, 602, 20, 50, -81, -12),
+        (-339, 138, 591, 13, 39, -78, -10)]
     side = 'L' if sign == 1 else 'R'
     loops = []
     for k, (x, y, z, depth, width, slope, tilt) in enumerate(crouched if tuck else upright):
@@ -202,10 +202,10 @@ def sleeve(p, sign, last, tuck):
             if k == 0 and i in (3, 4, 5):
                 pos.y = 213 if i == 4 else 209
                 if tuck:
-                    pos.x = 279 if i == 4 else 309
-                    pos.z = (849, 767, 699)[i-3]
+                    pos.x = 239 if i == 4 else 269
+                    pos.z = (739, 665, 596)[i-3]
             if tuck and k == 1 and i == 4:
-                pos.y = 205
+                pos.y = 196
             if k == 8:
                 pos += along*((5 if abs(u)<.1 else -3) if tuck else (8 if abs(u)<.1 else 3*u-8))
             loop.append(p.v(pos.x, sign*pos.y, pos.z))
@@ -220,7 +220,7 @@ def sleeve(p, sign, last, tuck):
         last = loop
     p.cap(last[1:]+last[:1], 'Trim')
     base = [loops[6][5], loops[6][0], loops[7][0], loops[7][5]]
-    thumb = ( [(-240, 104, 831), (-239, 106, 813), (-262, 99, 813), (-270, 99, 828)]
+    thumb = ( [(-259, 85, 610), (-258, 85, 594), (-282, 79, 589), (-289, 79, 605)]
               if tuck else [(117, 382, 898), (121, 398, 898), (123, 400, 875), (118, 380, 875)] )
     tip = [p.v(x, sign*y, z) for x,y,z in thumb]
     p.weight(tip, 'Hand.'+side)
@@ -236,15 +236,15 @@ def body(scene, materials, tuck):
         (116, 1214, -113, 1214, 161),
         (135, 1392, -126, 1392, 196),
         (106, 1541, -121, 1541, 188),
-        (82, 1587, -78, 1587, 82),
-        (48, 1658, -46, 1658, 71)]
+        (69, 1587, -68, 1587, 73),
+        (54, 1723, -48, 1723, 71)]
     crouched = [
-        (93, 615, -156, 669, 174),
-        (141, 617, -60, 805, 161),
-        (312, 600, 254, 886, 185),
-        (453, 646, 426, 871, 186),
-        (501, 690, 487, 851, 82),
-        (568, 735, 551, 839, 71)]
+        (72, 578, -190, 531, 177),
+        (146, 557, -128, 672, 165),
+        (294, 515, 205, 783, 184),
+        (392, 559, 378, 777, 179),
+        (449, 592, 422, 740, 74),
+        (633, 697, 572, 794, 65)]
     rings = []
     for k, (fx, fz, bx, bz, width) in enumerate(crouched if tuck else standing):
         if k == 5:
@@ -289,10 +289,9 @@ def body(scene, materials, tuck):
     p.finish(scene, 'Suit', materials)
 
 
-def head(scene, materials):
+def head(scene, materials, origin):
     """12-sided shell with an inset wraparound goggle rim, 68 quads."""
     p = Mesh()
-    origin = (18, 0, 1710)
     angle = radians(4)
 
     def point(x, y, z):
@@ -312,10 +311,10 @@ def head(scene, materials):
                     (44, 113, 19), (-29, 115, 15), (-108, 81, 13), (-136, 0, 14)])
     dome = contour([(115, 0, 91), (104, 49, 90), (68, 86, 88),
                     (12, 104, 84), (-54, 100, 79), (-112, 62, 70), (-129, 0, 68)])
-    crown = contour([(64, 0, 126), (39, 49, 125), (-13, 61, 123),
-                     (-67, 47, 119), (-89, 0, 117)])
+    crown = contour([(62, 0, 128), (39, 49, 129), (-13, 61, 130),
+                     (-67, 47, 123), (-89, 0, 116)])
     p.cap(jaw, 'Trim')
-    p.join(jaw, cheek, lambda i: ('Hood', 'Hood', 'Trim', 'Hood', 'Trim', 'Shell')[min(i, 11-i)])
+    p.join(jaw, cheek, lambda i: ('Hood', 'Hood', 'Trim', 'Hood', 'Trim', 'Hood')[min(i, 11-i)])
     p.join(cheek, brow, 'Trim', (0, 1, 2, 9, 10, 11))
     p.join(brow, dome, 'Shell')
     # Reduce from twelve to eight at the crown, away from the face.
@@ -409,7 +408,7 @@ def build():
     scene.unit_settings.system = 'METRIC'
     materials = palette()
     body(scene, materials, False)
-    head(scene, materials)
+    head(scene, materials, poses.HEAD * 1000)
     for sign, side in SIDES:
         equipment(scene, materials, sign, side)
     reference = bpy.data.scenes.new('Tuck reference')

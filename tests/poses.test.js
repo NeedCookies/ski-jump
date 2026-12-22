@@ -65,6 +65,23 @@ test('При смене поз носки остаются на креплени
   }
 })
 
+test('Во всех позах голова приподнята над основанием шеи', () => {
+  for (const clip of animations) {
+    pose(clip.name)
+    const neck = point('Head').sub(point('Neck'))
+    assert.ok(neck.y > .035 && neck.length() > .17, clip.name)
+  }
+})
+
+test('В разгоне бёдра почти параллельны лыжам, кисти ниже локтей', () => {
+  pose('Inrun')
+  for (const side of ['L','R']) {
+    const thigh = point('Thigh'+side).sub(point('Shin'+side))
+    assert.ok(Math.abs(thigh.y) / thigh.length() < Math.sin(10 * Math.PI / 180))
+    assert.ok(point('Hand'+side).y < point('Forearm'+side).y)
+  }
+})
+
 test('На столе таз поднимается и уходит вперёд, обе ноги работают симметрично', () => {
   pose('Inrun')
   const hips = point('Pelvis')

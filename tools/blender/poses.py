@@ -14,7 +14,7 @@ FLIGHT_FOOT = (.325, 43, 13)  # lateral offset in m, heel lift and ski yaw in de
 SIDES = (('L', 1), ('R', -1))
 HIP = Vector((0, 0, .984))
 SHOULDER = Vector((-.01, .196, 1.475))
-HEAD = Vector((.018, 0, 1.710))
+HEAD = Vector((.018, 0, 1.775))
 ANKLE = Vector((0, .145, .120))
 PIN = Vector((.199, .145, .032))
 
@@ -56,7 +56,7 @@ def skeleton(scene):
     bone('Spine', (0, 0, 1.10), (0, 0, 1.31), 'Pelvis')
     bone('Chest', (0, 0, 1.31), (0, 0, 1.585), 'Spine')
     bone('Neck', (0, 0, 1.585), HEAD, 'Chest')
-    bone('Head', HEAD, (.14, 0, 1.710), 'Neck')
+    bone('Head', HEAD, HEAD + Vector((.122, 0, 0)), 'Neck')
     for s, d in SIDES:
         knee = (.02, d*.123, .563)
         elbow = (-.01, d*.324, 1.208)
@@ -122,11 +122,11 @@ def solve_leg(rig, transforms, s, d, offset, heel, yaw):
 def stance(rig, name):
     # Pelvis centre, forward rotations from upright, helmet pitch.
     # All heights are measured above the local plane of the tracks.
-    centre, pelvis, spine, chest, head = {
-        'Inrun': ((-.093, 0, .592), 49, 74, 84, 12),
-        'Takeoff': ((.202, 0, .984), 30, 65, 77, 9),
-        'Flight': ((0, 0, .350), 80, 90, 97, 13),
-        'Telemark': ((0, 0, .79), 12, 18, 19, 9),
+    centre, pelvis, spine, chest, neck, head = {
+        'Inrun': ((-.119, 0, .49), 47, 70, 85, 60, -4),
+        'Takeoff': ((.202, 0, .984), 30, 65, 77, 56, 0),
+        'Flight': ((0, 0, .350), 80, 90, 97, 71, 4),
+        'Telemark': ((0, 0, .79), 12, 18, 19, 15, 3),
     }[name]
     if name == 'Flight':
         # Extend the legs within two degrees of straight. Solve reach
@@ -145,7 +145,7 @@ def stance(rig, name):
 
     rotate('Spine', turn(spine))
     rotate('Chest', turn(chest))
-    rotate('Neck', turn(.78*chest))
+    rotate('Neck', turn(neck))
     rotate('Head', turn(head-4))
     for s, d in SIDES:
         if name == 'Telemark':
@@ -163,7 +163,7 @@ def stance(rig, name):
             twist = 72
         else:
             foot = ((0, d*.145, 0), 0, 0)
-            arms = [(-1, d*.14, 0), (-1, -d*.16, .17), (-1, -d*.18, .10)]
+            arms = [(-1, d*.10, -.08), (-1, -d*.13, -.10), (-1, -d*.23, -.15)]
             twist = 87
         solve_leg(rig, t, s, d, *foot)
         for part, direction, roll in zip(('UpperArm.', 'Forearm.', 'Hand.'), arms, (0, .4, 1)):
