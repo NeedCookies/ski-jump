@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Альметьевск · Четыре фазы прыжка</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#122940;background:radial-gradient(ellipse at 50% 45%,#fff,#d5e4ef);
+ font:16px/1.35 system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+header,footer{padding:clamp(12px,3vw,34px) 5vw;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+h1{font-size:clamp(22px,3.8vw,42px);margin:3px 0 0;letter-spacing:-.04em}
+small{font-size:12px;letter-spacing:.13em;font-weight:750;color:#315d7c}
+button{color:inherit;cursor:pointer;font:inherit;font-weight:600;background:#ffffffa8;border:1px solid #90b1cc78;
+ border-radius:8px;padding:10px 16px}
+button:hover{background:#fff}button[aria-pressed=true]{background:#153455;color:white}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+main{min-height:0;position:relative}canvas{width:100%;height:100%;display:block;cursor:grab}canvas:active{cursor:grabbing}
+footer{justify-content:center;flex-direction:column;text-align:center;padding-top:10px}
+footer nav{display:grid;grid-template-columns:repeat(4,1fr)}
+span{color:#5485a8;font-size:.85em;margin-right:.65em}
+[aria-pressed=true] span{color:#ffb063}
+p{margin:0;color:#41617a;font-size:14px}
+@media(max-width:780px){
+ footer nav{grid-template-columns:repeat(2,1fr);width:100%}button{padding:9px;font-size:14px}
+ header{gap:7px}small,p{font-size:11px}}
+@media(max-height:500px){
+ header,footer{padding:5px 3vw}small,p{display:none}footer nav{display:flex;justify-content:center}
+ button{font-size:12px;padding:6px}h1{font-size:19px}}
+</style>
+<header>
+ <div><small>АЛЬМЕТЬЕВСК &nbsp; / &nbsp; ПРЫЖКИ НА ЛЫЖАХ</small><h1 id="title" aria-live="polite">Загрузка модели…</h1></div>
+ <nav id="angles" aria-label="Ракурс">
+  <button>Общий вид</button><button>Сбоку</button><button>Спереди</button>
+ </nav>
+</header>
+<main><canvas aria-label="Трёхмерная модель прыгуна"></canvas></main>
+<footer>
+ <nav id="poses" aria-label="Фаза прыжка">
+  <button data-clip="Inrun"><span>1</span>Разгон</button>
+  <button data-clip="Takeoff"><span>2</span>Отталкивание</button>
+  <button data-clip="Flight"><span>3</span>Выход в полёт</button>
+  <button data-clip="Telemark"><span>4</span>Телемарк</button>
+ </nav>
+ <p>Потяните мышью, чтобы повернуть модель. Колесо меняет масштаб. Клавиши 1–4 переключают позы.</p>
+</footer>
+<script type="module">
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import url from './jumper.glb?url&inline'
+
+const title = document.querySelector('#title')
+async function start(){
+  const canvas = document.querySelector('canvas')
+  const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(-1,1,1,-1,.01,30)
+  const controls = new OrbitControls(camera,canvas)
+  controls.enablePan = false
+  const environment = new T.PMREMGenerator(renderer)
+  const room = new RoomEnvironment()
+  scene.environment = environment.fromScene(room,.05).texture
+  scene.environmentIntensity = .55
+  room.dispose()
+  environment.dispose()
+  const light = new T.DirectionalLight(0xfff3e5,2)
+  light.position.set(3,5,4)
+  scene.add(light,new T.HemisphereLight(0xe4f6ff,0xaec6de,1))
+  const {scene:model,animations} = await new GLTFLoader().loadAsync(url)
+  scene.add(model)
+  const mixer = new T.AnimationMixer(model)
+  const phases = [...document.querySelectorAll('#poses button')]
+  const angles = [...document.querySelectorAll('#angles button')]
+  const draw = () => renderer.render(scene,camera)
+  const mark = (list,index) => list.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+  let current = 0, angle = 0
+  function frame(){
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w||!h)return
+    renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+    renderer.setSize(w,h,false)
+    const box=new T.Box3().setFromObject(model,true)
+    box.getCenter(controls.target)
+    const directions=[[.78,.41,1],[.38,.29,1],[.68,.64,1],[.66,.35,1]]
+    const normal = [directions[current],[0,.01,1],[1,.22,0]][angle]
+    camera.position.set(...normal).normalize().multiplyScalar(5).add(controls.target)
+    camera.lookAt(controls.target)
+    camera.updateMatrixWorld()
+    // Fit the posed vertices, including ski tips, in the chosen view.
+    const extents = new T.Box3()
+    const v = new T.Vector3()
+    model.traverse(o=>{
+      if(!o.isMesh)return
+      for(let i=0;i<o.geometry.attributes.position.count;i++){
+        o.getVertexPosition(i,v).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+        extents.expandByPoint(v)
+      }
+    })
+    const size = extents.getSize(new T.Vector3())
+    const shift = extents.getCenter(v)
+    shift.z=0
+    shift.applyQuaternion(camera.quaternion)
+    controls.target.add(shift)
+    camera.position.add(shift)
+    const half = .58*Math.max(.95,size.y,size.x*h/w)
+    camera.left=-(camera.right=half*w/h)
+    camera.bottom=-(camera.top=half)
+    camera.zoom=1
+    camera.updateProjectionMatrix()
+    controls.update()
+    mark(angles,angle)
+    draw()
+  }
+  function select(index){
+    current=index
+    const button=phases[index]
+    mixer.stopAllAction()
+    mixer.clipAction(animations.find(a=>a.name===button.dataset.clip)).play()
+    mixer.update(0)
+    model.updateMatrixWorld(true)
+    title.textContent=button.lastChild.textContent
+    mark(phases,index)
+    frame()
+  }
+  phases.forEach((b,i)=>b.onclick=()=>select(i))
+  angles.forEach((b,i)=>b.onclick=()=>{angle=i;frame()})
+  addEventListener('keydown',e=>{if(/^[1-4]$/.test(e.key))select(+e.key-1)})
+  controls.addEventListener('change',draw)
+  controls.addEventListener('start',()=>mark(angles,-1))
+  new ResizeObserver(frame).observe(canvas.parentElement)
+  select(0)
+}
+start().catch(e=>{title.textContent='Не удалось открыть 3D-модель';console.error(e)})
+</script>
+</html>

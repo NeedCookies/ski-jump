@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/offline.mjs",
+    "build": "vite build && node scripts/offline.mjs && npm run build:poses",
+    "build:poses": "node scripts/poses.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "test:browser": "node tests/browser.js"
