@@ -2,10 +2,10 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Альметьевск · Четыре фазы прыжка</title>
+<title>Альметьевск · Техника отталкивания</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;color:#122940;background:radial-gradient(ellipse at 50% 45%,#fff,#d5e4ef);
+body{margin:0;color:#122940;background:linear-gradient(#e9f2f8,#acc7dc 48%,#deecf5 92%);
  font:16px/1.35 system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
 header,footer{padding:clamp(12px,3vw,34px) 5vw;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
 h1{font-size:clamp(22px,3.8vw,42px);margin:3px 0 0;letter-spacing:-.04em}
@@ -16,15 +16,46 @@ button:hover{background:#fff}button[aria-pressed=true]{background:#153455;color:
 nav{display:flex;gap:6px;flex-wrap:wrap}
 main{min-height:0;position:relative}canvas{width:100%;height:100%;display:block;cursor:grab}canvas:active{cursor:grabbing}
 footer{justify-content:center;flex-direction:column;text-align:center;padding-top:10px}
-footer nav{display:grid;grid-template-columns:repeat(4,1fr)}
+#player:not([hidden]){display:flex;align-items:center;gap:7px;width:min(900px,100%);flex-wrap:wrap;
+ padding:10px 12px;border:1px solid #fff9;border-radius:14px;background:#ffffff75;box-shadow:0 6px 24px #1c3e6210}
+#player button,select{font-size:14px;padding:8px 12px;height:38px}
+#play{background:#153455;color:white;width:108px}
+#play:hover{background:#225077}
+#prev,#next{font-size:19px;line-height:1}
+#time{flex:1;min-width:80px;margin:0 6px;height:26px;cursor:pointer;accent-color:#153455;appearance:none;
+ background:linear-gradient(#d27716,#d27716) calc(8px + (100% - 16px)*var(--mark)) center/2px 20px no-repeat,
+ linear-gradient(#85a8bf,#85a8bf) center/100% 3px no-repeat}
+#time::-webkit-slider-thumb{appearance:none;background:#153455;width:16px;height:16px;border-radius:50%;border:2px solid white}
+#time::-moz-range-track{background:transparent}
+#time::-moz-range-thumb{background:#153455;border:2px solid white;border-radius:50%;width:14px;height:14px}
+#release{color:#93470c;background:#fff2df}
+#readout{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;min-width:105px}
+select{font:inherit;font-weight:600;cursor:pointer;border:1px solid #90b1cc78;border-radius:8px;color:inherit;background:#fff}
+footer nav{display:grid;grid-template-columns:repeat(5,1fr);width:min(900px,100%)}
 span{color:#5485a8;font-size:.85em;margin-right:.65em}
 [aria-pressed=true] span{color:#ffb063}
 p{margin:0;color:#41617a;font-size:14px}
-@media(max-width:780px){
+@media(max-width:900px){
+ #player:not([hidden]){justify-content:center;gap:5px;padding:6px}
+ #time{order:-1;flex-basis:100%}#player button,select{font-size:13px;height:33px;padding:6px 8px}
+ #play{width:93px}#readout{font-size:12px;min-width:86px}
+ footer nav button{padding:9px;font-size:14px}
+}
+@media(max-width:660px){
+ footer nav button:first-child{grid-column:span 2}
+ footer,header{padding:10px 3vw;gap:7px}
+ footer p{display:none}
  footer nav{grid-template-columns:repeat(2,1fr);width:100%}button{padding:9px;font-size:14px}
  header{gap:7px}small,p{font-size:11px}}
+@media(max-width:480px) and (min-height:501px){
+ #player:not([hidden]){display:grid;grid-template-columns:1fr 40px 40px 1fr;
+  grid-template-areas:"counter counter marker marker" "slider slider slider slider" "play prev next speed";padding:8px 12px}
+ #readout{grid-area:counter;text-align:left}#release{grid-area:marker;justify-self:end}
+ #time{grid-area:slider}#play{grid-area:play;width:auto}#speed{grid-area:speed}
+ #prev{grid-area:prev}#next{grid-area:next}
+}
 @media(max-height:500px){
- header,footer{padding:5px 3vw}small,p{display:none}footer nav{display:flex;justify-content:center}
+ #time{flex-basis:80px;order:0} header,footer{padding:5px 3vw;gap:4px}small,p{display:none}footer nav{display:flex;justify-content:center}footer nav button{font-size:12px;padding:5px}
  button{font-size:12px;padding:6px}h1{font-size:19px}}
 </style>
 <header>
@@ -35,13 +66,26 @@ p{margin:0;color:#41617a;font-size:14px}
 </header>
 <main><canvas aria-label="Трёхмерная модель прыгуна"></canvas></main>
 <footer>
+ <div id="player" hidden>
+  <button id="play">Пуск</button>
+  <button id="prev" aria-label="Предыдущий кадр">‹</button>
+  <button id="next" aria-label="Следующий кадр">›</button>
+  <input id="time" type="range" min="0" value="0" step="1" aria-label="Кадр отталкивания">
+  <span id="readout"></span>
+  <button id="release">Отрыв</button>
+  <select id="speed" aria-label="Скорость воспроизведения">
+    <option value="1">1×</option><option value=".5">0,5×</option>
+    <option value=".25">0,25×</option><option value=".1">0,1×</option>
+  </select>
+ </div>
  <nav id="poses" aria-label="Фаза прыжка">
+  <button data-clip="PushOff"><span>0</span>В движении</button>
   <button data-clip="Inrun"><span>1</span>Разгон</button>
   <button data-clip="Takeoff"><span>2</span>Отталкивание</button>
   <button data-clip="Flight"><span>3</span>Выход в полёт</button>
   <button data-clip="Telemark"><span>4</span>Телемарк</button>
  </nav>
- <p>Потяните мышью, чтобы повернуть модель. Колесо меняет масштаб. Клавиши 1–4 переключают позы.</p>
+ <p>Мышь вращает модель, колесо меняет масштаб. Стрелки ← → переключают кадры.</p>
 </footer>
 <script type="module">
 import * as T from 'three'
@@ -64,7 +108,7 @@ async function start(){
   scene.environmentIntensity = .55
   room.dispose()
   environment.dispose()
-  const light = new T.DirectionalLight(0xfff3e5,2)
+  const light = new T.DirectionalLight(0xfff3e5,1.35)
   light.position.set(3,5,4)
   scene.add(light,new T.HemisphereLight(0xe4f6ff,0xaec6de,1))
   const {scene:model,animations} = await new GLTFLoader().loadAsync(url)
@@ -74,36 +118,60 @@ async function start(){
   const angles = [...document.querySelectorAll('#angles button')]
   const draw = () => renderer.render(scene,camera)
   const mark = (list,index) => list.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
-  let current = 0, angle = 0
+  const player = document.querySelector('#player')
+  const play = document.querySelector('#play')
+  const time = document.querySelector('#time')
+  const readout = document.querySelector('#readout')
+  const speed = document.querySelector('#speed')
+  const motion = animations.find(a=>a.name==='PushOff')
+  const fps = 60, release = 14, end = Math.round(motion.duration*fps)
+  time.max = end
+  time.style.setProperty('--mark', release/end)
+  let angle = 1, action, moving, cursor = 0, request = 0
+
+  function sample(t){
+    action.time=Math.min(action.getClip().duration,t/fps)
+    mixer.update(0)
+    // The exported clip is ski-relative. Approximate the changing pitch
+    // of the ski plane in the replays here, independently of game physics.
+    const pitch=-10+20*T.MathUtils.smoothstep(t,release,28)-6*T.MathUtils.smoothstep(t,28,end)
+    model.rotation.z=moving ? T.MathUtils.degToRad(pitch) : 0
+    model.updateMatrixWorld(true)
+  }
+
   function frame(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
     renderer.setPixelRatio(Math.min(2,devicePixelRatio))
     renderer.setSize(w,h,false)
-    const box=new T.Box3().setFromObject(model,true)
-    box.getCenter(controls.target)
-    const directions=[[.78,.41,1],[.38,.29,1],[.68,.64,1],[.66,.35,1]]
-    const normal = [directions[current],[0,.01,1],[1,.22,0]][angle]
-    camera.position.set(...normal).normalize().multiplyScalar(5).add(controls.target)
+    const directions={Inrun:[.78,.41,1],Takeoff:[.38,.29,1],Flight:[.68,.64,1],
+      Telemark:[.66,.35,1],PushOff:[.52,.38,1]}
+    const normal = [directions[action.getClip().name],[0,.01,1],[1,.22,0]][angle]
+    controls.target.set(0,0,0)
+    camera.position.set(...normal).normalize().multiplyScalar(5)
     camera.lookAt(controls.target)
     camera.updateMatrixWorld()
-    // Fit the posed vertices, including ski tips, in the chosen view.
+    // Keep scale and aim fixed throughout playback, even at full extension.
     const extents = new T.Box3()
     const v = new T.Vector3()
-    model.traverse(o=>{
-      if(!o.isMesh)return
-      for(let i=0;i<o.geometry.attributes.position.count;i++){
-        o.getVertexPosition(i,v).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
-        extents.expandByPoint(v)
-      }
-    })
+    for(const t of moving ? [0,8,release,17,20,24,28,36,end] : [0]){
+      sample(t)
+      model.traverse(o=>{
+        if(!o.isMesh)return
+        for(let i=0;i<o.geometry.attributes.position.count;i++){
+          o.getVertexPosition(i,v).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+          extents.expandByPoint(v)
+        }
+      })
+    }
+    sample(cursor)
     const size = extents.getSize(new T.Vector3())
     const shift = extents.getCenter(v)
     shift.z=0
     shift.applyQuaternion(camera.quaternion)
     controls.target.add(shift)
     camera.position.add(shift)
-    const half = .58*Math.max(.95,size.y,size.x*h/w)
+    const half = .56*Math.max(.95,size.y,size.x*h/w)
     camera.left=-(camera.right=half*w/h)
     camera.bottom=-(camera.top=half)
     camera.zoom=1
@@ -112,24 +180,76 @@ async function start(){
     mark(angles,angle)
     draw()
   }
+
+  function seek(t){
+    cursor=T.MathUtils.clamp(t,0,end)
+    time.value=Math.round(cursor)
+    readout.textContent='Кадр '+time.value.padStart(2,'0')+' / '+end
+    sample(cursor)
+    draw()
+  }
+  function pause(){
+    cancelAnimationFrame(request)
+    request=0
+    play.textContent=cursor===end?'Повторить':'Пуск'
+  }
+  function toggle(){
+    if(request){pause();return}
+    if(cursor===end)seek(0)
+    play.textContent='Пауза'
+    let last=performance.now()
+    function step(now){
+      seek(cursor+Math.max(0,now-last)*fps*Number(speed.value)/1000)
+      last=now
+      if(cursor===end)pause()
+      else request=requestAnimationFrame(step)
+    }
+    request=requestAnimationFrame(step)
+  }
+  function scrub(t){
+    seek(t)
+    pause()
+  }
   function select(index){
-    current=index
+    pause()
+    cursor=0
     const button=phases[index]
     mixer.stopAllAction()
-    mixer.clipAction(animations.find(a=>a.name===button.dataset.clip)).play()
-    mixer.update(0)
-    model.updateMatrixWorld(true)
-    title.textContent=button.lastChild.textContent
+    action=mixer.clipAction(animations.find(a=>a.name===button.dataset.clip))
+    action.setLoop(T.LoopOnce,1)
+    action.clampWhenFinished=true
+    action.play()
+    moving=action.getClip()===motion
+    player.hidden=!moving
+    if(moving)scrub(0)
+    title.textContent=moving?'От разгона до полёта':button.lastChild.textContent
     mark(phases,index)
     frame()
   }
+  play.onclick=toggle
+  time.oninput=()=>scrub(time.valueAsNumber)
+  document.querySelector('#prev').onclick=()=>scrub(Math.round(cursor)-1)
+  document.querySelector('#next').onclick=()=>scrub(Math.round(cursor)+1)
+  document.querySelector('#release').onclick=()=>scrub(release)
   phases.forEach((b,i)=>b.onclick=()=>select(i))
   angles.forEach((b,i)=>b.onclick=()=>{angle=i;frame()})
-  addEventListener('keydown',e=>{if(/^[1-4]$/.test(e.key))select(+e.key-1)})
+  addEventListener('keydown',e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey||e.target===speed)return
+    if(/^[0-4]$/.test(e.key))select(+e.key)
+    if(!moving)return
+    if(e.code==='Space' && !e.repeat && e.target.tagName!=='BUTTON'){
+      e.preventDefault()
+      toggle()
+    }
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault()
+      scrub(Math.round(cursor)+(e.key==='ArrowLeft'?-1:1))
+    }
+  })
   controls.addEventListener('change',draw)
   controls.addEventListener('start',()=>mark(angles,-1))
-  new ResizeObserver(frame).observe(canvas.parentElement)
   select(0)
+  new ResizeObserver(frame).observe(canvas.parentElement)
 }
 start().catch(e=>{title.textContent='Не удалось открыть 3D-модель';console.error(e)})
 </script>
