@@ -156,3 +156,20 @@ test('При касании колени гасят удар раньше, че�
   assert.equal(recovery.telemark,1)
   assert.equal(recovery.arms,1)
 })
+
+test('Учебные трамплины вписаны в один склон с обрывом за К-50',()=>{
+  const {height,slopes}=complex(new Hill(10))
+  for(const slope of slopes){
+    const {x,z,h,width}=slope
+    assert.ok(width(0)<width(h.flatX))
+    for(let d=0;d<h.flatX;d+=.5){
+      for(const s of [-1,0,1]){
+        assert.ok(Math.abs(height(x+d,z+s*(width(d)-.01))-slope.y-h.ground(d))<1e-6)
+      }
+    }
+  }
+  const ridge=[12,1.85,-1.85,-15].map(z=>height(-70,z))
+  assert.ok(Math.max(...ridge)-Math.min(...ridge)<5)
+  assert.ok(height(-25,-15)-height(-25,-38)>15)
+  assert.ok(height(-25,29)>height(-25,12)-5)
+})

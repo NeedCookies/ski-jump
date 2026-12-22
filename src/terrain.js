@@ -1,17 +1,17 @@
-import {Hill,clamp} from './physics.js'
+import {Hill,smooth} from './physics.js'
 
 // Site coordinates in metres. Looking uphill, -Z is to the spectator's right.
-// The relative layout follows the local club photos. Offsets are estimates.
-// Each row defines one uninterrupted landing area and its take-off tracks.
+// Lip positions and widths are visual estimates from the club photos.
 const training=[
-  {x:18,z:16,half:3.65,tracks:[[10,0]]},
-  {x:3,z:0,half:7.25,tracks:[[20,2.4],[30,-2.4]]},
-  {x:-18,z:-19,half:7.45,tracks:[[50,0]]}
+  {x:18,z:12,half:3.3,tracks:[[10,0]]},
+  {x:3,z:0,half:6,tracks:[[20,1.85],[30,-1.85]]},
+  {x:-25,z:-15,half:7,tracks:[[50,0]]}
 ]
 const historic=[
   {x:-12,z:14,half:9,tracks:[[70,0]]},
   {x:-30,z:-14,half:11,tracks:[[90,0]]}
 ]
+const mix=(a,b,t)=>a+(b-a)*t
 
 export function bed(h,x) {
   if (x >= 0) return h.ground(x)
@@ -21,7 +21,13 @@ export function bed(h,x) {
   return h.inrun(-d)-.085-crest
 }
 
-const smooth=t=>clamp(t)**2*(3-2*clamp(t))
+// The shoulder continues uphill behind the three snow cuts. Only the
+// wooded edge beyond the large hill falls away into the valley.
+function hillside(x,z) {
+  const undulation=1.5*Math.sin(.133*z+.04*x)+.7*Math.sin(.19*x-.14*z)
+  return smooth((44-x)/28)*(Math.min(49,(35-x)*.55)+undulation+.3*Math.cos(.44*z))
+}
+
 export function complex(active) {
   const layouts=active.retro?historic:training
   const finish=active.retro?186:128
@@ -29,39 +35,45 @@ export function complex(active) {
   const slopes=layouts.map(({x,z,half,tracks})=>{
     const local=tracks.map(([k,dz])=>{
       const h=k===active.k?active:new Hill(k)
-      // All three outruns meet the same level clearing.
       return {h,x,y:-h.ground(finish-x),z:z+dz}
     })
     lanes.push(...local)
     const {h,y}=local[0]
+    const mouth=h.k===10?2.16:h.k===50?3.9:4.08
+    const width=along=>h.retro?half:mix(mouth,half,smooth(along/h.flatX))
     function profile(px,pz) {
       const along=px-x
       if(along>=0) return y+h.ground(along)
       function bank(lane) {
-        const beyond=Math.max(0,-along-lane.h.length-3)
-        return y+bed(lane.h,along)+(active.retro?0:Math.min(beyond,38)*.30)
+        const beyond=-along-lane.h.length-2
+        const base=y+bed(lane.h,along)
+        if(h.retro || beyond<=0) return base
+        const incline=h.k===50?0:.54
+        return mix(base+incline*beyond,hillside(px,pz),smooth(beyond/13))
       }
       if(local.length===1) return bank(local[0])
-      const t=smooth((pz-z+1)/2)
-      return bank(local[0])*t+bank(local[1])*(1-t)
+      return mix(bank(local[1]),bank(local[0]),smooth((pz-z+.82)/1.64))
     }
-    return {x,y,z,half,h,profile,lanes:local}
+    return {x,y,z,half,width,h,profile,lanes:local}
   })
   const origin=lanes.find(l=>l.h===active)
   function height(x,z) {
     for(let i=0;i<slopes.length;i++) {
       const a=slopes[i]
-      if(Math.abs(z-a.z)<=a.half) return a.profile(x,z)
+      const edge=a.width(x-a.x)
+      if(Math.abs(z-a.z)<=edge) return a.profile(x,z)
       const b=slopes[i+1]
-      if(b && z<a.z-a.half && z>b.z+b.half) {
-        const f=smooth((a.z-a.half-z)/(a.z-a.half-b.z-b.half))
-        return (1-f)*a.profile(x,z)+f*b.profile(x,z)
+      if(b && z<a.z-edge && z>b.z+b.width(x-b.x)) {
+        const f=smooth((a.z-edge-z)/(a.z-edge-b.z-b.width(x-b.x)))
+        return mix(a.profile(x,z),b.profile(x,z),f)
       }
     }
     const right=z<0
     const outer=right?slopes.at(-1):slopes[0]
-    const edge=smooth((Math.abs(z-outer.z)-outer.half)/(right?13:24))
+    const dist=Math.abs(z-outer.z)-outer.width(x-outer.x)
     const y=outer.profile(x,z)
+    if(!right && !active.retro) return mix(y,hillside(x,z),smooth(dist/17))
+    const edge=smooth(dist/(right && !active.retro?18:right?13:24))
     const valley=right && !active.retro ? -6 : 0
     return y+edge*(valley-y*.82+1.3*Math.sin(z*.31+x*.1)+.8*Math.sin(.21*x))
   }

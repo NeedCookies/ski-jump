@@ -1,5 +1,6 @@
+import {woodland} from './woodland.js'
 import * as T from 'three'
-import {smallHill} from './training.js'
+import {smallHill,snowTrack,trainingLanding,halfTrack} from './training.js'
 import {complex} from './terrain.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
@@ -18,6 +19,15 @@ class Beams {
   }
   beam(color,x1,y1,x2,y2,z,h,d=h) {
     this.box(color,(x1+x2)/2,(y1+y2)/2,z,Math.hypot(x2-x1,y2-y1)+.007,h,d,Math.atan2(y2-y1,x2-x1))
+  }
+  rail(color,x,y,z,x2,y2,z2,h,w=h) {
+    // Follow the flare of the landing boards without gaps at the posts.
+    const delta=V(x2-x,y2-y,z2-z)
+    const matrix=new T.Matrix4().makeRotationY(-Math.atan2(delta.z,delta.x))
+    matrix.multiply(new T.Matrix4().makeRotationZ(Math.atan2(delta.y,Math.hypot(delta.x,delta.z))))
+    matrix.scale(V(delta.length()+.01,h,w))
+    matrix.setPosition((x+x2)/2,(y+y2)/2,(z+z2)/2)
+    this.parts.push([matrix,new T.Color(color)])
   }
   finish(group) {
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),this.parts.length)
@@ -50,10 +60,10 @@ function label(group,text,x,y,z,w,h,background='#113765',front=false) {
 function inrun(b,h,z,terrain) {
   const top = -h.length
   const height=x=>h.inrun(x)
-  const main=h.retro?0x743c32:h.k===10?wood:h.k===20?0x779084:0xa7b3b9
-  const metal=h.retro?0x593d36:steel
+  const main=0x743c32
+  const metal=0x593d36
   // Steel trestles run from the lip to the start platform on the two large hills.
-  const raised=h.retro?h.length:h.k===50?5:0
+  const raised=h.length
   if(raised) {
     const sections=Math.ceil(raised/3)
     const stations=[top-3.1,...Array.from({length:sections+1},(_,i)=>top+i*raised/sections)]
@@ -89,7 +99,7 @@ function inrun(b,h,z,terrain) {
       strip(0x6291bb,.004,.82*s,.009,.035)
       strip(i<Math.max(1,count*.08)?red:main,.13,1.14*s,.31,.095)
       strip(white,.33,1.14*s,.066,.132)
-      strip(h.retro?wood:0xff5523,.26,1.085*s,.045,.02)
+      strip(wood,.26,1.085*s,.045,.02)
       if(i%4===0) b.box(metal,a,height(a)-.1,z+s*1.22,.095,.85,.095)
     }
   }
@@ -98,29 +108,11 @@ function inrun(b,h,z,terrain) {
   b.box(white,top-1.6,y+.02,z,3.3,.08,3.9)
   b.box(wood,top-.36,y+.55,z,.27,.11,2.2)
   for(const s of [-1,1]) b.box(metal,top-.36,y+.28,z+s, .09,.55,.09)
-  if(h.k===50) {
-    // Open-sided start shelter, with an unobstructed view along the track.
-    for(const side of [-1,1]) {
-      for(const x of [top-.14,top-3]) b.box(white,x,y+1.23,z+side*1.65,.13,2.4,.13)
-      for(let i=0;i<20;i++) {
-        const d=(i+.5)*.11
-        b.box(white,top-1.6,y+3.32-d*.49,z+side*d,3.8,.14,.12)
-      }
-    }
-  }
-  // Access steps cut into the snow beside the track.
-  if(!h.retro) for(let d=.16;d<h.length;d+=.32) {
-    const level=terrain(-d,z-1.77)
-    b.box(wood,-d,level+.035,z-1.77,.33,.15,.92)
-    b.box(white,-d,level+.12,z-1.77,.31,.025,.91)
-  }
-
 }
 
-function forest(group,terrain,random,site,b) {
+function historicForest(group,terrain,random,site,b) {
   // Irregular alternating boughs and snow caps. Reuse a single tree mesh.
   const positions=[], colors=[]
-  const retro=site.origin.h.retro
   function triangle(a,b,c,color) {
     positions.push(...a,...b,...c)
     const rgb=new T.Color(color).multiplyScalar(.78+random()*.32).toArray()
@@ -138,9 +130,9 @@ function forest(group,terrain,random,site,b) {
     const peak=[0,Math.min(1.02,y+.33-f*.17),0]
     for(let i=0;i<branches;i++) {
       const a=ring[i], b=ring[(i+1)%branches]
-      triangle(peak,b,a,retro?0x214458:0x203b2e)
+      triangle(peak,b,a,0x214458)
       const cap=p=>[p[0]*.91,p[1]+.049,p[2]*.91]
-      triangle([0,peak[1]+.02,0],cap(b),cap(a),retro || i%6===0?0xd4e1ed:0x364d39)
+      triangle([0,peak[1]+.02,0],cap(b),cap(a),0xd4e1ed)
     }
   }
   const geo=new T.BufferGeometry()
@@ -158,25 +150,12 @@ function forest(group,terrain,random,site,b) {
     trees.setMatrixAt(count++,mat)
   }
   for(let i=0;i<550;i++) {
-    const x=(retro?-94:-68)+random()*(site.finish+(retro?123:94))
+    const x=-94+random()*(site.finish+123)
     const z=(random()-.5)*140
-    // Open training slopes with a dense pine fringe and sparse saplings uphill.
     if(x>site.finish-23 && Math.abs(z)<32) continue
     if(site.slopes.some(l=>Math.abs(l.z-z)<l.half+2.6 && x>l.x-l.lanes.at(-1).h.length-6)) continue
     if(x>10 && x<38 && z>7 && z<24) continue
-    const sparse=!retro && z>6 && Math.abs(z)<45
-    const size=sparse?1.45+random()*3.5:5+random()*10
-    plant(x,z,size)
-  }
-  if(!retro) {
-    for(let i=0;i<38;i++) {
-      const x=-30+i*1.72
-      plant(x,-9.6+random()*1.3,3.8+random()*5)
-      if(i%2===0) plant(x,9.3+random()*.7,2.1+random()*3.5)
-    }
-    for(let i=0;i<34;i++) plant(-12+random()*40,23.5+random()*11,1.3+random()*3.8)
-    for(let i=0;i<82;i++) plant(site.finish+12+random()*18,random()*88-44,5+random()*13)
-    for(let i=0;i<14;i++) plant(3+random()*6,18+random()*4,1.4+random()*2.2)
+    plant(x,z,5+random()*10)
   }
   trees.count=count
   trees.castShadow=trees.receiveShadow=true
@@ -192,38 +171,91 @@ export function course(h) {
   group.position.set(-origin.x,-origin.y,-origin.z)
   group.userData.site=site
   const vertices=[],colors=[],indices=[]
-  const start=h.retro?-115:-77
-  // Two rows at the edge form a nearly vertical snow face below the table.
-  const rows=[]
-  for(let x=start;x<=finish+40;x++) {
-    if(slopes.some(l=>l.x===x)) rows.push(x-.015)
-    rows.push(x)
+  const start=h.retro?-115:-94
+  // Sample the shoulders just outside each track, including snow piled
+  // against the boards. Keep the actual groove and landing profiles clear.
+  const xs=new Set(), lateral=new Set()
+  for(let x=start;x<=finish+40;x++)xs.add(x)
+  for(let z=-76;z<=76;z++)lateral.add(z)
+  for(const slope of slopes)xs.add(slope.x-.015)
+  if(!h.retro)for(const {x,z,h} of lanes){
+    for(let d=.5;d<h.length+2;d+=1)xs.add(x-d)
+    const w=halfTrack(h)
+    for(const s of [-1,1]) for(const d of [w,w+.09,w+.26,w+.52,w+.82])
+      lateral.add(z+s*d)
   }
-  const zs=Array.from({length:153},(_,i)=>i-76)
-  if(!h.retro) {
-    for(const sign of [-1,1]) for(const dz of [.74,.8,.93,1.08,1.32,1.68]) zs.push(16+sign*dz)
-    zs.sort((a,b)=>a-b)
+  if(!h.retro){
+    // Wide apron around the site, beyond the tree line.
+    for(let d=4;d<=100;d+=4){
+      lateral.add(76+d)
+      lateral.add(-76-d)
+      xs.add(start-d)
+      xs.add(finish+40+d)
+    }
   }
+  const rows=[...xs].sort((a,b)=>a-b),zs=[...lateral].sort((a,b)=>a-b)
   const cols=zs.length
   for(const x of rows) for(const z of zs) {
     const i=vertices.length/3
     let y=terrain(x,z)
-    if(!h.retro && x<18 && x>5.5) {
-      const d=Math.abs(z-16)
-      const crest=z>16?1.34:1.04
-      if(d>.74 && d<2.1) y+=(.19+.07*Math.sin(x*2+z)) * Math.exp(-((d-crest)**2)/.095)
+    let shade=0
+    if(!h.retro){
+      let rough=1
+      for(const lane of lanes){
+        const d=lane.x-x
+        if(d<=0 || d>lane.h.length+1.5)continue
+        const w=halfTrack(lane.h)
+        const edge=Math.abs(z-lane.z)-w
+        if(edge<0 || edge>.82)continue
+        const bank=Math.exp(-((edge-.27)**2)/.068)
+        y+=(.21+.068*Math.sin(x*2+z)+.035*Math.cos(8*z-x))*bank
+        shade+=.17*bank
+      }
+      for(const l of slopes){
+        const d=x-l.x
+        const outside=Math.abs(z-l.z)-l.width(d)
+        if(d>=-l.lanes.at(-1).h.length-2 && d<l.h.flatX+5){
+          rough=Math.min(rough,T.MathUtils.smoothstep(outside,0,2.4))
+          if(d>=0)shade+=.084*Math.exp(-(outside**2)/.33)
+        }
+      }
+      // Keep loose snow off the level clearing and the cut steps.
+      rough*=1-T.MathUtils.smoothstep(x,37,48)
+      y+=rough*(.14*Math.sin(z*.79+x*.42)+.09*Math.sin(x*1.37-z*.84)+.042*(random()-.5))
+      shade+=rough*(.04+random()*.06)
+      // Fall away softly beyond the forest instead of an exposed rectangular rim.
+      y-=27*T.MathUtils.smoothstep(Math.max(Math.abs(z)-76,x-finish-40,start-x),0,100)
     }
     vertices.push(x,y,z)
-    const lum=1-random()*.048
+    const lum=1-random()*(h.retro?.048:.017)-shade
     colors.push(.82*lum,.913*lum,lum)
-    if(z<76 && x+1<=finish+40) indices.push(i,i+1,i+cols,i+cols,i+1,i+cols+1)
+    if(z<zs.at(-1) && x<rows.at(-1)) indices.push(i,i+1,i+cols,i+cols,i+1,i+cols+1)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  const floor=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true}))
+  const material=new T.MeshLambertMaterial({vertexColors:true})
+  if(!h.retro){
+    // Grain of the packed snow. Mipmaps keep distant landings stable.
+    const side=256, pixels=new Uint8Array(side*side*4)
+    for(let i=0;i<pixels.length;i+=4){
+      const value=226+Math.floor(random()*30)
+      pixels.set([value,value,value,255],i)
+    }
+    const map=new T.DataTexture(pixels,side,side)
+    map.wrapS=map.wrapT=T.RepeatWrapping
+    map.generateMipmaps=true
+    map.minFilter=T.LinearMipmapLinearFilter
+    map.magFilter=T.LinearFilter
+    map.needsUpdate=true
+    material.map=map
+    const uv=new T.BufferAttribute(new Float32Array(vertices.length/3*2),2)
+    for(let i=0;i<uv.count;i++)uv.setXY(i,vertices[3*i]/8,vertices[3*i+2]/8)
+    geo.setAttribute('uv',uv)
+  }
+  const floor=new T.Mesh(geo,material)
   floor.receiveShadow=true
   group.add(floor)
   for(const lane of lanes) {
@@ -231,6 +263,8 @@ export function course(h) {
     b.offset.set(x,y,z)
     if(lane.h.k===10) {
       smallHill(b,lane.h,(n,dx,dy,dz)=>label(group,n,x+dx,y+dy,z+dz,.47,.21,'#486584',true))
+    } else if(!lane.h.retro){
+      snowTrack(b,lane.h)
     } else {
       inrun(b,lane.h,0,(dx,dz)=>terrain(x+dx,z+dz)-y)
     }
@@ -238,12 +272,14 @@ export function course(h) {
   b.offset.set(0,0,0)
   for(const slope of slopes) landingArea(b,group,slope,finish)
   finishArea(b,group,h.retro,finish)
-  forest(group,terrain,random,site,b)
+  if(h.retro)historicForest(group,terrain,random,site,b)
+  else woodland(group,terrain,random,b)
   b.finish(group)
   return group
 }
 
 function landingArea(b,group,slope,finish) {
+  if(!slope.h.retro)return trainingLanding(b,slope)
   const {x:lip,z:center,half,h,y:level}=slope
   const surface=x=>level+h.ground(x)
   const end=Math.min(finish-lip-5,Math.round(h.landingScale*1.45)+5)
@@ -251,21 +287,12 @@ function landingArea(b,group,slope,finish) {
     const z=center+s*half
     for(let x=0;x<end;x++) {
       const a=surface(x),c=surface(x+1),px=lip+x
-      const high=h.retro?.68:.36
-      b.beam(h.retro?wood:0x96948a,px,a+high/2,px+1,c+high/2,z,high,.07)
+      const high=.68
+      b.beam(wood,px,a+high/2,px+1,c+high/2,z,high,.07)
       b.beam(white,px,a+high,px+1,c+high,z,.044,.09)
       if(x%2===0) b.box(wood,px,a+high/2,z,.085,high+.11,.085)
-      if(h.k===10 && s<0) {
-        b.box(0x655042,px,a+.32,z-.96,.085,1.14,.085)
-        b.beam(wood,px,a+.85,px+1,c+.85,z-.96,.078)
-      }
-    }
-    if(h.k===10 && s<0) for(let x=0;x<end-1;x+=.32) {
-      b.box(wood,lip+x,surface(x)+.04,z-.54,.32,.115,.82)
-      b.box(white,lip+x-.05,surface(x)+.104,z-.54,.19,.026,.81)
     }
   }
-  // A single set of side boards and marks for both K points on the shared slope.
   for(let m=1;m<=h.landingScale*1.36;m++) {
     const x=h.atDistance(m), y=surface(x), major=m%5===0
     const kPoint=slope.lanes.some(l=>l.h.k===m)
@@ -294,11 +321,11 @@ function finishArea(b,group,retro,finish) {
   b.box(white,x,3.28,25,7.8,.22,7.8)
   b.box(0x843d2e,x-3.68,1.04,26.6,.08,2.08,1.15)
   for(const z of [22.8,24.5]) b.box(0x7896a4,x-3.69,1.78,z,.09,1.13,1.28)
-  for(const z of [9,-9]) {
+  for(const z of [10.1,-8.5]) {
     b.box(steel,x-3,3.45,z,.109,6.9,.109)
     for(const s of [-1,1]) {
-      b.beam(steel,x-3,6.68,x-3+s*.89,7.36,z,.069)
-      b.box(0x616d77,x-3+s*.93,7.37,z,.53,.14,.23,s*.46)
+      b.rail(steel,x-3,6.68,z,x-3+s*.4,7.36,z+s*.72,.069)
+      b.box(0x616d77,x-3+s*.4,7.37,z+s*.72,.53,.14,.32,s*.46)
     }
   }
 }
