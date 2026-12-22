@@ -1,0 +1,96 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {AnimationMixer, Box3, Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+
+const data = await readFile(new URL('../models/jumper.glb', import.meta.url))
+const {scene, animations} = await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')
+const mixer = new AnimationMixer(scene)
+const point = name => scene.getObjectByName(name).getWorldPosition(new Vector3())
+const bounds = name => new Box3().setFromObject(scene.getObjectByName(name), true)
+
+function pose(name) {
+  mixer.stopAllAction()
+  mixer.clipAction(animations.find(a => a.name === name)).play()
+  mixer.update(0)
+  scene.updateMatrixWorld(true)
+}
+
+test('В GLB четыре отдельные позы одного прыгуна', () => {
+  assert.deepEqual(animations.map(a => a.name).sort(), ['Flight','Inrun','Takeoff','Telemark'])
+  let count = 0
+  scene.traverse(o => {
+    if (!o.isMesh) return
+    assert.ok(o.isSkinnedMesh)
+    assert.equal(o.material.map, null)
+    count += o.geometry.index.count / 3
+  })
+  assert.equal(count, 998)
+})
+
+test('При смене поз носки остаются на креплениях и лыжи сохраняют длину', () => {
+  for (const clip of animations) {
+    pose(clip.name)
+    for (const side of ['L','R']) {
+      const pin = point('Binding'+side)
+      const boot = bounds('Boot'+side)
+      assert.ok(Math.abs(boot.min.y - pin.y) < .001)
+      assert.ok(Math.abs(pin.y - .032) < .001)
+      // Compare skinned vertices in the binding's own coordinate system.
+      const inverse = scene.getObjectByName('Binding'+side).matrixWorld.clone().invert()
+      const v = new Vector3()
+      for (const part of ['Boot','Ski']) {
+        const box = new Box3()
+        const contact = new Box3()
+        scene.getObjectByName(part+side).traverse(obj => {
+          if (!obj.isMesh) return
+          for (let i=0; i<obj.geometry.attributes.position.count; ++i) {
+            obj.getVertexPosition(i,v).applyMatrix4(obj.matrixWorld)
+            // The sole touches the pin. The upper toe box can protrude
+            // beyond it as the boot pivots.
+            const onSki = Math.abs(v.y-pin.y) < .0001
+            v.applyMatrix4(inverse)
+            if (onSki) contact.expandByPoint(v)
+            box.expandByPoint(v)
+          }
+        })
+        if (part === 'Ski') assert.ok(Math.abs(box.max.y - box.min.y - 2.64) < .001)
+        else {
+          assert.ok(Math.abs(contact.max.y) < .001, clip.name+' '+side)
+          assert.ok(Math.abs(contact.getCenter(v).x) < .001)
+        }
+      }
+    }
+  }
+})
+
+test('На столе таз поднимается и уходит вперёд, обе ноги работают симметрично', () => {
+  pose('Inrun')
+  const hips = point('Pelvis')
+  assert.ok(bounds('Suit').max.y < .91)
+  pose('Takeoff')
+  assert.ok(point('Pelvis').y - hips.y > .34)
+  assert.ok(point('Pelvis').x - hips.x > .25)
+  assert.ok(Math.abs(point('ShinL').y - point('ShinR').y) < .001)
+})
+
+test('При выходе в полёт колени распрямлены, носки лыж разведены', () => {
+  pose('Flight')
+  for (const side of ['L','R']) {
+    const knee = point('Shin'+side)
+    const bend = knee.clone().sub(point('Thigh'+side)).angleTo(point('Foot'+side).sub(knee))
+    assert.ok(bend < Math.PI/90)
+  }
+  assert.ok(bounds('SkiL').max.z < 0 && bounds('SkiR').min.z > 0)
+  assert.ok(bounds('SkiR').max.z > .65)
+  assert.ok(point('Head').y < .42)
+})
+
+test('В телемарке правая нога впереди, заднее колено ниже, руки раскрыты', () => {
+  pose('Telemark')
+  assert.ok(point('BindingR').x - point('BindingL').x > .6)
+  assert.ok(point('ShinR').y - point('ShinL').y > .1)
+  assert.ok(point('FootL').y - point('FootR').y > .1)
+  assert.ok(point('HandL').distanceTo(point('HandR')) > 1.4)
+})

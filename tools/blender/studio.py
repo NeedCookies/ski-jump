@@ -20,14 +20,18 @@ def show_topology(scene):
     lines.bevel_resolution = 0
     lines.materials.append(material('Ink', (.004, .011, .026)))
     clay = material('Clay', (.45, .6, .73))
+    depsgraph = bpy.context.evaluated_depsgraph_get()
     for obj in scene.objects:
+        if obj.type != 'MESH':
+            continue
+        mesh = obj.evaluated_get(depsgraph).data
         for slot in obj.material_slots:
             slot.material = clay
-        for edge in obj.data.edges:
+        for edge in mesh.edges:
             path = lines.splines.new('POLY')
             path.points.add(1)
             for pt, i in zip(path.points, edge.vertices):
-                pt.co = (*(obj.matrix_world @ obj.data.vertices[i].co), 1)
+                pt.co = (*(obj.matrix_world @ mesh.vertices[i].co), 1)
     scene.collection.objects.link(bpy.data.objects.new('Edges', lines))
 
 
@@ -50,6 +54,9 @@ def render(view, path):
     scene.view_settings.look = 'AgX - Medium High Contrast'
     views = {
         'hero': ((4.7, -5.7, 2.45), (.36, 0, .34), 2.49, 1560, 1000),
+        'takeoff': ((2.3, -6, 1.7), (.36, 0, .66), 2.98, 1560, 1000),
+        'flight': ((3.7, -6, 3.8), (.48, 0, .25), 3.17, 1560, 1000),
+        'telemark': ((3.4, -6, 2.55), (.38, 0, .62), 3.45, 1560, 1000),
         'front': ((7, 0, 1.1), (.3, 0, .45), 1.21, 900, 1040),
         'back': ((-7, 1.2, 1.6), (.22, 0, .46), 1.35, 960, 960),
         'side': ((0, -6, .2), (.20, 0, .46), 1.43, 1200, 920),
@@ -72,7 +79,7 @@ def render(view, path):
     cam.ortho_scale = scale
     camera.location = Vector(target) + Vector(direction)
     camera.rotation_euler = (-Vector(direction)).to_track_quat('-Z', 'Y').to_euler()
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -.0003))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -.86 if view == 'flight' else -.0003))
     bpy.context.object.data.materials.append(material('Floor', (.27, .33, .42)))
     for i, (loc, energy, size, color) in enumerate([
         ((2, -3, 4.2), 300, 2.4, (1, .9, .8)),

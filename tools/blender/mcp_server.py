@@ -13,7 +13,8 @@ TOOLS = {
     'build_jumper': ('Generate the base ski jumper .blend from the project design. Overwrite only with explicit permission.',
                      {'overwrite': {'type': 'boolean', 'default': False}}),
     'render_jumper': ('Render the saved jumper in Blender and return a PNG.',
-                      {'view': {'type': 'string', 'enum': ['hero', 'front', 'side', 'back', 'detail', 'boots', 'skis', 'wire', 'base']}}),
+                      {'view': {'type': 'string', 'enum': ['hero', 'front', 'side', 'back', 'detail', 'boots', 'skis', 'wire', 'base',
+                                                             'takeoff', 'flight', 'telemark']}}),
     'export_jumper': ('Export the saved Blender jumper to models/jumper.glb for Three.js.', {}),
 }
 VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']

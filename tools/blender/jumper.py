@@ -41,6 +41,12 @@ class Mesh:
     """Shared vertices at all seams. Hard edges only on equipment."""
     def __init__(self):
         self.points, self.faces, self.tags = [], [], []
+        self.groups = []
+
+    def weight(self, loop, bone, joint=None, mix=0.):
+        self.groups.append((loop, bone, 1.-mix))
+        if mix:
+            self.groups.append((loop, joint, mix))
 
     def v(self, x, y, z):
         self.points.append((x, y, z))
@@ -84,6 +90,9 @@ class Mesh:
         data.update()
         obj = bpy.data.objects.new(name, data)
         obj.location = Vector(origin)*.001
+        for indices, bone, weight in self.groups:
+            group = obj.vertex_groups.get(bone) or obj.vertex_groups.new(name=bone)
+            group.add(indices, weight, 'REPLACE')
         scene.collection.objects.link(obj)
         return obj
 
@@ -109,14 +118,18 @@ def legs(p, tuck):
         (91, 599, -21, 466, 106, 94)]
     shared = {}
     sides = {}
-    for sign, _ in SIDES:
+    for sign, side in SIDES:
         last = None
-        for fx, fz, bx, bz, y, width in (crouched if tuck else standing):
+        for k, (fx, fz, bx, bz, y, width) in enumerate(crouched if tuck else standing):
             loop = []
             for i in range(8):
                 a = tau*i/8
                 t = (1+cos(a))*.5
                 loop.append(p.v(bx+t*(fx-bx), sign*(y+width*sin(a)), bz+t*(fz-bz)))
+            if k < 5:
+                p.weight(loop, 'Shin.'+side, 'Thigh.'+side, (0, 0, .225, .5, .775)[k])
+            else:
+                p.weight(loop, 'Thigh.'+side, 'Pelvis', .12 if k == 6 else 0)
             if last:
                 p.join(last, loop, 'Suit')
             else:
@@ -135,6 +148,9 @@ def legs(p, tuck):
                 shared[i] = p.v(x, sign*y, z)
             loop.append(shared[i])
         p.join(last, loop, 'Suit')
+        p.weight(loop[:5], 'Pelvis', 'Thigh.'+side, .31)
+        if sign == 1:
+            p.weight(loop[5:], 'Pelvis')
         sides[sign] = loop
     return [shared[7], *sides[1][:6], *sides[-1][4::-1]]
 
@@ -163,6 +179,7 @@ def sleeve(p, sign, last, tuck):
         (-211, 182, 829, 25, 52, -97, -12),
         (-259, 171, 835, 20, 50, -96, -12),
         (-323, 160, 838, 13, 39, -91, -10)]
+    side = 'L' if sign == 1 else 'R'
     loops = []
     for k, (x, y, z, depth, width, slope, tilt) in enumerate(crouched if tuck else upright):
         a, b = radians(slope), radians(tilt)
@@ -193,6 +210,12 @@ def sleeve(p, sign, last, tuck):
                 pos += along*((5 if abs(u)<.1 else -3) if tuck else (8 if abs(u)<.1 else 3*u-8))
             loop.append(p.v(pos.x, sign*pos.y, pos.z))
         p.join(last, loop, 'Suit' if k <= 5 else 'Trim', (5,) if k == 7 else ())
+        if k == 0:
+            p.weight(loop, 'UpperArm.'+side, 'Chest', .35)
+        elif k <= 4:
+            p.weight(loop, 'UpperArm.'+side, 'Forearm.'+side, (0, 0, .08, .5, .95)[k])
+        else:
+            p.weight(loop, 'Hand.'+side, 'Forearm.'+side, .45 if k == 5 else 0)
         loops.append(loop)
         last = loop
     p.cap(last[1:]+last[:1], 'Trim')
@@ -200,6 +223,7 @@ def sleeve(p, sign, last, tuck):
     thumb = ( [(-240, 104, 831), (-239, 106, 813), (-262, 99, 813), (-270, 99, 828)]
               if tuck else [(117, 382, 898), (121, 398, 898), (123, 400, 875), (118, 380, 875)] )
     tip = [p.v(x, sign*y, z) for x,y,z in thumb]
+    p.weight(tip, 'Hand.'+side)
     p.join(base, tip, 'Trim')
     p.cap(tip, 'Trim')
 
@@ -231,6 +255,7 @@ def body(scene, materials, tuck):
                 i = 3*j+1
                 p.face([last[i], last[i+1], last[(i+2)%12], cap[j]], 'Trim')
                 p.face([last[(i+2)%12], last[(i+3)%12], cap[(j+1)%4], cap[j]], 'Trim')
+            p.weight(cap, 'Neck')
             last = cap
             break
         loop = []
@@ -248,6 +273,14 @@ def body(scene, materials, tuck):
         p.join(last, loop, ('Suit', 'Suit', 'Bib', 'Bib', 'Bib', 'Trim')[k],
                (2, 3, 8, 9) if k == 3 else ())
         last = loop
+        if k == 0:
+            p.weight(loop, 'Spine', 'Pelvis', .38)
+        elif k == 1:
+            p.weight(loop, 'Spine', 'Chest', .15)
+        elif k == 4:
+            p.weight(loop, 'Chest', 'Neck', .3)
+        else:
+            p.weight(loop, 'Chest')
         rings.append(loop)
     p.cap(last, 'Trim')
     low, high = rings[2:4]
@@ -256,11 +289,11 @@ def body(scene, materials, tuck):
     p.finish(scene, 'Suit', materials)
 
 
-def head(scene, materials, tuck):
+def head(scene, materials):
     """12-sided shell with an inset wraparound goggle rim, 68 quads."""
     p = Mesh()
-    origin = (597, 0, 782) if tuck else (18, 0, 1710)
-    angle = radians(12 if tuck else 4)
+    origin = (18, 0, 1710)
+    angle = radians(4)
 
     def point(x, y, z):
         return p.v(origin[0]+x*cos(angle)+z*sin(angle), y,
@@ -327,7 +360,7 @@ def head(scene, materials, tuck):
     mesh.normals_split_custom_set(normals)
 
 
-def equipment(scene, materials, sign, side, tuck):
+def equipment(scene, materials, sign, side):
     y = TRACK*sign
     p = Mesh()
     # Long shallow shovel and thin tail. The binding is fixed to the ski.
@@ -354,10 +387,10 @@ def equipment(scene, materials, sign, side, tuck):
         [(199, 38, 32), (165, 56, 32), (-51, 53, 32), (-86, 39, 32)],
         [(197, 40, 57), (159, 58, 60), (-52, 56, 56), (-86, 39, 55)],
         [(183, 41, 87), (144, 58, 95), (-48, 61, 99), (-81, 39, 95)],
-        [(102 if tuck else 84, 40, 126), (66 if tuck else 42, 59, 130),
-         (-26 if tuck else -48, 60, 128), (-69 if tuck else -78, 40, 129)],
-        [(130 if tuck else 70, 43, 192), (92 if tuck else 36, 63, 196),
-         (-4 if tuck else -50, 61, 202), (-37 if tuck else -76, 43, 199)]
+        [(84, 40, 126), (42, 59, 130),
+         (-48, 60, 128), (-78, 40, 129)],
+        [(70, 43, 192), (36, 63, 196),
+         (-50, 61, 202), (-76, 43, 199)]
     ]):
         loop = [p.v(x, y+s*dy, z) for s in (1,-1) for x,dy,z in row[::s]]
         if last:
@@ -370,16 +403,22 @@ def equipment(scene, materials, sign, side, tuck):
 
 
 def build():
+    import poses
+    scene = bpy.context.scene
+    scene.name = 'Jumper'
+    scene.unit_settings.system = 'METRIC'
     materials = palette()
-    for tuck, scene in [(True, bpy.context.scene), (False, bpy.data.scenes.new('Base'))]:
-        scene.name = '01  Inrun' if tuck else '02  Base'
-        scene.unit_settings.system = 'METRIC'
-        body(scene, materials, tuck)
-        head(scene, materials, tuck)
-        for sign, side in SIDES:
-            equipment(scene, materials, sign, side, tuck)
-        count = sum(len(o.data.loop_triangles) for o in scene.objects)
-        assert count < 1000, count
+    body(scene, materials, False)
+    head(scene, materials)
+    for sign, side in SIDES:
+        equipment(scene, materials, sign, side)
+    reference = bpy.data.scenes.new('Tuck reference')
+    body(reference, materials, True)
+    source = reference.objects[0]
+    poses.build(scene, source)
+    bpy.data.objects.remove(source, do_unlink=True)
+    bpy.data.scenes.remove(reference)
+    assert sum(len(o.data.loop_triangles) for o in scene.objects if o.type == 'MESH') < 1000
     bpy.context.view_layer.update()
     for area in bpy.context.screen.areas:
         if area.type != 'VIEW_3D':
@@ -389,10 +428,11 @@ def build():
         view.overlay.show_axis_x = view.overlay.show_axis_y = False
         view.overlay.show_cursor = False
         view.overlay.show_stats = True
+        view.overlay.show_bones = True
         view.shading.color_type = 'MATERIAL'
         view.shading.show_cavity = True
         region = view.region_3d
-        region.view_location = (.35, 0, .40)
-        region.view_distance = 2.15
+        region.view_location = (.35, 0, .74)
+        region.view_distance = 2.85
         region.view_rotation = Vector((-4.7, 5.7, -2.45)).to_track_quat('-Z','Y')
         region.view_perspective = 'ORTHO'

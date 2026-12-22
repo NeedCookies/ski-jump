@@ -40,16 +40,21 @@ def run(name, args, tmp):
         return {'blender': bpy.app.version_string, 'file': None, 'expected': str(BLEND)}
     else:
         raise FileNotFoundError(BLEND)
-    if name == 'render_jumper' and args.get('view') == 'base':
-        bpy.context.window.scene = bpy.data.scenes['02  Base']
+    if name == 'render_jumper':
+        from poses import BASE, POSES
+        view = args.get('view', 'hero')
+        frames = {name.lower(): frame for name, (frame, _) in POSES.items()}
+        bpy.context.scene.frame_set(BASE if view == 'base' else frames.get(view, 1))
     info = describe()
     if name == 'render_jumper':
         import studio
-        studio.render(args.get('view', 'hero'), tmp / 'render.png')
+        studio.render(view, tmp / 'render.png')
     if name == 'export_jumper':
         result = bpy.ops.export_scene.gltf(
             filepath=str(GLB), export_format='GLB', export_cameras=False, export_lights=False,
-            export_animations=False, export_texcoords=False, use_active_scene=True,
+            export_animations=True, export_animation_mode='NLA_TRACKS',
+            export_anim_slide_to_zero=True, export_merge_animation='NLA_TRACK',
+            export_texcoords=False, use_active_scene=True,
             export_yup=True, export_materials='EXPORT', export_normals=True)
         if 'FINISHED' not in result:
             raise RuntimeError('Export failed')
