@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {AnimationMixer, Box3, Vector3} from 'three'
+import {AnimationMixer, Box3, LoopOnce, Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
 const data = await readFile(new URL('../models/jumper.glb', import.meta.url))
@@ -10,15 +10,18 @@ const mixer = new AnimationMixer(scene)
 const point = name => scene.getObjectByName(name).getWorldPosition(new Vector3())
 const bounds = name => new Box3().setFromObject(scene.getObjectByName(name), true)
 
-function pose(name) {
+function pose(name, frame = 0) {
   mixer.stopAllAction()
-  mixer.clipAction(animations.find(a => a.name === name)).play()
-  mixer.update(0)
+  const action = mixer.clipAction(animations.find(a => a.name === name))
+  action.setLoop(LoopOnce, 1)
+  action.clampWhenFinished = true
+  action.play()
+  mixer.update(frame / 60)
   scene.updateMatrixWorld(true)
 }
 
-test('В GLB четыре отдельные позы одного прыгуна', () => {
-  assert.deepEqual(animations.map(a => a.name).sort(), ['Flight','Inrun','Takeoff','Telemark'])
+test('В GLB четыре позы и переход от разгона к полёту на одной модели', () => {
+  assert.deepEqual(animations.map(a => a.name).sort(), ['Flight','Inrun','PushOff','Takeoff','Telemark'])
   let count = 0
   scene.traverse(o => {
     if (!o.isMesh) return
@@ -27,6 +30,52 @@ test('В GLB четыре отдельные позы одного прыгун�
     count += o.geometry.index.count / 3
   })
   assert.equal(count, 998)
+})
+
+test('Начало, отрыв и конец движения совпадают с отдельными позами', () => {
+  const vertices = () => {
+    const points = []
+    scene.traverse(obj => {
+      if (!obj.isMesh) return
+      for (let i=0; i<obj.geometry.attributes.position.count; ++i) {
+        points.push(obj.getVertexPosition(i,new Vector3()).applyMatrix4(obj.matrixWorld))
+      }
+    })
+    return points
+  }
+  assert.equal(Math.round(animations.find(a => a.name === 'PushOff').duration * 60), 48)
+  for (const [frame, name] of [[0,'Inrun'], [14,'Takeoff'], [48,'Flight']]) {
+    pose(name)
+    const expected = vertices()
+    pose('PushOff', frame)
+    vertices().forEach((v,i) => assert.ok(v.distanceTo(expected[i]) < .0001, name))
+  }
+})
+
+test('Таз поднимается до отрыва, лыжи раскрываются после, ноги остаются прямыми', () => {
+  let hips, spread = 0
+  for (let frame=0; frame<=48; frame+=.5) {
+    pose('PushOff', frame)
+    const next = point('Pelvis')
+    if (hips && frame<=14) assert.ok(next.x > hips.x && next.y > hips.y)
+    hips = next
+    const width = bounds('SkiR').max.z
+    if (frame<=14) assert.ok(Math.abs(width - .199) < .002)
+    assert.ok(width >= spread - .001)
+    spread = width
+    for (const side of ['L','R']) {
+      const pin = point('Binding'+side)
+      const foot = point('Foot'+side)
+      assert.ok(Math.abs(pin.y - .032) < (frame % 1 ? .0025 : .0001), 'Крепление, кадр ' + frame)
+      assert.ok(Math.abs(bounds('Boot'+side).min.y - pin.y) < .001)
+      if (frame<=8) assert.ok(Math.abs(foot.y - .12) < .002)
+      if (frame>=16) {
+        const knee = point('Shin'+side)
+        const bend = knee.clone().sub(point('Thigh'+side)).angleTo(foot.sub(knee))
+        assert.ok(bend < Math.PI/60)
+      }
+    }
+  }
 })
 
 test('При смене поз носки остаются на креплениях и лыжи сохраняют длину', () => {
