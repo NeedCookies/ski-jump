@@ -10,7 +10,7 @@ POSES = {
     'Telemark': (31, 'Телемарк'),
 }
 BASE = 0
-FLIGHT_FOOT = (.325, 43, 13)  # lateral offset in m, heel lift and ski yaw in degrees
+FLIGHT_FOOT = (.325, 18, 13)  # lateral offset in m, heel lift and ski yaw in degrees
 SIDES = (('L', 1), ('R', -1))
 HIP = Vector((0, 0, .984))
 SHOULDER = Vector((-.01, .196, 1.475))
@@ -78,21 +78,6 @@ def bind(obj, rig):
     obj.matrix_basis = Matrix.Identity(4)
     obj.parent = rig
     obj.modifiers.new('Skeleton', 'ARMATURE').object = rig
-    if obj.name == 'Suit':
-        return
-    if obj.name == 'Helmet':
-        name = 'Head'
-    else:
-        part, suffix = obj.name.split('.')
-        name = {'Boot': 'Foot.', 'Ski': 'Binding.'}[part] + suffix
-    group = obj.vertex_groups.new(name=name)
-    group.add(list(range(len(obj.data.vertices))), 1., 'REPLACE')
-    if name.startswith('Foot.'):
-        # The sole rotates rigidly about the toe. Only the cuff follows the shin.
-        shin = obj.vertex_groups.new(name='Shin.' + name[-1])
-        for indices, w in [(range(24, 32), .14), (range(32, 40), .79)]:
-            group.add(list(indices), 1-w, 'REPLACE')
-            shin.add(list(indices), w, 'REPLACE')
 
 
 def solve_leg(rig, transforms, s, d, offset, heel, yaw):

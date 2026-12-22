@@ -65,6 +65,32 @@ test('При смене поз носки остаются на креплени
   }
 })
 
+test('Стойка остаётся на лыже, конец тяги следует за пяткой', () => {
+  for (const side of ['L','R']) {
+    pose('Inrun')
+    const binding = scene.getObjectByName('Binding'+side)
+    const foot = scene.getObjectByName('Foot'+side)
+    // Sample both ends in the flat stance, then follow each in its own bone space.
+    const post = binding.worldToLocal(new Vector3(-.145, .015, point(binding.name).z))
+    const heel = foot.worldToLocal(new Vector3(-.074, .072, point(binding.name).z))
+    for (const clip of animations) {
+      pose(clip.name)
+      const base = binding.localToWorld(post.clone())
+      const end = foot.localToWorld(heel.clone())
+      const vertices = []
+      scene.getObjectByName('Heel'+side).traverse(obj => {
+        if (!obj.isMesh) return
+        for (let i=0; i<obj.geometry.attributes.position.count; ++i) {
+          vertices.push(obj.getVertexPosition(i,new Vector3()).applyMatrix4(obj.matrixWorld))
+        }
+      })
+      assert.ok(vertices.some(v => v.distanceTo(base) < .021), clip.name)
+      assert.ok(vertices.some(v => v.distanceTo(end) < .011), clip.name)
+      assert.ok(bounds('Boot'+side).containsPoint(end))
+    }
+  }
+})
+
 test('Во всех позах голова приподнята над основанием шеи', () => {
   for (const clip of animations) {
     pose(clip.name)
@@ -98,6 +124,8 @@ test('При выходе в полёт колени распрямлены, н�
     const knee = point('Shin'+side)
     const bend = knee.clone().sub(point('Thigh'+side)).angleTo(point('Foot'+side).sub(knee))
     assert.ok(bend < Math.PI/90)
+    const lift = point('Foot'+side).y - point('Binding'+side).y
+    assert.ok(lift > .12 && lift < .16)
   }
   assert.ok(bounds('SkiL').max.z < 0 && bounds('SkiR').min.z > 0)
   assert.ok(bounds('SkiR').max.z > .65)

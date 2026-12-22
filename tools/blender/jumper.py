@@ -334,6 +334,7 @@ def head(scene, materials, origin):
     frame = [cheek[i] for i in range(-3,4)] + [brow[i] for i in range(3,-4,-1)]
     p.join(frame, lower + upper[::-1], 'Frame')
     p.join(lower, upper, 'Lens', (6,))
+    p.weight(list(range(len(p.points))), 'Head')
     helmet = p.finish(scene, 'Helmet', materials, origin, 55)
     mesh = helmet.data
     # Colour only the inner glass. The frame shares the same vertices.
@@ -378,18 +379,36 @@ def equipment(scene, materials, sign, side):
     top = [p.v(x, y+dy, z) for x,dy,z in [(-86,-44,32),(225,-44,32),(225,44,32),(-86,44,32)]]
     p.join(base, top, 'Trim')
     p.cap(top, 'Trim')
+    p.weight(list(range(len(p.points))), 'Binding.'+side)
     p.finish(scene, 'Ski.'+side, materials, (0,y,0), 35)
+
+    # The post stays on the ski. Only the end of the tether moves with
+    # the heel. Mitre the bend so the two sections share a single ring.
+    p = Mesh()
+
+    def section(x1, z1, x2, z2, width):
+        return [p.v(x1, y-width, z1), p.v(x2, y-width, z2),
+                p.v(x2, y+width, z2), p.v(x1, y+width, z1)]
+
+    base = section(-157, 15, -133, 15, 15)
+    joint = section(-150, 94, -137, 83, 8)
+    heel = section(-79, 77, -69, 67, 6)
+    p.cap(base, 'Trim')
+    p.join(base, joint, 'Trim')
+    p.join(joint, heel, 'Ski')
+    p.cap(heel, 'Ski')
+    p.weight(base + joint, 'Binding.'+side)
+    p.weight(heel, 'Foot.'+side)
+    p.finish(scene, 'Heel.'+side, materials, (0,y,0), 35)
 
     p = Mesh()
     last = None
     for k, row in enumerate([
-        [(199, 38, 32), (165, 56, 32), (-51, 53, 32), (-86, 39, 32)],
-        [(197, 40, 57), (159, 58, 60), (-52, 56, 56), (-86, 39, 55)],
-        [(183, 41, 87), (144, 58, 95), (-48, 61, 99), (-81, 39, 95)],
-        [(84, 40, 126), (42, 59, 130),
-         (-48, 60, 128), (-78, 40, 129)],
-        [(70, 43, 192), (36, 63, 196),
-         (-50, 61, 202), (-76, 43, 199)]
+        [(199, 38, 32), (165, 56, 32), (-86, 46, 32)],
+        [(197, 40, 57), (159, 58, 60), (-86, 48, 55)],
+        [(183, 41, 87), (144, 58, 95), (-81, 50, 95)],
+        [(84, 40, 126), (42, 59, 130), (-78, 51, 129)],
+        [(70, 43, 192), (36, 63, 196), (-76, 52, 199)]
     ]):
         loop = [p.v(x, y+s*dy, z) for s in (1,-1) for x,dy,z in row[::s]]
         if last:
@@ -397,6 +416,8 @@ def equipment(scene, materials, sign, side):
         else:
             p.cap(loop, 'Trim')
         last = loop
+        # Keep the sole rigid about the toe while the cuff follows the shin.
+        p.weight(loop, 'Foot.'+side, 'Shin.'+side, (0, 0, 0, .14, .52)[k])
     p.cap(last, 'Trim')
     p.finish(scene, 'Boot.'+side, materials, (196,y,33), 46)
 
