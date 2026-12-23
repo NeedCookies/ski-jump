@@ -76,7 +76,7 @@ export class Jump {
     return base*this.spread*(.81+.22*this.quality+.09*this.support)
   }
   get plough() { return smooth((this.flatTime-.65)/.46)*(1-smooth(this.stopped/.42)) }
-  get optimal() { return .30+.16*clamp(-this.vy/Math.max(1,this.vx))+.045*this.wind+.11*this.gust }
+  get optimal() { return .30+.045*this.wind+.11*this.gust }
   get error() { return this.pitch - this.optimal }
   get efficiency() { return Math.exp(-5.8*this.error**2 - 4.5*this.balance**2) }
   get untilLand() {

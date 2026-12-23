@@ -184,6 +184,25 @@ test('Учебные трамплины вписаны в один склон с
   assert.ok(height(-25,29)>height(-25,12)-5)
 })
 
+test('Fly 2 и Fly 3 — в зелёной зоне корпус остаётся горизонтальным до подготовки к посадке',()=>{
+  for(const [k,wind] of [[70,-1.3],[50,1.2],[50,-2.5],[90,2.5]]){
+    const j=takeoff(k,wind)
+    // Set the mouse once. Chasing the optimum every tick would hide a
+    // drifting control target when the trajectory turns down.
+    j.pointer(0,(j.optimal-j.target)/.006)
+    let early=false,late=false
+    while(j.phase==='air' && j.untilLand>.44){
+      j.tick()
+      if(j.air<.58)continue
+      assert.ok(Math.abs(j.error)<.05)
+      assert.ok(Math.abs(torsoAngle(j))<Math.PI/90)
+      early ||= j.distance<k*.4
+      late ||= j.distance>k*.7
+    }
+    assert.ok(early && late,'К-'+k)
+  }
+})
+
 test('Повтор воспроизводит ту же позу после посадки и смены камеры',()=>{
   const j=takeoff(50)
   j.pointer(23,51)
