@@ -51,6 +51,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {Hill} from '../src/physics.js'
 import {course} from '../src/course.js'
 import {gates} from '../src/k50.js'
+import {judge30} from '../src/training.js'
 
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
@@ -71,7 +72,7 @@ sun.shadow.normalBias=.018
 sun.shadow.bias=-.00015
 const hill=course(new Hill(10))
 hill.position.set(0,0,0)
-const {lanes,height,apron}=hill.userData.site
+const {lanes,slopes,height,apron}=hill.userData.site
 scene.add(hill,sun,sun.target,new T.HemisphereLight(0xdce9ff,0xd4e1f4,1.8))
 const views=[...document.querySelectorAll('#views button')]
 const hills=[...document.querySelectorAll('#hills button')]
@@ -84,6 +85,7 @@ function show(){
   const wide=camera.aspect>1
   let eye,aim,fov
   const k50=lane?.h.k===50
+  const shared=lane?.h.k===20 || lane?.h.k===30
   if(angle===6){
     eye=[apron.x+8.8,apron.y+1.68,apron.z-5.2]; aim=[0,14,-3]; fov=wide?42:68
   } else if(!lane) {
@@ -97,10 +99,10 @@ function show(){
     const at=(a,b,c)=>[x+a,y+b,z+c]
     if(k50 && angle===0){
       const middle=lanes.find(l=>l.h.k===30)
-      const runout=middle.x+middle.h.bottomX+2
-      const side=middle.z-1.8
+      const runout=middle.x+middle.h.bottomX+18
+      const side=middle.z-3.35
       eye=[runout,height(runout,side)+1.62,side]
-      aim=at(2,.5,.5); fov=wide?26:34
+      aim=at(2,.5,.5); fov=wide?24:31
     } else if(k50 && angle===4){
       eye=at(-length+6.6,top+1.6,6.1)
       aim=at(-length+.68,top-.34,.31); fov=49
@@ -112,6 +114,14 @@ function show(){
       const start=-length-gates[gate]
       eye=at(start+.19,h.inrun(start)+1.59,0)
       aim=at(-length*.42,h.inrun(-length*.42),.2); fov=63
+    } else if(shared && angle===4){
+      const stand=judge30(slopes[1])
+      eye=[stand.x,stand.y+1.6,stand.z-.89]
+      aim=at(5,h.ground(5)+1.2,0); fov=72
+    } else if(!k50 && angle===5){
+      const d=h.bottomX-4
+      eye=at(d,h.ground(d)+3.4,shared?-3.8-z:-1.9)
+      aim=at(h.flatX,h.ground(h.flatX)+.38,1.7); fov=44
     } else if(angle===0){
       eye=at(h.flatX+6,h.ground(h.flatX)+1.65,0); aim=at(0,top*.08,0); fov=27
     } else if(angle===1){
@@ -129,7 +139,7 @@ function show(){
   camera.updateProjectionMatrix()
   camera.position.set(...eye)
   controls.target.set(...aim)
-  const span=angle===4?10:angle===6?57:lane?Math.max(14,lane.h.length*1.55):59
+  const span=k50 && angle===4?10:angle===6?57:lane?Math.max(24,lane.h.length*1.55):59
   sun.target.position.copy(controls.target)
   sun.position.copy(sun.target.position).add(new T.Vector3(39,81,56))
   Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,far:220})
@@ -140,8 +150,10 @@ function show(){
   for(const bench of benches)bench.visible=gatePicker.hidden || bench.userData.gate>=gate
   Array.from(gatePicker.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===gate)))
   views[0].textContent=k50?'С выката К-30':'Снизу'
+  views[4].textContent=k50?'Лавки':'С судейской'
+  views[5].textContent=k50?'Метражи':'Контруклон'
   views.forEach((b,i)=>{
-    b.hidden=i===6 ? !!lane && !k50 : i>(k50?5:lane?3:1)
+    b.hidden=i===4 ? !(k50||shared) : !lane && i>1 && i!==6
     b.setAttribute('aria-pressed',String(i===angle))
   })
   controls.update()

@@ -5,7 +5,8 @@ import {complex} from '../src/terrain.js'
 import {posture} from '../src/pose.js'
 import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
-import {gates,judge,metreMarks} from '../src/k50.js'
+import {gates,judge} from '../src/k50.js'
+import {metreMarks} from '../src/metres.js'
 import {followCamera} from '../src/world.js'
 import {PerspectiveCamera, Vector3, Raycaster} from 'three'
 
@@ -253,5 +254,21 @@ test('К-50 — боковая камера проходит ложбину на
       assert.ok(eye.y+origin.y>height(origin.x+eye.x,origin.z+eye.z)+.1)
     }
     j.tick()
+  }
+})
+
+test('К-20 и К-30 используют один комплект метражей на общей горе',()=>{
+  for(const k of [20,30]){
+    const scene=course(new Hill(k))
+    const marks=scene.children.filter(o=>o.name==='K30 metres')
+    assert.equal(marks.length,1)
+    const points=marks[0].geometry.attributes.position
+    const {origin}=scene.userData.site
+    assert.equal(points.count,29*8)
+    for(let i=0;i<points.count;i+=8){
+      const x=(points.getX(i)+points.getX(i+1))/2-origin.x
+      assert.ok(Math.abs(origin.h.distance(x)-(10+i/8))<.00005)
+      assert.ok(points.getZ(i)<-1.85 && points.getZ(i+4)>1.85)
+    }
   }
 })

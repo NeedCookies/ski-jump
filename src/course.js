@@ -280,6 +280,7 @@ export function course(h) {
   b.offset.set(0,0,0)
   for(const slope of slopes) {
     if(slope.h.k===50)landing50(b,group,slope,terrain)
+    else if(!h.retro)trainingLanding(b,group,slope,terrain)
     else landingArea(b,group,slope,finish)
   }
   finishArea(b,group,site)
@@ -290,7 +291,6 @@ export function course(h) {
 }
 
 function landingArea(b,group,slope,finish) {
-  if(!slope.h.retro)return trainingLanding(b,slope)
   const {x:lip,z:center,half,h,y:level}=slope
   const surface=x=>level+h.ground(x)
   const end=Math.min(finish-lip-5,Math.round(h.landingScale*1.45)+5)

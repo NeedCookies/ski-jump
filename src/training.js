@@ -1,3 +1,5 @@
+import {numbers} from './metres.js'
+
 // Local coordinates for the small snow inrun. Downhill is +X and skier's right is +Z.
 const timber=0x584237, aged=0x827063, tin=0x738685, white=0xe7f0fa, blue=0x486b93
 
@@ -79,45 +81,82 @@ export function smallHill(b,h,number) {
 // Snow channels on the shared middle slope.
 export function snowTrack(b,h){
   const top=-h.length
-  const w=halfTrack(h), side=h.k===20?1:-1
+  const w=halfTrack(h), long=h.k===30
   const steps=Math.ceil(h.length/.32)
   const y=x=>h.inrun(Math.max(top,x))
   for(let i=0;i<steps;i++){
     const a=top*i/steps,c=top*(i+1)/steps
     const beam=(color,z,dy,depth,width)=>b.beam(color,a,y(a)+dy,c,y(c)+dy,z,depth,width)
     beam(white,0,-.061,.12,w*2)
+    if(long)beam(0x697467,0,.002,.014,.17)
     for(const s of [-1,1]){
-      beam(0x9cabb2,.17*s,-.002,.013,.147)
+      beam(long?0x374b48:0x9cabb2,.17*s,.004,.013,.147)
       for(const edge of [-1,1])beam(0x525b60,.17*s+.072*edge,.007,.011,.014)
       beam(0x798573,w*s,.026,.188,.049)
       beam(white,w*s,.13,.025,.064)
-      if(i%6===0){
+      if(!long && i%6===0){
         b.box(timber,a,y(a)+.045,(w+.04)*s,.065,.27,.055)
         b.box(i%12===0?0xb74a36:0xd9a438,a,y(a)+.216,(w+.04)*s,.051,.14,.054)
       }
     }
-    const mid=(c+a)/2, z=side*(w+.78)
+    const mid=(c+a)/2, z=w+.78
     b.box(i%2?aged:timber,mid,y(mid)-.026,z,.34,.134,.87)
+    if(long)for(const dz of [-.35,.35])beam(timber,z+dz,-.14,.18,.082)
     b.box(white,mid-.036,y(mid)+.059,z,.178+.082*Math.cos(i*8),.042,.84)
-    if(i%5===0){
+    if(i%5===0 && (!long || a<top+6)){
       const end=Math.max(top,top*(i+5)/steps)
-      b.box(timber,a,y(a)+.35,z+side*.44,.06,.98,.06)
-      b.beam(aged,a,y(a)+.82,end,y(end)+.82,z+side*.44,.056)
+      b.box(timber,a,y(a)+.35,z+.44,.06,.98,.06)
+      b.beam(aged,a,y(a)+.82,end,y(end)+.82,z+.44,.056)
+      if(long)b.box(timber,end,y(end)+.19,z+.44,.066,1.3,.066)
     }
   }
-  for(const s of [-1,1])b.box(timber,top-.24,y(top)+.2,s*.84,.085,.74,.088)
-  b.box(aged,top-.24,y(top)+.54,0,.2,.11,1.89)
+  for(const s of [-1,1]){
+    b.box(tin,top-.33,y(top)+.2,s*.84,.085,.74,.088)
+    b.box(tin,top-.33,y(top)+.46,s*.84,.32,.067,.145)
+  }
+  b.box(0x926c4a,top-.33,y(top)+.54,0,.2,.11,1.89)
+  if(long){
+    for(let i=0;i<7;i++)b.box(i%2?aged:timber,top-.15*i,y(top)+.01,1.47,.146,.1,1.1)
+    for(const s of [-1,1])b.box(timber,top-.6,y(top)+.57,s*1.07,.088,1.72,.088)
+    b.box(aged,top-.6,y(top)+1.4,0,.09,.08,2.22)
+  }
   for(let i=0;i<4;i++)b.box(aged,.01,-.08-i*.164,0,.067,.16,w*2+.06)
   b.box(tin,.018,-.015,0,.08,.063,w*2+.105)
 }
 
-export function trainingLanding(b,slope){
+// Looking downhill, the judges' platform is to the right of the shared slope.
+export function judge30(slope){
+  return {x:slope.x+10,z:slope.z+7.6,y:slope.y+slope.h.ground(10)+1.65}
+}
+
+function platform(b,slope,height){
+  const {x,y,z}=judge30(slope)
+  for(const s of [-1,1]){
+    for(const t of [-1,1]){
+      const base=height(x+s*1.39,z+t*.82)-.3
+      b.box(timber,x+s*1.39,(y+2.42+base)/2,z+t*.82,.105,y+2.42-base,.105)
+    }
+    b.beam(aged,x-1.39,y-.15,x+1.39,y-2.67,z+s*.82,.095)
+    b.box(timber,x,y+.94,z+s*.82,2.86,.078,.073)
+    b.box(aged,x+s*1.39,y+.94,z,.086,.07,1.67)
+  }
+  b.box(timber,x,y-.1,z,3.05,.2,1.94)
+  b.box(0x496557,x,y+2.44,z,3.47,.116,2.25)
+  b.box(white,x,y+2.55,z,3.49,.12,2.3)
+  for(let i=0;i<19;i++)b.box(i%2?aged:timber,x-1.35+.15*i,y+.46,z+.82,.146,.89,.074)
+}
+
+export function trainingLanding(b,group,slope,height){
   const {x:lip,z,h,y,width}=slope
   const small=h.k===10
   const end=h.bottomX+.5
   const surface=d=>y+h.ground(d)
-  const sideColor=small?0x858782:0x82948e
-  const high=small?.16:.34
+  const sideColor=small?0x858782:0x9aa8ad
+  const high=small?.16:.60
+  if(!small){
+    platform(b,slope,height)
+    numbers(group,slope,30)
+  }
   for(const s of [-1,1]){
     for(let d=0;d<end;d+=.6){
       const a=surface(d),c=surface(d+.6)
