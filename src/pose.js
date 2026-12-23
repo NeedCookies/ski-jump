@@ -22,10 +22,11 @@ export function posture(j) {
   const landing=1-smooth(toContact/.36)*(1-.68*smooth(prepare/.43))
   const split=smooth(prepare/.18)*smooth((.26-toContact)/.24)
   const telemark=split*(out&&!j.telemark?1-smooth(j.runout/.24):1-stand)
-  const peak=.12-.015*j.hardness
-  const compression=smooth(j.runout/peak)*(1-smooth((j.runout-peak)/.33))
-  const extraLoad=j.highLanding*compression
-  const flex=compression*(.59+.38*j.hardness)+.145*extraLoad
+  const high=j.telemark?j.highLanding:0
+  const peak=.13+.028*high-.015*j.hardness
+  const compression=smooth(j.runout/peak)*(1-smooth((j.runout-peak)/(.35+.10*high)))
+  const extraLoad=high*compression
+  const flex=compression*(.59+.38*j.hardness)+.42*extraLoad
   const wobble=extraLoad*(1-smooth((j.runout-peak)/.17))
   const recovery=j.unstable?Math.sin(Math.PI*clamp(j.runout/.56)):0
   const crossing=j.crossing*smooth(j.runout/.14)*(1-smooth((j.runout-.15)/.20))

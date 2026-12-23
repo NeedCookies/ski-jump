@@ -180,7 +180,7 @@ test('Лыжи сходятся до касания, корпус поднима
   }
 })
 
-test('При раннем заходе оба колена сгибаются ещё на 2–3°, задняя лыжа на миг уходит в сторону',()=>{
+test('При раннем заходе присед глубже и дольше, задняя лыжа на миг уходит в сторону',()=>{
   for(const k of hills)for(const side of ['left','right']){
     const clean=land(takeoff(k),side),high=land(takeoff(k),side,.45)
     function sample(j,time){
@@ -188,20 +188,26 @@ test('При раннем заходе оба колена сгибаются е
       athlete.pose(j)
       const rear=athlete.limbs.find(l=>l.s!==j.frontFoot)
       const skew=(tip(rear).z-point(rear.ski).z)*rear.s
-      return {skew,knees:athlete.limbs.map(l=>kneeAngle(l)*180/Math.PI)}
+      const head=point(athlete.head).y-athlete.position.y
+      return {skew,head,knees:athlete.limbs.map(l=>kneeAngle(l)*180/Math.PI)}
     }
     const touch=sample(high,0)
-    const a=sample(clean,.11),b=sample(high,.11)
-    const recovery=sample(high,.45)
+    const a=sample(clean,.15),b=sample(high,.15)
+    assert.ok(a.head-b.head>.05)
+    assert.ok(posture(high).flex>posture(clean).flex)
+    sample(clean,.33)
+    sample(high,.33)
+    assert.ok(posture(high).flex>posture(clean).flex+.3)
+    assert.equal(posture(high).telemark,1)
+    assert.equal(posture(high).arms,1)
+    const recovery=sample(high,.55)
     for(let i=0;i<2;i++){
       const extra=a.knees[i]-b.knees[i]
-      assert.ok(extra>2 && extra<3,'К-'+k+' разница '+extra)
+      assert.ok(extra>6 && extra<10,'К-'+k+' разница '+extra)
       assert.ok(b.knees[i]<touch.knees[i]-8 && b.knees[i]<recovery.knees[i]-6)
     }
     assert.ok(Math.abs(a.skew)<.001 && b.skew>.04 && b.skew<.07)
     assert.ok(Math.abs(recovery.skew)<.001)
-    assert.equal(posture(high).telemark,1)
-    assert.equal(posture(high).arms,1)
   }
 })
 

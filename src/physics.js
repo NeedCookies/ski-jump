@@ -114,7 +114,7 @@ export class Jump {
       this.landing=this.air
       // Height relative to this hill's approach speed. A click close to
       // the snow should not add load even on a very slow approach.
-      this.highLanding=smooth((this.untilLand-.30)/.15)*smooth(this.clearance/1.2)
+      this.highLanding=smooth((this.untilLand-.27)/.16)*smooth(this.clearance/1.2)
       this.frontFoot=side==='left'?-1:1
     }
   }

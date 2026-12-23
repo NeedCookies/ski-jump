@@ -172,7 +172,7 @@ export class Athlete extends T.Group {
       return {leg,ankle,boot,blade,front,pin}
     })
     this.body.quaternion.slerp(this.clips.telemark.rotation[this.bones.indexOf(this.body)],landing)
-    const target=V(-.19*tilt-.06*(1-telemark)-.065*flex+.006*p.extraLoad,
+    const target=V(-.19*tilt-.06*(1-telemark)-.065*flex+.017*p.extraLoad,
       .79+.156*stand-.123*flex-.073*plough,0)
     // Swing around the leading ankle. A straight line cuts across the arc,
     // folding the knee in midair and extending it again before touchdown.
