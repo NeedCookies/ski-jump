@@ -1,9 +1,10 @@
 import {numbers} from './metres.js'
+import {channelHalfWidth} from './terrain.js'
 
 // Local coordinates for the small snow inrun. Downhill is +X and skier's right is +Z.
 const timber=0x584237, aged=0x827063, tin=0x738685, white=0xe7f0fa, blue=0x486b93
 
-export const halfTrack=h=>h.k===10?.762:h.k===50?.94:.86
+export const halfTrack=h=>h.k===10?.762:h.k===50?channelHalfWidth:.86
 
 export function smallHill(b,h,number) {
   const top=-h.length

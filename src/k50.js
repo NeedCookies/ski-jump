@@ -1,4 +1,5 @@
 import {numbers} from './metres.js'
+import {channelHalfWidth} from './terrain.js'
 import * as T from 'three'
 
 // Downhill is +X. The judge stands to the skier's right (+Z).
@@ -22,7 +23,7 @@ export function start50(b,group,h){
       const a=from+j*length/n,c=from+(j+1)*length/n
       const strip=(color,z,dy,depth,width)=>b.beam(color,x(a),y(a)+dy,x(c),y(c)+dy,z,depth,width)
       const timbered=a<5
-      strip(snow,0,-.076,.144,timbered?1.52:1.88)
+      strip(snow,0,-.076,.144,timbered?1.52:2*channelHalfWidth)
       for(const s of signs){
         strip(0xacc2d6,s*.17,.001,.012,.157)
         strip(0xd0e0ec,s*.17,.007,.01,.111)

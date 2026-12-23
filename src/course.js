@@ -209,7 +209,7 @@ export function course(h) {
         const edge=Math.abs(z-lane.z)-w
         if(lane.h.k===50){
           const cut=channelDepth(lane.h,d)
-          shade+=.145*cut*Math.exp(-((edge-3.2)**2)/.85)
+          shade+=.12*cut*Math.exp(-((edge-1.6)**2)/1.45)
           continue
         }
         if(edge<0 || edge>.82)continue

@@ -111,7 +111,10 @@ test('К-50 — три лавки над лыжнёй, снежные края �
     const bed=height(x-d,z)
     for(const s of [-1,1]){
       assert.equal(height(x-d,z+s*.17),bed)
-      assert.equal(height(x-d,z+s*3.6),bed)
+      assert.equal(height(x-d,z+s*.93),bed)
+      const shoulder=height(x-d,z+s*1.5)-bed
+      assert.ok(shoulder>.02 && shoulder<.09)
+      assert.ok(height(x-d,z+s*3.6)>bed+.55)
       assert.ok(height(x-d,z+s*6.5)>bed+1.4)
     }
   }

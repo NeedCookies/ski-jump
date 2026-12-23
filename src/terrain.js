@@ -12,6 +12,7 @@ const historic=[
   {x:-30,z:-14,half:11,tracks:[[90,0]]}
 ]
 const mix=(a,b,t)=>a+(b-a)*t
+export const channelHalfWidth=.94
 
 export function channelDepth(h,d){
   return smooth((d-.7)/6)*smooth((h.length-d-2.8)/6)
@@ -59,7 +60,7 @@ export function complex(active) {
       if(h.k===50){
         // Snow banks climb away from the packed tracks. The channel opens
         // out again at the table and blends into the timber start above.
-        const side=smooth((Math.abs(pz-z)-3.85)/2.65)
+        const side=smooth((Math.abs(pz-z)-channelHalfWidth)/(6.5-channelHalfWidth))
         const cut=channelDepth(h,-along)
         const depth=1.84+.25*Math.sin(.51*along)+.14*Math.sin(.91*along+pz)
         return bank(local[0])+cut*side*depth
