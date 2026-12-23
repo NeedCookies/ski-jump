@@ -85,7 +85,7 @@ function help() {
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
-    <p>C — камера · V — обзор перед стартом · R — заново · Esc — пауза</p>
+    <p>F1 — камера · V — обзор перед стартом · R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
 }
 function preferences() {
@@ -160,7 +160,7 @@ function replayJump() {
   replay={start:performance.now(),camera:1}
   $('cameraName').hidden=true
   $('cue').textContent='Повтор'
-  $('hint').textContent='C — камера · Esc — к результату'
+  $('hint').textContent='F1 — камера · Esc — к результату'
   $('meter').hidden=true
 }
 function finishReplay(){
@@ -281,7 +281,13 @@ canvas.ontouchmove=e=>{
   touch=next
 }
 document.onkeydown=e=>{
-  if (dialog.open || e.repeat || !jump) return
+  if (dialog.open || !jump) return
+  if(e.code==='F1'){
+    e.preventDefault()
+    if(!e.repeat)camera()
+    return
+  }
+  if(e.repeat)return
   if(e.code==='Escape') return pause()
   if(e.code==='KeyR') return play()
   if(e.code==='KeyC') return camera()
@@ -303,7 +309,7 @@ function feedback() {
   switch(j.phase) {
     case 'ready':
       title=overview?'Альметьевск · К-'+j.h.k:'Нажмите для старта'
-      hint=overview?'V — к старту · Пробел — начать разгон':'Щелчок или пробел · C — сменить камеру'
+      hint=overview?'V — к старту · Пробел — начать разгон':'Щелчок или пробел · F1 — сменить камеру'
       break
     case 'run': {
       const {early,late}=j.h.pushWindow
