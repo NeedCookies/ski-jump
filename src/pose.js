@@ -13,7 +13,7 @@ export function posture(j) {
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
   const prepare=j.preparation
-  const stand=smooth((j.flatTime-.055)/.39)
+  const stand=smooth((j.bottomTime-.055)/.39)
   const plough=j.plough
   // Even a missed click must bring the skis onto the snow at contact.
   const brace=1-smooth(toContact/.16)

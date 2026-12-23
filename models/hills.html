@@ -71,7 +71,7 @@ sun.shadow.normalBias=.018
 sun.shadow.bias=-.00015
 const hill=course(new Hill(10))
 hill.position.set(0,0,0)
-const {lanes,height}=hill.userData.site
+const {lanes,height,apron}=hill.userData.site
 scene.add(hill,sun,sun.target,new T.HemisphereLight(0xdce9ff,0xd4e1f4,1.8))
 const views=[...document.querySelectorAll('#views button')]
 const hills=[...document.querySelectorAll('#hills button')]
@@ -85,10 +85,10 @@ function show(){
   let eye,aim,fov
   const k50=lane?.h.k===50
   if(angle===6){
-    eye=[64.8,1.68,6.8]; aim=[0,12.7,3.6]; fov=wide?51:78
+    eye=[apron.x+8.8,apron.y+1.68,apron.z-5.2]; aim=[0,14,-3]; fov=wide?42:68
   } else if(!lane) {
     if(angle===0) {
-      eye=[82,2.1,3]; aim=[0,14.4,0]; fov=wide?39:60
+      eye=[82,apron.y+2.1,3]; aim=[0,15,-5]; fov=wide?39:60
     } else {
       eye=[45,55,82]; aim=[-3,22,0]; fov=wide?54:79
     }
@@ -97,7 +97,7 @@ function show(){
     const at=(a,b,c)=>[x+a,y+b,z+c]
     if(k50 && angle===0){
       const middle=lanes.find(l=>l.h.k===30)
-      const runout=middle.x+middle.h.flatX+2
+      const runout=middle.x+middle.h.bottomX+2
       const side=middle.z-1.8
       eye=[runout,height(runout,side)+1.62,side]
       aim=at(2,.5,.5); fov=wide?26:34
@@ -113,7 +113,7 @@ function show(){
       eye=at(start+.19,h.inrun(start)+1.59,0)
       aim=at(-length*.42,h.inrun(-length*.42),.2); fov=63
     } else if(angle===0){
-      eye=at(h.flatX+9,-y+1.65,0); aim=at(0,top*.08,0); fov=39
+      eye=at(h.flatX+6,h.ground(h.flatX)+1.65,0); aim=at(0,top*.08,0); fov=27
     } else if(angle===1){
       eye=at(length*.15,top*(k50?1.65:1.08),length*(k50?1.17:1.55)); aim=at(-length*.31,top*.31,0); fov=56
     } else if(angle===2){

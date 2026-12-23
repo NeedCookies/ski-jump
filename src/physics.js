@@ -6,6 +6,9 @@ export const smooth = t => clamp(t)**2*(3-2*clamp(t))
 // Seconds to the lip. The HUD, audio cue and leg drive use the same window.
 const standardPush={early:.217,late:.119,cue:.255}
 const k50Push={early:.36,late:.10,cue:.42}
+// Approximate counter-slope from the club footage. Ease into the climb
+// and back onto the concrete apron over the first and last three metres.
+const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
 
 // Coordinates in metres, with the origin on the lip. Both profiles have continuous tangents.
 export class Hill {
@@ -16,7 +19,8 @@ export class Hill {
     this.length = k===10 ? 10.4 : k * .55 + 1.4
     // K20 and K30 use different inruns but share a continuous landing slope.
     this.landingScale = k===20 || k===30 ? 25 : k
-    this.flatX = 1.45*this.landingScale
+    this.bottomX = 1.45*this.landingScale
+    this.flatX = this.bottomX + (k<=30?uphillLength:0)
     this.drop = .38 + .015 * this.landingScale
     this.width = 3.2 + k * .083
     this.transition = this.landingScale * .46
@@ -37,13 +41,18 @@ export class Hill {
   }
   grade(x) {
     if(x>=this.flatX) return 0
+    if(x>=this.bottomX)return uphillGrade*Math.min(1,(x-this.bottomX)/blend,(this.flatX-x)/blend)
     return -.28 - .39 * clamp(x / this.transition) + .67 * clamp((x / this.landingScale - .89) / .56)
   }
   ground(x) {
     const t = this.transition
     const u = clamp(x - .89*this.landingScale, 0, .56*this.landingScale)
-    return -this.drop - .28*Math.min(x,this.flatX) - .39 * (x < t ? x*x/(2*t) : Math.min(x,this.flatX)-t/2)
-      + .67 * u*u / (1.12*this.landingScale)
+    const d=Math.min(x,this.bottomX)
+    const climb=clamp(x-this.bottomX,0,this.flatX-this.bottomX)
+    const rise=climb<blend?climb*climb/(2*blend):
+      climb-blend/2-Math.max(0,climb-uphillLength+blend)**2/(2*blend)
+    return -this.drop - .28*d - .39 * (d < t ? d*d/(2*t) : d-t/2)
+      + .67 * u*u / (1.12*this.landingScale) + uphillGrade*rise
   }
   distance(x) {
     const i = Math.floor(Math.max(x,0)*20)
@@ -62,7 +71,7 @@ export class Jump {
     this.frontFoot = 1
     this.skiAngle=Math.atan(hill.runGrade(0))
     this.skiRate=this.opening=this.openRate=this.gust=0
-    this.flatTime = this.stopped = this.hardness = this.crossing = 0
+    this.bottomTime = this.flatTime = this.stopped = this.hardness = this.crossing = 0
     this.phase = 'ready'
     this.x = -hill.length
     this.y = hill.inrun(this.x)
@@ -227,6 +236,7 @@ export class Jump {
     } else {
       this.runout += dt
       const m=h.grade(this.x)
+      if (this.x>=h.bottomX) this.bottomTime+=dt
       if (this.x>=h.flatX) this.flatTime+=dt
       const brake=.32+(4.5+.047*h.k)*this.plough
       this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))

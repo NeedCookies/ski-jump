@@ -114,7 +114,7 @@ export function snowTrack(b,h){
 export function trainingLanding(b,slope){
   const {x:lip,z,h,y,width}=slope
   const small=h.k===10
-  const end=h.flatX+.5
+  const end=h.bottomX+.5
   const surface=d=>y+h.ground(d)
   const sideColor=small?0x858782:0x82948e
   const high=small?.16:.34
@@ -126,6 +126,17 @@ export function trainingLanding(b,slope){
       b.rail(sideColor,x,a+high*.44,edge,x+.6,c+high*.44,next,high+.07,.093)
       b.rail(white,x,a+high,edge,x+.6,c+high,next,.035,.114)
       if(Math.round(d/.6)%4===0)b.box(aged,x,a+high/2,edge+.064*s,.076,high+.13,.066)
+    }
+    // The white sideboards follow the uphill runout. Keep the two small
+    // lanes open to each other at the assembly area.
+    if(!small || s>0){
+      const edge=z+width(end)*s
+      for(let d=Math.ceil(end/.6)*.6;d<h.flatX+1;d+=1.2){
+        const x=lip+d,a=surface(d),c=surface(d+1.2)
+        b.beam(white,x,a+.40,x+1.2,c+.40,edge,.82,.084)
+        b.beam(0xe4b84b,x,a+.052,x+1.2,c+.052,edge,.10,.095)
+        b.box(aged,x,a+.35,edge+s*.072,.066,.84,.075)
+      }
     }
   }
   // Steps on the right of K-10 and to the left of the common landing.
@@ -187,10 +198,12 @@ export function trainingLanding(b,slope){
 export function clubhouse(b,x,z){
   const green=0x16554b, light=0x27695d, deep=0x103e38
   const side=z-1.6
-  b.box(0x9caab4,x,.034,z-6.15,19,.085,9.1)
-  b.box(0xdce9f2,x,.083,z-6.15,19,.022,9.1)
+  // Concrete pads end before the shared K-20/K-30 braking lane.
+  b.box(0x899597,x,.034,z-1.08,19,.085,8.35)
+  for(let i=0;i<6;i++)for(let j=0;j<3;j++)
+    b.box((i+j)%3?0xbac4c8:0xb1bdc3,x+(i-2.5)*3.16,.085,z-1.08+(j-1)*2.77,3.13,.027,2.74)
   for(const s of [-1,1]){
-    b.box(white,x+s*9.51,.086,z-6.15,.22,.21,9.4)
+    b.box(white,x+s*9.51,.086,z-1.08,.22,.21,8.45)
     for(const d of [-5,0,5])b.box(timber,x+d,.16,z+s*1.27,.28,.35,.29)
   }
   b.box(green,x,1.61,z,11.8,2.77,3.2)

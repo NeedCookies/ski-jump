@@ -39,12 +39,12 @@ export function complex(active) {
   const slopes=layouts.map(({x,z,half,tracks})=>{
     const local=tracks.map(([k,dz])=>{
       const h=k===active.k?active:new Hill(k)
-      return {h,x,y:-h.ground(finish-x),z:z+dz}
+      return {h,x,y:-h.ground(h.bottomX),z:z+dz}
     })
     lanes.push(...local)
     const {h,y}=local[0]
     const mouth=h.k===10?2.16:h.k===50?3.35:4.08
-    const width=along=>h.retro?half:mix(mouth,half,smooth(along/h.flatX))
+    const width=along=>h.retro?half:mix(mouth,half,smooth(along/h.bottomX))
     function profile(px,pz) {
       const along=px-x
       if(along>=0) return y+h.ground(along)
@@ -89,5 +89,8 @@ export function complex(active) {
     const valley=right && !active.retro ? -6 : 0
     return y+edge*(valley-y*.82+1.3*Math.sin(z*.31+x*.1)+.8*Math.sin(.21*x))
   }
-  return {lanes,slopes,height,origin,finish}
+  const apron=active.retro?null:{
+    x:91, z:lanes[0].z, y:height(91,lanes[0].z)
+  }
+  return {lanes,slopes,height,origin,finish,apron}
 }

@@ -82,7 +82,7 @@ for(const k of hills) test('К-'+k+' — телемарк до равнины, �
     while(j.phase==='out'){
       assert.ok(j.time<22)
       const p=posture(j)
-      if(j.x<j.h.flatX){
+      if(j.x<j.h.bottomX){
         assert.ok(p.telemark>.999 && p.stand===0 && p.plough===0)
         held=true
       }
@@ -230,4 +230,41 @@ test('К-50 — сильный толчок по всей зелёной зон�
     assert.ok(posture(j).frame>=13)
   }
   for(const lead of [0,.045,.51])assert.ok(takeoff(50,1.2,1,lead).quality<.4)
+})
+
+test('На малых трамплинах выкат поднимается к базе, на К-50 остаётся прямым',()=>{
+  for(const k of [10,20,30,50]){
+    const j=land(takeoff(k))
+    const {h}=j
+    const {height,origin,apron}=complex(h)
+    assert.equal(h.flatX-h.bottomX,k===50?0:30)
+    assert.equal(h.grade(h.bottomX),0)
+    assert.equal(h.grade(h.flatX),0)
+    for(let d=0;d<=35;d+=.25){
+      const x=h.bottomX+d
+      assert.ok(Math.abs(height(origin.x+x,origin.z)-origin.y-h.ground(x))<1e-6)
+      const grade=(h.ground(x+.0001)-h.ground(x-.0001))/.0002
+      assert.ok(Math.abs(grade-h.grade(x))<.00001)
+      assert.ok(h.grade(x)>=0)
+    }
+    if(k===50){
+      assert.equal(h.ground(h.bottomX),h.ground(h.bottomX+50))
+      continue
+    }
+    assert.ok(Math.abs(Math.atan(h.grade(h.bottomX+15))*180/Math.PI-5)<.001)
+    assert.ok(Math.abs(origin.y+h.ground(h.flatX)-apron.y)<1e-6)
+    while(j.x<h.bottomX)j.tick()
+    const speed=j.speed
+    while(j.x<h.flatX){
+      assert.equal(j.plough,0)
+      assert.ok(j.speed>0)
+      j.tick()
+    }
+    assert.ok(j.speed<speed-2)
+    if(k===10){
+      while(j.phase==='out')j.tick()
+      assert.equal(apron.z,origin.z)
+      assert.ok(origin.x+j.x+1.68<apron.x-9.51)
+    }
+  }
 })

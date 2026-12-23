@@ -318,7 +318,7 @@ function landingArea(b,group,slope,finish) {
   }
 }
 
-function finishArea(b,group,{origin,finish,lanes}) {
+function finishArea(b,group,{origin,finish,apron,height}) {
   if(origin.h.retro) {
     b.box(navy,finish,2.25,0,5,4.5,23)
     b.box(white,finish,4.57,0,6,.35,24)
@@ -326,13 +326,16 @@ function finishArea(b,group,{origin,finish,lanes}) {
     label(group,'АЛЬМЕТЬЕВСК',finish-2.59,1.35,0,12,1.7)
     return
   }
-  const x=56
-  clubhouse(b,x,lanes[0].z)
+  b.offset.set(apron.x,apron.y,apron.z)
+  clubhouse(b,0,0)
+  b.offset.set(0,0,0)
+  const x=53
   for(const z of [16.5,-8.5]) {
-    b.box(steel,x-3,3.45,z,.109,6.9,.109)
+    const y=height(x,z)
+    b.box(steel,x,y+3.45,z,.109,6.9,.109)
     for(const s of [-1,1]) {
-      b.rail(steel,x-3,6.68,z,x-3+s*.4,7.36,z+s*.72,.069)
-      b.box(0x616d77,x-3+s*.4,7.37,z+s*.72,.53,.14,.32,s*.46)
+      b.rail(steel,x,y+6.68,z,x+s*.4,y+7.36,z+s*.72,.069)
+      b.box(0x616d77,x+s*.4,y+7.37,z+s*.72,.53,.14,.32,s*.46)
     }
   }
 }
