@@ -149,6 +149,7 @@ export class Athlete extends T.Group {
       const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight*leg.s
       rotate(leg.thigh,turn(Y,extra))
       rotate(leg.ski,turn(Z,p.ski-p.pitch))
+      rotate(leg.ski,turn(Y,leg.s*p.close*.21))
     }
   }
 
@@ -160,21 +161,30 @@ export class Athlete extends T.Group {
     const feet=this.limbs.map(leg=>{
       const front=leg.s===j.frontFoot
       const x=(front?.22:-.49)*telemark
-      const z=leg.s*(.145-.017*telemark+.205*plough)
-      const yaw=turn(Y,leg.s*(.15*crossing+.14*plough))
+      const slip=front?0:p.wobble
+      const z=leg.s*(.145-.017*telemark+.205*plough+.018*slip)
+      const yaw=turn(Y,leg.s*(.15*crossing+.14*plough-.037*slip))
       const heel=turn(Z,front?0:-T.MathUtils.degToRad(54)*telemark)
       const pin=V(.199,.032,0).applyQuaternion(yaw).add(V(x,0,z))
       const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing)
       const boot=orientation(leg.foot).multiply(leg.footRest.clone().invert()).slerp(yaw.multiply(heel),landing)
       const ankle=point(leg.ski).lerp(pin,landing).sub(leg.toe.clone().applyQuaternion(boot))
-      return {leg,ankle,boot,blade}
+      return {leg,ankle,boot,blade,front,pin}
     })
     this.body.quaternion.slerp(this.clips.telemark.rotation[this.bones.indexOf(this.body)],landing)
-    const target=V(-.19*tilt-.06*(1-telemark)-.065*flex,
+    const target=V(-.19*tilt-.06*(1-telemark)-.065*flex+.006*p.extraLoad,
       .79+.156*stand-.123*flex-.073*plough,0)
-    // The hips swing up over the boots rather than cutting through the knees.
-    const centre=point(this.body).lerp(target,landing)
-    centre.y+=.16*Math.sin(landing*Math.PI)
+    // Swing around the leading ankle. A straight line cuts across the arc,
+    // folding the knee in midair and extending it again before touchdown.
+    const centre=target.clone()
+    if(landing<1){
+      const {leg,ankle,pin}=feet.find(f=>f.front)
+      const start=point(this.body).sub(point(leg.foot))
+      const end=target.clone().sub(pin).add(leg.toe)
+      const angle=mix(Math.atan2(start.y,start.x),Math.atan2(end.y,end.x),landing)
+      const radius=mix(Math.hypot(start.x,start.y),Math.hypot(end.x,end.y),landing*landing)
+      centre.set(ankle.x+radius*Math.cos(angle),ankle.y+radius*Math.sin(angle),0)
+    }
     for(const {leg,ankle} of feet){
       const reach=Math.sqrt((leg.a+leg.b-.0001)**2-(leg.s*.098-ankle.z)**2)
       const d=Math.hypot(centre.x-ankle.x,centre.y-ankle.y)

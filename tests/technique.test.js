@@ -155,16 +155,54 @@ test('Толчок одной ногой даёт крен в соответст
   assert.ok(unbalanced('right').roll<-.3)
 })
 
-test('При касании колени гасят удар раньше, чем отпускается разножка',()=>{
-  const j=land(takeoff())
-  const impact=posture(j)
-  for(let n=0;n<10;n++)j.tick()
-  const lowest=posture(j)
-  for(let n=0;n<27;n++)j.tick()
-  const recovery=posture(j)
-  assert.ok(lowest.flex>impact.flex+.5 && lowest.flex>recovery.flex+.35)
-  assert.equal(recovery.telemark,1)
-  assert.equal(recovery.arms,1)
+test('Лыжи сходятся до касания, корпус поднимается без рывка и двойного приседа',()=>{
+  for(const k of hills)for(const lead of [0,.27,.45]){
+    const j=takeoff(k)
+    let previous,started=false
+    while(j.phase==='air'){
+      j.steer(j.optimal-j.target,0)
+      if(j.untilLand<lead)j.press('left')
+      if(j.untilLand<.50){
+        const torso=torsoAngle(j),knee=kneeAngle(athlete.limbs[0])
+        const width=tip(athlete.limbs[1]).z-tip(athlete.limbs[0]).z
+        if(previous){
+          assert.ok(width<=previous.width+.001)
+          assert.ok(Math.abs(torso-previous.torso)<.06)
+          assert.ok(knee<=previous.knee+.005)
+        }
+        if(j.untilLand>.25 && torso>.08 && width<1.2)started=true
+        previous={torso,knee,width}
+      }
+      j.tick()
+    }
+    assert.ok(started && previous.width<.30)
+    assert.ok(Math.abs(torsoAngle(j)-previous.torso)<.01)
+  }
+})
+
+test('При раннем заходе оба колена сгибаются ещё на 2–3°, задняя лыжа на миг уходит в сторону',()=>{
+  for(const k of hills)for(const side of ['left','right']){
+    const clean=land(takeoff(k),side),high=land(takeoff(k),side,.45)
+    function sample(j,time){
+      while(j.runout<time)j.tick()
+      athlete.pose(j)
+      const rear=athlete.limbs.find(l=>l.s!==j.frontFoot)
+      const skew=(tip(rear).z-point(rear.ski).z)*rear.s
+      return {skew,knees:athlete.limbs.map(l=>kneeAngle(l)*180/Math.PI)}
+    }
+    const touch=sample(high,0)
+    const a=sample(clean,.11),b=sample(high,.11)
+    const recovery=sample(high,.45)
+    for(let i=0;i<2;i++){
+      const extra=a.knees[i]-b.knees[i]
+      assert.ok(extra>2 && extra<3,'К-'+k+' разница '+extra)
+      assert.ok(b.knees[i]<touch.knees[i]-8 && b.knees[i]<recovery.knees[i]-6)
+    }
+    assert.ok(Math.abs(a.skew)<.001 && b.skew>.04 && b.skew<.07)
+    assert.ok(Math.abs(recovery.skew)<.001)
+    assert.equal(posture(high).telemark,1)
+    assert.equal(posture(high).arms,1)
+  }
 })
 
 test('Учебные трамплины вписаны в один склон с обрывом за К-50',()=>{

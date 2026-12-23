@@ -15,14 +15,18 @@ export function posture(j) {
   const prepare=j.preparation
   const stand=smooth((j.bottomTime-.055)/.39)
   const plough=j.plough
-  // Even a missed click must bring the skis onto the snow at contact.
-  const brace=1-smooth(toContact/.16)
-  const landing=Math.max(smooth(prepare/.205),brace)
-  const arms=Math.max(smooth(prepare/.17),1-smooth(toContact/.2))
-  const split=smooth((prepare-.018)/.142)
+  // Start closing the V before rising. A click can open the body earlier,
+  // but even on a missed click both skis must match the slope at contact.
+  const close=1-smooth((toContact-.08)/.40)
+  const arms=1-smooth((toContact-.035)/.39)*(1-.65*smooth(prepare/.32))
+  const landing=1-smooth(toContact/.36)*(1-.68*smooth(prepare/.43))
+  const split=smooth(prepare/.18)*smooth((.26-toContact)/.24)
   const telemark=split*(out&&!j.telemark?1-smooth(j.runout/.24):1-stand)
-  const shock=j.runout/(.092-.028*j.hardness)
-  const flex=shock*Math.exp(1-shock)*(.59+.38*j.hardness)
+  const peak=.12-.015*j.hardness
+  const compression=smooth(j.runout/peak)*(1-smooth((j.runout-peak)/.33))
+  const extraLoad=j.highLanding*compression
+  const flex=compression*(.59+.38*j.hardness)+.145*extraLoad
+  const wobble=extraLoad*(1-smooth((j.runout-peak)/.17))
   const recovery=j.unstable?Math.sin(Math.PI*clamp(j.runout/.56)):0
   const crossing=j.crossing*smooth(j.runout/.14)*(1-smooth((j.runout-.15)/.20))
   const left=j.leg(j.left).extension,right=j.leg(j.right).extension
@@ -38,6 +42,6 @@ export function posture(j) {
   const trim=-.085-.25*clamp(j.error,-1,1)
   const pitch=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
   const ski=pitch+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
-  const spread=j.halfV*(13*Math.PI/180/.267)
-  return {frame,flight,pitch,ski,spread,roll,lean,load,seat,landing,stand,telemark,flex,plough,crossing,arms,recovery}
+  const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
+  return {frame,flight,pitch,ski,spread,roll,lean,load,seat,landing,stand,telemark,flex,plough,crossing,arms,recovery,close,extraLoad,wobble}
 }

@@ -72,6 +72,7 @@ export class Jump {
     this.skiAngle=Math.atan(hill.runGrade(0))
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.flatTime = this.stopped = this.hardness = this.crossing = 0
+    this.highLanding = 0
     this.phase = 'ready'
     this.x = -hill.length
     this.y = hill.inrun(this.x)
@@ -102,7 +103,7 @@ export class Jump {
   get preparation() {
     if(this.landing===null)return 0
     const elapsed=this.air+this.runout-this.landing
-    return this.phase==='air' ? Math.max(0,Math.min(elapsed,.32-this.untilLand)) : elapsed
+    return this.phase==='air' ? Math.max(0,Math.min(elapsed,.50-this.untilLand)) : elapsed
   }
   start() {
     if (this.phase === 'ready') this.phase = 'run'
@@ -111,6 +112,9 @@ export class Jump {
     if (this.phase === 'run') this[side] ??= this.time
     else if (this.phase === 'air' && this.air > .22 && this.landing === null && this.untilLand<.62) {
       this.landing=this.air
+      // Height relative to this hill's approach speed. A click close to
+      // the snow should not add load even on a very slow approach.
+      this.highLanding=smooth((this.untilLand-.30)/.15)*smooth(this.clearance/1.2)
       this.frontFoot=side==='left'?-1:1
     }
   }
@@ -198,7 +202,7 @@ export class Jump {
       const form = this.efficiency
       this.average += (form-this.average)*dt/this.air
       const dx = this.vx + this.wind, dy = this.vy, v = Math.hypot(dx,dy)
-      const flare = clamp(this.preparation/.22)
+      const flare = smooth(this.preparation/.35)
       const opening=this.opening
       const angle=this.skiAngle-path
       const area=(.74+.26*opening+opening*(this.spread-1)*.24)*Math.exp(-3.2*(angle-.39)**2)
@@ -223,7 +227,9 @@ export class Jump {
         // A loss of balance invalidates a record. The athlete can still
         // absorb it on parallel skis and ride out the whole transition.
         this.unstable = Math.abs(this.balance) > .50 || Math.abs(this.error) > .77 || (lead<.04 && this.impact>7.6)
-        this.telemark = !this.unstable && lead >= .07 && lead <= .48
+        // press() already limits early input. Absorb a high approach
+        // in the split instead of snapping back onto parallel feet.
+        this.telemark = !this.unstable && lead >= .07
         // Combine the normal impact speed with how much time the legs had
         // to absorb it. A hard, unbalanced touchdown can pull the tips across.
         const late=1-smooth((lead-.045)/.17)

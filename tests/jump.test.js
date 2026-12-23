@@ -234,7 +234,9 @@ test('Ранний клик в воздухе не срывает полёт и 
   j.pointer(0,32)
   assert.ok(j.target>target)
   while(j.untilLand>.27){
-    assert.equal(posture(j).landing,0)
+    assert.equal(j.landing,null)
+    assert.equal(j.preparation,0)
+    if(j.untilLand>.36)assert.equal(posture(j).landing,0)
     j.tick()
   }
   j.press('right')
