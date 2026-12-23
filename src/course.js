@@ -1,7 +1,8 @@
+import {start50,landing50} from './k50.js'
 import {woodland} from './woodland.js'
 import * as T from 'three'
-import {smallHill,snowTrack,trainingLanding,halfTrack} from './training.js'
-import {complex} from './terrain.js'
+import {smallHill,snowTrack,trainingLanding,halfTrack,clubhouse} from './training.js'
+import {complex,channelDepth} from './terrain.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
 const white=0xeaf5ff, blue=0x185599, navy=0x223957, red=0xe73924
@@ -26,7 +27,7 @@ class Beams {
     const matrix=new T.Matrix4().makeRotationY(-Math.atan2(delta.z,delta.x))
     matrix.multiply(new T.Matrix4().makeRotationZ(Math.atan2(delta.y,Math.hypot(delta.x,delta.z))))
     matrix.scale(V(delta.length()+.01,h,w))
-    matrix.setPosition((x+x2)/2,(y+y2)/2,(z+z2)/2)
+    matrix.setPosition((x+x2)/2+this.offset.x,(y+y2)/2+this.offset.y,(z+z2)/2+this.offset.z)
     this.parts.push([matrix,new T.Color(color)])
   }
   finish(group) {
@@ -206,6 +207,11 @@ export function course(h) {
         if(d<=0 || d>lane.h.length+1.5)continue
         const w=halfTrack(lane.h)
         const edge=Math.abs(z-lane.z)-w
+        if(lane.h.k===50){
+          const cut=channelDepth(lane.h,d)
+          shade+=.145*cut*Math.exp(-((edge-.29)**2)/.85)
+          continue
+        }
         if(edge<0 || edge>.82)continue
         const bank=Math.exp(-((edge-.27)**2)/.068)
         y+=(.21+.068*Math.sin(x*2+z)+.035*Math.cos(8*z-x))*bank
@@ -263,6 +269,8 @@ export function course(h) {
     b.offset.set(x,y,z)
     if(lane.h.k===10) {
       smallHill(b,lane.h,(n,dx,dy,dz)=>label(group,n,x+dx,y+dy,z+dz,.47,.21,'#486584',true))
+    } else if(lane.h.k===50){
+      start50(b,group,lane.h)
     } else if(!lane.h.retro){
       snowTrack(b,lane.h)
     } else {
@@ -270,8 +278,11 @@ export function course(h) {
     }
   }
   b.offset.set(0,0,0)
-  for(const slope of slopes) landingArea(b,group,slope,finish)
-  finishArea(b,group,h.retro,finish)
+  for(const slope of slopes) {
+    if(slope.h.k===50)landing50(b,group,slope,terrain)
+    else landingArea(b,group,slope,finish)
+  }
+  finishArea(b,group,site)
   if(h.retro)historicForest(group,terrain,random,site,b)
   else woodland(group,terrain,random,b)
   b.finish(group)
@@ -307,21 +318,17 @@ function landingArea(b,group,slope,finish) {
   }
 }
 
-function finishArea(b,group,retro,finish) {
-  if(retro) {
+function finishArea(b,group,{origin,finish,lanes}) {
+  if(origin.h.retro) {
     b.box(navy,finish,2.25,0,5,4.5,23)
     b.box(white,finish,4.57,0,6,.35,24)
     for(let i=-6;i<=6;i++) b.box(0x83a9bf,finish-2.52,3,i*1.7,.1,1.45,1.49)
     label(group,'АЛЬМЕТЬЕВСК',finish-2.59,1.35,0,12,1.7)
     return
   }
-  // Green clubhouse and forked light poles on the flat outrun.
   const x=56
-  b.box(0x175044,x,1.59,25,7.3,3.18,7.2)
-  b.box(white,x,3.28,25,7.8,.22,7.8)
-  b.box(0x843d2e,x-3.68,1.04,26.6,.08,2.08,1.15)
-  for(const z of [22.8,24.5]) b.box(0x7896a4,x-3.69,1.78,z,.09,1.13,1.28)
-  for(const z of [10.1,-8.5]) {
+  clubhouse(b,x,lanes[0].z)
+  for(const z of [16.5,-8.5]) {
     b.box(steel,x-3,3.45,z,.109,6.9,.109)
     for(const s of [-1,1]) {
       b.rail(steel,x-3,6.68,z,x-3+s*.4,7.36,z+s*.72,.069)

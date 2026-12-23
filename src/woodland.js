@@ -52,8 +52,10 @@ export function woodland(group,ground,random,b){
     group.add(trees)
     return trees
   }
-  const near=grove(11,8,210),far=grove(6,5,980)
+  const near=grove(11,8,280),far=grove(6,5,1050)
   function plant(x,z,size){
+    // Keep a sightline from the gates to the judge between the two hills.
+    if(x>-31 && x<-9 && z>-10 && z<-6)size=Math.min(size,3.8)
     const y=ground(x,z), width=(.84+random()*.64)*size
     const mat=new T.Matrix4().makeRotationY(random()*Math.PI*2)
     mat.scale(new T.Vector3(width,size,width))
@@ -74,7 +76,13 @@ export function woodland(group,ground,random,b){
   for(let i=0;i<96;i++)plant(-60-random()*18,random()*100-28,5+random()*9)
   for(let i=0;i<45;i++)plant(-49+random()*63,48+random()*26,7+random()*9)
   for(let i=0;i<57;i++)plant(-32+random()*40,16+random()*26,1+random()*3.3)
-  for(let i=0;i<18;i++)plant(-41+random()*60,-8.1+random()*1.45,2+random()*6)
+  for(let i=0;i<18;i++){
+    const x=-41+random()*60
+    if(x<-15 || x>10)plant(x,-8.1+random()*1.45,2+random()*6)
+  }
+  for(const x of [-47,-44,-39,-32,-27,-21,-14,-8,0,9,15,21,28]){
+    plant(x,-20.3-random()*2.2,6+random()*5)
+  }
   for(const [x,z,size] of [[11,-7.2,8],[24,-7.7,7],[32,-7.8,5],[0,9,3],[8,17,4],[12,18,3],[25,8,2]])plant(x,z,size)
   for(let i=0;i<108;i++)plant(129+random()*20,random()*140-70,6+random()*9)
   for(let i=0;i<295;i++){
@@ -82,6 +90,14 @@ export function woodland(group,ground,random,b){
     plant(x,(i%2?1:-1)*(29+random()*46),6+random()*12)
   }
 
+  // Dense pine fringe along the outside of K-50. Leave the judge's
+  // platform and the approach to the starting steps unobstructed.
+  for(let i=0;i<67;i++){
+    const x=-52+random()*91
+    const z=-22.3-random()*4.6
+    plant(x,z,7+random()*8)
+  }
+  for(const x of [-47,-44,-33,-28,-23,-19])plant(x,-6.65,4+random()*4)
   const bark=new T.MeshLambertMaterial({color:0x56493f})
   const stems=[]
   const up=new T.Vector3(0,1,0)
@@ -107,7 +123,7 @@ export function woodland(group,ground,random,b){
   }
   // Forked tree between the little training track and the shared landing.
   bare(16.1,7.97,7.9)
-  for(const x of [-21,-7,4,19,29,39])bare(x,-7.55,3+random()*3)
+  for(const x of [-21,4,19,29,39])bare(x,-7.55,3+random()*3)
   for(let i=0;i<10;i++)bare(-35+random()*40,21+random()*25,2+random()*4)
   const trees=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,5,1,true),bark,stems.length)
   stems.forEach((m,i)=>trees.setMatrixAt(i,m))

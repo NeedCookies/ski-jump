@@ -5,6 +5,7 @@ import {complex} from '../src/terrain.js'
 import {posture} from '../src/pose.js'
 import {Athlete} from '../src/athlete.js'
 import {course} from '../src/course.js'
+import {gates,judge,metreMarks} from '../src/k50.js'
 import {followCamera} from '../src/world.js'
 import {PerspectiveCamera, Vector3, Raycaster} from 'three'
 
@@ -29,6 +30,7 @@ for(const k of hills) {
     const scene=course(h)
     scene.traverse(obj=>{
       if(obj.isInstancedMesh) {
+        assert.ok(obj.count<=obj.instanceMatrix.count)
         obj.computeBoundingSphere()
         assert.ok(Number.isFinite(obj.boundingSphere.radius))
       }
@@ -85,7 +87,48 @@ for(const k of hills) {
   })
 }
 
-test('К-50 — опоры крыши не перекрывают вид на старте',()=>{
+test('К-50 — три лавки над лыжнёй, снежные края ложбины и судейская справа',()=>{
+  const h=new Hill(50), scene=course(h)
+  const {height,origin,slopes}=scene.userData.site
+  const {x,z}=origin
+  const benches=scene.children.filter(o=>o.userData.gate!==undefined)
+  assert.equal(benches.length,3)
+  for(const [i,bench] of benches.entries()){
+    const p=bench.getWorldPosition(new Vector3())
+    assert.ok(Math.abs(p.z)<1e-6)
+    assert.ok(Math.abs(p.y-h.inrun(-h.length-gates[i])-.53)<1e-6)
+    if(i>0)assert.ok(bench.position.x<benches[i-1].position.x)
+  }
+  for(let d=7;d<=h.length-9;d++){
+    const bed=height(x-d,z)
+    for(const s of [-1,1]){
+      assert.equal(height(x-d,z+s*.17),bed)
+      assert.ok(height(x-d,z+s*3.3)>bed+1.4)
+    }
+  }
+  const hill=slopes.find(s=>s.h===h)
+  assert.ok(judge.across-.84>hill.width(judge.along))
+})
+
+test('К-50 — метраж на обоих бортах отсчитывается вдоль склона',()=>{
+  const h=new Hill(50), scene=course(h)
+  const marks=metreMarks(h)
+  const points=scene.getObjectByName('K50 metres').geometry.attributes.position
+  const {x,z}=scene.userData.site.origin
+  assert.equal(marks.length,61)
+  assert.equal(points.count,marks.length*8)
+  for(const [i,{m}] of marks.entries()){
+    assert.equal(m,10+i)
+    for(const side of [0,1]){
+      const start=i*8+side*4
+      const d=(points.getX(start)+points.getX(start+1))/2-x
+      assert.ok(Math.abs(h.distance(d)-m)<.00005)
+      assert.equal(Math.sign(points.getZ(start)-z),side*2-1)
+    }
+  }
+})
+
+test('К-50 — каркас старта не перекрывает спортсмена',()=>{
   const h=new Hill(50), j=new Jump(h), a=new Athlete(), scene=course(h)
   const camera=new PerspectiveCamera()
   scene.updateMatrixWorld()

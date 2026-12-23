@@ -1,7 +1,7 @@
 // Local coordinates for the small snow inrun. Downhill is +X and skier's right is +Z.
 const timber=0x584237, aged=0x827063, tin=0x738685, white=0xe7f0fa, blue=0x486b93
 
-export const halfTrack=h=>h.k===10?.762:h.k===50?1.06:.86
+export const halfTrack=h=>h.k===10?.762:h.k===50?.94:.86
 
 export function smallHill(b,h,number) {
   const top=-h.length
@@ -76,10 +76,9 @@ export function smallHill(b,h,number) {
   b.box(white,3.25,1.86,4.82,3.92,.1,1.98)
 }
 
-// Snow channels on the middle slope and at the edge of the ridge.
-// The high end of K-50 rests on a short timber sill above the crest.
+// Snow channels on the shared middle slope.
 export function snowTrack(b,h){
-  const large=h.k===50, top=-h.length
+  const top=-h.length
   const w=halfTrack(h), side=h.k===20?1:-1
   const steps=Math.ceil(h.length/.32)
   const y=x=>h.inrun(Math.max(top,x))
@@ -87,18 +86,14 @@ export function snowTrack(b,h){
     const a=top*i/steps,c=top*(i+1)/steps
     const beam=(color,z,dy,depth,width)=>b.beam(color,a,y(a)+dy,c,y(c)+dy,z,depth,width)
     beam(white,0,-.061,.12,w*2)
-    if(large && c<top+5){
-      beam(timber,0,-.18,.24,w*2)
-      for(const dz of [-.31,.31])beam(timber,side*(w+.78)+dz,-.16,.19,.093)
-    }
     for(const s of [-1,1]){
       beam(0x9cabb2,.17*s,-.002,.013,.147)
       for(const edge of [-1,1])beam(0x525b60,.17*s+.072*edge,.007,.011,.014)
-      beam(large?0x756453:0x798573,w*s,.026,.188,.049)
+      beam(0x798573,w*s,.026,.188,.049)
       beam(white,w*s,.13,.025,.064)
       if(i%6===0){
         b.box(timber,a,y(a)+.045,(w+.04)*s,.065,.27,.055)
-        if(!large)b.box(i%12===0?0xb74a36:0xd9a438,a,y(a)+.216,(w+.04)*s,.051,.14,.054)
+        b.box(i%12===0?0xb74a36:0xd9a438,a,y(a)+.216,(w+.04)*s,.051,.14,.054)
       }
     }
     const mid=(c+a)/2, z=side*(w+.78)
@@ -114,36 +109,15 @@ export function snowTrack(b,h){
   b.box(aged,top-.24,y(top)+.54,0,.2,.11,1.89)
   for(let i=0;i<4;i++)b.box(aged,.01,-.08-i*.164,0,.067,.16,w*2+.06)
   b.box(tin,.018,-.015,0,.08,.063,w*2+.105)
-  if(!large)return
-  const level=y(top)
-  b.box(timber,top-1,level-.16,0,2.1,.27,3.55)
-  b.box(white,top-1,level+.013,0,2.1,.092,3.58)
-  for(const s of [-1,1]){
-    for(const x of [top-1.94,top-.1]){
-      b.box(aged,x,level-.15,1.49*s,.136,4.64,.136)
-      b.box(aged,x,level-1.21,.88*s,.15,2.29,.15)
-    }
-    for(let i=0;i<5;i++){
-      const x=top+i
-      const drop=(5-i)*.44
-      b.box(aged,x,y(x)-drop/2-.095,s*.88,.12,Math.max(.06,drop-.19),.12)
-      b.beam(timber,x,y(x)-.27,x+1,y(x+1)-.27,s*.88,.16)
-      b.beam(aged,x,y(x)+.83,x+1,y(x+1)+.83,s*1.14,.074)
-      b.box(aged,x,y(x)+.32,s*1.14,.074,1.07,.074)
-    }
-    b.box(0x615448,top-1,level+.44,1.49*s,1.95,.87,.073)
-  }
-  b.box(0x4f5248,top-1,level+2.18,0,2.92,.17,3.69,-.12)
-  b.box(white,top-1,level+2.32,0,2.99,.14,3.76,-.12)
 }
 
 export function trainingLanding(b,slope){
   const {x:lip,z,h,y,width}=slope
-  const small=h.k===10, large=h.k===50
+  const small=h.k===10
   const end=h.flatX+.5
   const surface=d=>y+h.ground(d)
-  const sideColor=small?0x858782:large?0xb5a089:0x82948e
-  const high=small?.16:large?.43:.34
+  const sideColor=small?0x858782:0x82948e
+  const high=small?.16:.34
   for(const s of [-1,1]){
     for(let d=0;d<end;d+=.6){
       const a=surface(d),c=surface(d+.6)
@@ -154,20 +128,18 @@ export function trainingLanding(b,slope){
       if(Math.round(d/.6)%4===0)b.box(aged,x,a+high/2,edge+.064*s,.076,high+.13,.066)
     }
   }
-  if(!large){
-    // Steps on the right of K-10 and to the left of the common landing.
-    const side=small?-1:1
-    for(let d=0;d<end;d+=.3){
-      const x=lip+d, edge=z+side*(width(d)+.72), level=surface(d)
-      b.box(aged,x,level+.049,edge,.31,.15,.92)
-      for(const r of [-.36,.36]){
-        b.rail(timber,x,level-.071,edge+r,x+.3,surface(d+.3)-.071,z+side*(width(d+.3)+.72)+r,.174,.075)
-      }
-      b.box(white,x-.045,level+.142,edge,.15+.108*Math.sin(d*9),.048,.91)
-      if(Math.round(d/.3)%5===0){
-        b.box(timber,x,level+.37,edge+side*.47,.071,1.08,.071)
-        b.rail(aged,x,level+.89,edge+side*.47,x+1.5,surface(d+1.5)+.89,z+side*(width(d+1.5)+1.19),.065)
-      }
+  // Steps on the right of K-10 and to the left of the common landing.
+  const side=small?-1:1
+  for(let d=0;d<end;d+=.3){
+    const x=lip+d, edge=z+side*(width(d)+.72), level=surface(d)
+    b.box(aged,x,level+.049,edge,.31,.15,.92)
+    for(const r of [-.36,.36]){
+      b.rail(timber,x,level-.071,edge+r,x+.3,surface(d+.3)-.071,z+side*(width(d+.3)+.72)+r,.174,.075)
+    }
+    b.box(white,x-.045,level+.142,edge,.15+.108*Math.sin(d*9),.048,.91)
+    if(Math.round(d/.3)%5===0){
+      b.box(timber,x,level+.37,edge+side*.47,.071,1.08,.071)
+      b.rail(aged,x,level+.89,edge+side*.47,x+1.5,surface(d+1.5)+.89,z+side*(width(d+1.5)+1.19),.065)
     }
   }
   // Painted stripes and short transverse distance marks on packed snow.
@@ -176,10 +148,10 @@ export function trainingLanding(b,slope){
     b.box(color,lip+x,surface(x)+.019,z,thickness,.012,width(x)*2*fraction,Math.atan(h.grade(x)))
   }
   const green=0x65a584,blue=0x537895,red=0xc36a61
-  const first=small?6:large?35:15
+  const first=small?6:15
   mark(first,green)
-  if(!small)mark(first+5,large?blue:red)
-  const k=large?50:small?10:30
+  if(!small)mark(first+5,red)
+  const k=small?10:30
   mark(k,red)
   for(let m=small?7:k-5;m<k;m++)mark(m,small?green:red,.27,.078)
   if(!small){
@@ -192,7 +164,7 @@ export function trainingLanding(b,slope){
   mark(h.landingScale*1.41,green)
   // Pennants on either side of the training distances.
   for(const s of [-1,1]){
-    for(const m of small?[5,10]:large?[50]:[15,20,30]){
+    for(const m of small?[5,10]:[15,20,30]){
       const x=h.atDistance(m), edge=z+s*(width(x)+.12)
       const height=small?.62:.91
       b.box(aged,lip+x,surface(x)+height*.5,edge,.033,height,.033)
@@ -208,5 +180,59 @@ export function trainingLanding(b,slope){
       const pos=z+side*(width(x)-.27)
       b.box(0x405c48,lip+x,surface(x)+.035,pos,.037,.052,.086)
     }
+  }
+}
+
+// Long green changing trailer facing the assembly area opposite K-10.
+export function clubhouse(b,x,z){
+  const green=0x16554b, light=0x27695d, deep=0x103e38
+  const side=z-1.6
+  b.box(0x9caab4,x,.034,z-6.15,19,.085,9.1)
+  b.box(0xdce9f2,x,.083,z-6.15,19,.022,9.1)
+  for(const s of [-1,1]){
+    b.box(white,x+s*9.51,.086,z-6.15,.22,.21,9.4)
+    for(const d of [-5,0,5])b.box(timber,x+d,.16,z+s*1.27,.28,.35,.29)
+  }
+  b.box(green,x,1.61,z,11.8,2.77,3.2)
+  b.box(deep,x,.295,z,12,.17,3.26)
+  for(let i=0;i<19;i++){
+    const y=.43+i*.135
+    b.box(i%3===0?green:light,x,y,side-.014,11.8,.028,.043)
+    b.box(light,x-5.92,y,z,.05,.028,3.2)
+    b.box(light,x+5.92,y,z,.05,.028,3.2)
+  }
+  for(const s of [-1,1]){
+    b.box(deep,x+s*5.87,1.64,side-.03,.123,2.78,.09)
+  }
+  b.box(deep,x,3,z,12.27,.16,3.64)
+  b.box(white,x,3.137,z,12.35,.15,3.71)
+  b.box(timber,x-4,1.43,side-.06,1.35,2.36,.1)
+  b.box(0x844638,x-4,1.41,side-.13,1.16,2.26,.067)
+  b.box(tin,x-3.57,1.36,side-.2,.064,.24,.079)
+  for(let i=0;i<2;i++)b.box(aged,x-4,.08+i*.108,side-.47+i*.165,1.65,.16,.84-i*.32)
+  // Low storage rack, with colourful skis leaning against the siding.
+  for(const dx of [-2.9,.4]){
+    b.box(0x729789,x+dx,.83,side-.7,.056,1.56,.058)
+    b.box(timber,x+dx,.145,side-.54,.083,.086,.81)
+  }
+  b.box(0x729789,x-1.25,1.58,side-.7,3.37,.063,.071)
+  const colors=[0xb83f34,0x35485c,0x3371a2,0xe3aa38,0xc3cf8a]
+  for(let i=0;i<10;i++){
+    const px=x-2.59+i*.204, top=2.1+(i%3)*.153
+    b.rail(colors[Math.floor(i/2)],px,.11,side-.9,px,top,side-.31,.127,.039)
+    b.box(0x302d28,px,.96,side-.69,.091,.204,.085)
+  }
+  b.box(timber,x+4.4,2.9,side-.49,.11,.13,1.05)
+  b.box(white,x+4.4,3.09,side-1,1.36,.87,.084)
+  const rim=0xba5538
+  for(const s of [-1,1]){
+    b.box(rim,x+4.4,2.98+s*.18,side-1.049,.56,.035,.012)
+    b.box(rim,x+4.4+s*.27,2.98,side-1.049,.035,.372,.012)
+  }
+  b.box(rim,x+4.4,2.78,side-1.12,.14,.044,.17)
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8, c=a+Math.PI/8
+    b.rail(rim,x+4.4+.22*Math.cos(a),2.78,side-1.41+.22*Math.sin(a),
+      x+4.4+.22*Math.cos(c),2.78,side-1.41+.22*Math.sin(c),.028)
   }
 }
