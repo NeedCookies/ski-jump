@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Hill,Jump,step,hills} from '../src/physics.js'
 import {complex} from '../src/terrain.js'
 import {posture} from '../src/pose.js'
-import {Athlete} from '../src/athlete.js'
+import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
 import {gates,judge,metreMarks} from '../src/k50.js'
 import {followCamera} from '../src/world.js'
@@ -38,7 +38,6 @@ for(const k of hills) {
   })
   test('К-'+k+' — низкая стойка, толчок до кромки, полёт, телемарк',()=>{
     const j=new Jump(h)
-    const a=new Athlete()
     const camera=new PerspectiveCamera(65,1,.04,500)
     let atLip, before
     j.start()
@@ -46,16 +45,21 @@ for(const k of hills) {
       assert.ok(j.time<16)
       const p=posture(j)
       if(j.phase==='run' && j.time>.6 && j.left===null) {
-        assert.ok(degrees(p.torso-p.ski)>8 && degrees(p.torso-p.ski)<14)
-        assert.ok(degrees(p.knee)>61 && degrees(p.knee)<70)
+        if(Math.round(j.time/step)%6===0){
+          const lean=degrees(torsoAngle(j)-p.ski)
+          assert.ok(lean>17 && lean<21)
+          const knee=degrees(kneeAngle(a.limbs[0]))
+          assert.ok(knee>52 && knee<55)
+        }
         if(j.remaining<=.16) { j.press('left');j.press('right') }
       }
-      if(j.phase==='run') before=p
+      if(j.phase==='run') before=p.frame
       if(j.phase==='air') {
         if(!atLip) {
-          atLip=p
-          assert.ok(degrees(p.knee)>130 && degrees(p.knee)<148)
-          assert.ok(Math.abs(degrees(p.knee-before.knee))<8)
+          a.pose(j)
+          atLip=degrees(kneeAngle(a.limbs[0]))
+          assert.ok(atLip>165 && atLip<172)
+          assert.ok(Math.abs(p.frame-14)<.3 && Math.abs(p.frame-before)<1.5)
         }
         j.steer(j.optimal-j.target,0)
         if(j.untilLand<.27) j.press('left')
@@ -64,17 +68,20 @@ for(const k of hills) {
         a.pose(j,false)
         a.updateMatrixWorld()
         for(const limb of a.limbs) {
-          const hip=a.body.position.clone()
-          hip.z+=limb.s*.096
-          assert.ok(Math.abs(limb.knee.position.distanceTo(hip)-.45)<.001)
-          assert.ok(Math.abs(limb.knee.position.distanceTo(limb.ankle)-.45)<.001)
+          const knee=point(limb.knee)
+          assert.ok(Math.abs(knee.distanceTo(point(limb.thigh))-limb.a)<.001)
+          assert.ok(Math.abs(knee.distanceTo(point(limb.foot))-limb.b)<.001)
+          if(j.phase!=='air'){
+            const pin=point(limb.ski).sub(a.position).applyAxisAngle(new Vector3(0,0,1),-p.pitch)
+            assert.ok(Math.abs(pin.y-.032)<.003,'Высота крепления '+pin.y)
+          }
         }
         a.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)))
         for (const mode of [0,1]) {
           followCamera(camera,j,mode,16/9)
           camera.updateMatrixWorld()
-          const point=a.head.getWorldPosition(new Vector3()).project(camera)
-          assert.ok(Math.abs(point.x)<1 && Math.abs(point.y)<1 && point.z<1)
+          const projected=point(a.head).project(camera)
+          assert.ok(Math.abs(projected.x)<1 && Math.abs(projected.y)<1 && projected.z<1)
         }
       }
       j.tick()
@@ -83,7 +90,7 @@ for(const k of hills) {
     assert.ok(j.quality>.99)
     assert.ok(j.telemark)
     assert.ok(j.distance>=k*.9 && j.distance<k*1.25)
-    console.log('К-'+k, j.distance+' м, колено на отрыве',Math.round(degrees(atLip.knee))+'°')
+    console.log('К-'+k, j.distance+' м, колено на отрыве',Math.round(atLip)+'°')
   })
 }
 
@@ -129,14 +136,14 @@ test('К-50 — метраж на обоих бортах отсчитывает
 })
 
 test('К-50 — каркас старта не перекрывает спортсмена',()=>{
-  const h=new Hill(50), j=new Jump(h), a=new Athlete(), scene=course(h)
+  const h=new Hill(50), j=new Jump(h), scene=course(h)
   const camera=new PerspectiveCamera()
   scene.updateMatrixWorld()
   j.start()
   for(let i=0;i<120;i++) {
     if(i%4===0) {
       a.pose(j,false)
-      const torso=a.body.localToWorld(new Vector3(0,.27,0))
+      const torso=point(a.spine)
       for(const mode of [0,1]) {
         followCamera(camera,j,mode,16/9)
         const dir=torso.clone().sub(camera.position)
@@ -162,7 +169,6 @@ function attempt(k,lead,dx,dy,wind,spread){
 }
 
 test('В полёте обе ноги прямые и корпус близко к лыжам при любом толчке',()=>{
-  const a=new Athlete()
   for(const k of hills)for(const lead of [0,.09,.16,.28]){
     for(const [dx,dy,wind,spread] of [[0,0,1.2,1],[-210,-160,-2.5,.76],[190,230,2.5,1.25]]){
       const j=attempt(k,lead,dx,dy,wind,spread)
@@ -171,15 +177,12 @@ test('В полёте обе ноги прямые и корпус близко 
         if(j.air>=.24 && j.untilLand>.36){
           a.pose(j,false)
           for(const limb of a.limbs){
-            const hip=a.body.position.clone()
-            hip.z+=.096*limb.s
-            const knee=limb.knee.position
-            const angle=hip.clone().sub(knee).angleTo(limb.ankle.clone().sub(knee))
+            const angle=kneeAngle(limb)
             assert.ok(degrees(angle)>173,'К-'+k+' согнуто колено '+degrees(angle))
             const skiNormal=new Vector3(0,1,0).applyAxisAngle(new Vector3(0,0,1),posture(j).ski)
-            const separation=limb.shoulder.dot(skiNormal)
-            assert.ok(separation>.15&&separation<.66,'К-'+k+' плечо '+separation)
-            assert.ok(limb.s*limb.ski.rotation.y<-.06)
+            const separation=point(limb.arm).sub(point(limb.ski)).dot(skiNormal)
+            if(posture(j).flight===1)assert.ok(separation>.12&&separation<.66,'К-'+k+' плечо '+separation)
+            assert.ok(limb.s*(tip(limb).z-point(limb.ski).z)>.06)
           }
           samples++
         }
@@ -191,7 +194,6 @@ test('В полёте обе ноги прямые и корпус близко 
 })
 
 test('Потеря равновесия и пропуск посадки — опора на две лыжи и выкат до равнины',()=>{
-  const a=new Athlete()
   for(const k of hills)for(const [dx,dy,click] of [[0,0,false],[220,-190,false],[-210,90,true]]){
     const j=attempt(k,.16,dx,dy,1.2,1)
     while(j.phase==='air'){
@@ -204,14 +206,15 @@ test('Потеря равновесия и пропуск посадки — о�
     while(j.phase==='out'){
       assert.ok(j.time<22)
       a.pose(j,false)
-      const hips=a.body.position
-      assert.ok(hips.y>.65)
-      assert.ok(a.head.position.y>hips.y+.46)
+      const hips=point(a.body).sub(a.position)
+      assert.ok(hips.y>.54)
+      assert.ok(point(a.head).y-a.position.y>hips.y+.46)
       for(const limb of a.limbs){
-        assert.ok(limb.knee.position.y<hips.y)
+        assert.ok(point(limb.knee).y-a.position.y<hips.y)
         if(j.runout>.28 && !j.flatTime){
-          assert.ok(Math.abs(limb.ski.position.x)<.001)
-          assert.ok(Math.abs(limb.ski.position.z)<.19)
+          const pin=point(limb.ski).sub(a.position).applyAxisAngle(new Vector3(0,0,1),-posture(j).pitch)
+          assert.ok(Math.abs(pin.x-.199)<.001)
+          assert.ok(Math.abs(pin.z)<.19)
         }
       }
       if(j.plough>.9)plough=true

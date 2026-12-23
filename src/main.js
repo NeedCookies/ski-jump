@@ -1,3 +1,4 @@
+import jumperUrl from '../models/jumper.glb?url&inline'
 import {Hill, Jump, step, hills, clamp} from './physics.js'
 import {icon} from './icons.js'
 import {audioOn, windSound, beep, snowContact} from './audio.js'
@@ -200,7 +201,7 @@ async function play() {
   try {
     if(!view) {
       const {World} = await import('./world.js')
-      view=new World($('scene'))
+      view=await World.create($('scene'),jumperUrl)
     }
     const h = new Hill(settings.selected)
     if(view.h?.k !== h.k) view.build(h)

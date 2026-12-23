@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Hill,Jump,hills} from '../src/physics.js'
 import {posture} from '../src/pose.js'
 import {complex} from '../src/terrain.js'
+import {athlete,point,kneeAngle,torsoAngle,tip} from './athlete.js'
 
 function takeoff(k=10,wind=1.2,spread=1,lead=.16) {
   const j=new Jump(new Hill(k),wind,spread)
@@ -43,7 +44,7 @@ test('Вверх поднимает корпус, вниз опускает, г�
     up.tick()
     down.tick()
   }
-  assert.ok(posture(up).torso>posture(down).torso)
+  assert.ok(torsoAngle(up)>torsoAngle(down))
   assert.ok(up.balance>0 && up.balance===down.balance)
 })
 test('Слабый толчок и попутный ветер увеличивают зазор между лыжами и корпусом',()=>{
@@ -51,7 +52,7 @@ test('Слабый толчок и попутный ветер увеличив�
     const j=takeoff(50,wind,1,lead)
     while(j.air<.66)j.tick()
     const p=posture(j)
-    return p.torso-p.ski
+    return torsoAngle(j)-p.ski
   }
   assert.ok(gap(2.5,.16)<gap(-2.5,.16))
   assert.ok(gap(1,.16)<gap(1,.035))
@@ -66,7 +67,8 @@ test('Ведущая нога зависит от кнопки. Поздняя �
   for(let i=0;i<18;i++) {clean.tick();hard.tick()}
   const p=posture(hard)
   assert.ok(p.crossing>.9 && p.crossing>posture(clean).crossing)
-  assert.ok(p.halfStance+1.79*Math.sin(p.spread)<0)
+  athlete.pose(hard)
+  assert.ok(tip(athlete.limbs[1]).z<0)
   assert.ok(clean.style>hard.style)
 })
 
@@ -87,7 +89,9 @@ for(const k of hills) test('К-'+k+' — телемарк до равнины, �
       if(p.stand===1 && p.plough===0 && !brake) upright=true
       if(p.plough>.9) {
         assert.equal(p.telemark,0)
-        assert.ok(p.spread<0 && p.halfStance+1.79*Math.sin(p.spread)>0)
+        athlete.pose(j)
+        const leg=athlete.limbs[1]
+        assert.ok(tip(leg).z>0 && tip(leg).z<point(leg.ski).z)
         brake=true
       }
       j.tick()
@@ -102,20 +106,23 @@ test('К-10 — загрузка ног, резкое разгибание и з
   const j=new Jump(new Hill(10))
   j.start()
   while(j.remaining>.16)j.tick()
-  const tuck=posture(j)
+  const knee=()=>{athlete.pose(j);return kneeAngle(athlete.limbs[0])}
+  const tuck=knee()
   j.press('left')
   j.press('right')
   for(let n=0;n<4;n++)j.tick()
-  assert.ok(posture(j).knee<tuck.knee)
+  assert.ok(knee()<tuck)
   while(j.phase==='run')j.tick()
-  assert.ok(posture(j).knee>tuck.knee+1)
+  const atLip=knee()
+  assert.ok(atLip>tuck+1.9)
   const lip=posture(j)
   for(let n=0;n<7;n++)j.tick()
-  assert.ok(posture(j).knee>lip.knee+.35)
+  assert.ok(knee()>atLip+.12)
   assert.ok(Math.abs(posture(j).ski-lip.ski)<.04)
-  assert.equal(posture(j).spread,0)
+  assert.ok(tip(athlete.limbs[1]).z<.17)
   for(let n=0;n<27;n++)j.tick()
-  assert.ok(posture(j).spread>.21)
+  athlete.pose(j)
+  assert.ok(tip(athlete.limbs[1]).z>.45)
   assert.ok(posture(j).ski>lip.ski+.24)
 })
 
@@ -125,7 +132,10 @@ test('К-10 — ранний, поздний и пропущенный толч�
   const early=takeoff(10,1.2,1,.28)
   const missed=takeoff(10,1.2,1,0)
   for(const j of [clean,late,early,missed])while(j.air<.31)j.tick()
-  assert.ok(posture(clean).knee>3 && posture(late).knee>3 && posture(missed).knee>3)
+  for(const j of [clean,late,missed]){
+    athlete.pose(j)
+    assert.ok(kneeAngle(athlete.limbs[0])>3)
+  }
   assert.ok(posture(late).spread>posture(missed).spread)
   for(const j of [clean,late,early,missed])land(j)
   assert.ok(clean.distance-late.distance>=2 && clean.distance-early.distance>=2)
@@ -172,4 +182,20 @@ test('Учебные трамплины вписаны в один склон с
   assert.ok(Math.max(...ridge)-Math.min(...ridge)<5)
   assert.ok(height(-25,-15)-height(-25,-38)>15)
   assert.ok(height(-25,29)>height(-25,12)-5)
+})
+
+test('Повтор воспроизводит ту же позу после посадки и смены камеры',()=>{
+  const j=takeoff(50)
+  j.pointer(23,51)
+  while(j.air<.73)j.tick()
+  const snapshot=Object.assign(Object.create(Jump.prototype),j)
+  const joints=()=>[athlete.head,athlete.body,...athlete.limbs.flatMap(l=>[l.knee,l.hand,l.ski])].map(point)
+  athlete.pose(j)
+  const before=joints()
+  land(j)
+  athlete.pose(j,true)
+  assert.ok(!athlete.suit.visible && !athlete.helmet.visible)
+  athlete.pose(snapshot)
+  assert.ok(athlete.suit.visible && athlete.helmet.visible)
+  joints().forEach((v,i)=>assert.ok(v.distanceTo(before[i])<1e-6))
 })
