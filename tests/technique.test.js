@@ -172,8 +172,8 @@ test('К-10 — загрузка ног, резкое разгибание и з
 
 test('К-10 — ранний, поздний и пропущенный толчок дают разные траектории',()=>{
   const clean=takeoff()
-  const late=takeoff(10,1.2,1,.09)
-  const early=takeoff(10,1.2,1,.28)
+  const late=takeoff(10,1.2,1,.04)
+  const early=takeoff(10,1.2,1,.56)
   const missed=takeoff(10,1.2,1,0)
   for(const j of [clean,late,early,missed])while(j.air<.31)j.tick()
   for(const j of [clean,late,missed]){
@@ -309,17 +309,38 @@ test('Повтор воспроизводит ту же позу после по
   joints().forEach((v,i)=>assert.ok(v.distanceTo(before[i])<1e-6))
 })
 
-test('К-50 — сильный толчок по всей зелёной зоне без замедления и автотолчка',()=>{
-  const {early,late}=new Hill(50).pushWindow
-  assert.ok(early-late>=.25)
-  const clean=takeoff(50)
-  for(const lead of [early,.31,.26,.21,.16,.13,late]){
-    const j=takeoff(50,1.2,1,lead)
+for(const k of hills)test('К-'+k+' — сильный толчок по всей зелёной зоне без замедления и автотолчка',()=>{
+  const {early,late,cue}=new Hill(k).pushWindow
+  assert.ok(early-late>=.35 && cue>early)
+  const clean=takeoff(k)
+  for(let i=0;i<=36;i++){
+    const lead=late+(early-late)*i/36
+    const j=takeoff(k,1.2,1,lead)
     assert.equal(j.time,clean.time)
     assert.ok(j.quality>.8,lead+' с до края, сила '+j.quality)
     assert.ok(posture(j).frame>=13)
+    assert.ok(j.vy<=0 && j.vx>0)
   }
-  for(const lead of [0,.045,.51])assert.ok(takeoff(50,1.2,1,lead).quality<.4)
+  for(const lead of [0,.04,.56])assert.ok(takeoff(k,1.2,1,lead).quality<.4)
+})
+
+test('На К-30 две кнопки с небольшим разбросом дают пологий выход с края стола',()=>{
+  const j=new Jump(new Hill(30))
+  j.start()
+  while(j.remaining>.33)j.tick()
+  j.press('left')
+  for(let i=0;i<6;i++)j.tick()
+  j.press('right')
+  while(j.phase==='run')j.tick()
+  assert.ok(j.quality>.85)
+  let peak=0
+  while(j.phase==='air'){
+    j.steer(j.optimal-j.target,0)
+    peak=Math.max(peak,j.clearance)
+    assert.ok(j.y<=0)
+    j.tick()
+  }
+  assert.ok(peak<3.2 && j.distance>=27)
 })
 
 test('На малых трамплинах выкат поднимается к базе, на К-50 остаётся прямым',()=>{

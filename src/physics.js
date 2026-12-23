@@ -4,8 +4,7 @@ export const step = 1 / 120
 const g = 9.81
 export const smooth = t => clamp(t)**2*(3-2*clamp(t))
 // Seconds to the lip. The HUD, audio cue and leg drive use the same window.
-const standardPush={early:.217,late:.119,cue:.255}
-const k50Push={early:.36,late:.10,cue:.42}
+const pushWindow={early:.44,late:.08,cue:.5,drive:.16}
 // Approximate counter-slope from the club footage. Ease into the climb
 // and back onto the concrete apron over the first and last three metres.
 const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
@@ -14,7 +13,7 @@ const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
 export class Hill {
   constructor(k) {
     this.k = k
-    this.pushWindow=k===50?k50Push:standardPush
+    this.pushWindow=pushWindow
     this.retro = k > 50
     this.length = k===10 ? 10.4 : k * .55 + 1.4
     // K20 and K30 use different inruns but share a continuous landing slope.
@@ -138,15 +137,13 @@ export class Jump {
   // is absorbed by the knees before the jumper reaches the end of the table.
   leg(t) {
     if(t===null) return {extension:0,power:0}
-    let age=this.time-t
-    if(this.h.k===50){
-      // Queue an early press until the last part of the table. On a
-      // slightly late press let the legs load faster, never after release.
-      const {early,late}=this.h.pushWindow
-      const lead=age+(this.phase==='run'?this.remaining:-this.air)
-      const delay=.84*clamp(lead-.16,0,early-.16)
-      age=Math.max(0,age-delay)*(1+.5*clamp((.16-lead)/(.16-late)))
-    }
+    // Hold early input in the tuck. A later press shortens the drive,
+    // but only the time spent on the table can contribute to the impulse.
+    const {early,late,drive}=this.h.pushWindow
+    const elapsed=this.time-t
+    const lead=elapsed+(this.phase==='run'?Math.max(0,this.remaining):-this.air)
+    const delay=.92*clamp(lead-drive,0,early-drive)
+    const age=Math.max(0,elapsed-delay)*drive/clamp(lead,late,drive)
     // At first the jumper loads the knees. Most of the travel is
     // concentrated in the last tenth of a second before release.
     const extension=age<.032 ? -.063*age/.032 :
@@ -158,14 +155,17 @@ export class Jump {
     const {left:l, right:r, speed:v} = this
     const a=this.leg(l).power,b=this.leg(r).power
     const both=l!==null && r!==null
-    const sync=both ? Math.exp(-((l-r)**2)/.0064) : 0
+    const sync=both ? Math.exp(-((l-r)**2)/.01) : 0
     this.quality=(a+b)*(.29+.21*sync)
     this.balance=.58*(a-b)+(both ? clamp((r-l)*2,-.25,.25) : 0)
     const table=Math.atan(this.h.runGrade(0))
     this.pushLead=l===null||r===null ? null : this.time-(l+r)*.5
-    const impulse=(this.h.k===10?1.67:2.24+.80*clamp((this.h.k-20)/20))*this.quality
-    this.vx=v*Math.cos(table)-impulse*Math.sin(table)
-    this.vy=v*Math.sin(table)+impulse*Math.cos(table)
+    // A clean drive flattens the exit angle. Limit the normal impulse
+    // to the amount needed to cancel descent along the take-off table.
+    const impulse=Math.min(2.1,-v*Math.tan(table))*this.quality
+    const forward=v+.32*this.quality
+    this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
+    this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
     this.releaseDrive=(this.leg(l).extension+this.leg(r).extension)*.5
     this.pitchRate=2.7*this.quality-.82
     this.target=.12*this.quality-.09
