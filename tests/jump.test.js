@@ -7,7 +7,7 @@ import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
 import {gates,judge} from '../src/k50.js'
 import {metreMarks} from '../src/metres.js'
-import {followCamera} from '../src/world.js'
+import {followCamera,orbitCamera} from '../src/world.js'
 import {PerspectiveCamera, Vector3, Raycaster} from 'three'
 
 // Only text labels use the DOM. All geometry, joints and projection matrices are real.
@@ -259,6 +259,25 @@ test('К-50 — боковая камера проходит ложбину на
       assert.ok(eye.y+origin.y>height(origin.x+eye.x,origin.z+eye.z)+.1)
     }
     j.tick()
+  }
+})
+
+test('Свободная камера обходит спортсмена на К-50 и остаётся над краями ложбины',()=>{
+  const j=new Jump(new Hill(50)),site=complex(j.h)
+  const {origin,height}=site,camera=new PerspectiveCamera()
+  j.start()
+  while(j.phase==='run'){
+    const target=new Vector3(j.x+.18,j.y+.72,0)
+    for(let i=0;i<16;i++){
+      const yaw=i*Math.PI/8
+      orbitCamera(camera,j,site,16/9,{yaw,elevation:-.25,distance:4})
+      const eye=camera.position
+      assert.ok(eye.y+origin.y>=height(origin.x+eye.x,origin.z+eye.z)+.31)
+      const direction=camera.getWorldDirection(new Vector3())
+      assert.ok(direction.angleTo(target.clone().sub(eye))<1e-6)
+      assert.ok(Math.abs((eye.x-target.x)*Math.cos(yaw)-eye.z*Math.sin(yaw))<1e-6)
+    }
+    for(let n=0;n<12 && j.phase==='run';n++)j.tick()
   }
 })
 

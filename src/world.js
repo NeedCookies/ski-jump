@@ -79,6 +79,33 @@ export function overviewCamera(camera,site,aspect) {
   camera.lookAt(-origin.x,(retro?35:18)-origin.y,-origin.z)
 }
 
+// Angles belong to the viewer, independent of flight controls and replay time.
+export function orbitCamera(camera,j,site,aspect,{yaw,elevation,distance}){
+  const {origin,height}=site
+  const aim=V(j.x+.18,j.y+.72,0)
+  const radius=distance*Math.cos(elevation)
+  const offset=V(radius*Math.sin(yaw),distance*Math.sin(elevation),radius*Math.cos(yaw))
+  // Keep the entire sight line clear of the uphill bank, including when
+  // the camera is beyond the crest. Only lift the free camera.
+  for(let i=1;i<=12;i++){
+    const t=i/12, x=aim.x+offset.x*t,z=offset.z*t
+    let floor=height(origin.x+x,origin.z+z)-origin.y
+    if(x<0 && Math.abs(z)<1)floor=Math.max(floor,j.h.inrun(Math.max(-j.h.length,x)))
+    if(j.h.k===50 && x<-j.h.length){
+      // The three benches and rear guardrail stand above the terrain mesh.
+      const rise=Math.min(2.25,-x-j.h.length)
+      const rail=j.h.inrun(-j.h.length-rise)+.35+.30*rise
+      floor=Math.max(floor,mix(rail,floor,T.MathUtils.smoothstep(Math.abs(z),1.85,2.7)))
+    }
+    offset.y=Math.max(offset.y,(floor+.32-aim.y)/t)
+  }
+  camera.aspect=aspect
+  camera.fov=2*Math.atan(Math.tan(Math.PI/7)/Math.min(aspect,1))*180/Math.PI
+  camera.updateProjectionMatrix()
+  camera.position.copy(aim).add(offset)
+  camera.lookAt(aim)
+}
+
 export class World {
   static async create(canvas,url) {
     return new World(canvas,await Athlete.load(url))
@@ -125,7 +152,7 @@ export class World {
     this.scene.fog=new T.FogExp2(h.retro?0xecd8db:0xd9e8f6,.008)
     this.sky.rotation.y=h.retro?.1:0
   }
-  draw(j,mode,overview=false) {
+  draw(j,mode,overview=false,orbit=null) {
     const width=innerWidth,height=innerHeight
     const dpr=Math.min(devicePixelRatio,1.7,Math.sqrt(3000000/(width*height)))
     if(width!==this.width || height!==this.height || this.dpr!==dpr) {
@@ -137,6 +164,7 @@ export class World {
     }
     this.athlete.pose(j,!overview && mode===2)
     if(overview) overviewCamera(this.camera,this.track.userData.site,width/height)
+    else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
     else followCamera(this.camera,j,mode,width/height)
     this.scene.fog.density=overview?.0038:.007
     this.sky.position.copy(this.camera.position)

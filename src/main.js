@@ -5,7 +5,9 @@ import {audioOn, windSound, beep, snowContact} from './audio.js'
 
 const $ = id => document.getElementById(id)
 const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}}
-const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди']
+const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди','Вокруг спортсмена']
+const orbitMode=cameraNames.length-1
+const orbit={yaw:.5,elevation:.22,distance:4.1}
 try {
   const saved=JSON.parse(localStorage.getItem('ski-jump-1'))
   for (const key of Object.keys(settings)) if (saved?.[key] != null) settings[key]=saved[key]
@@ -85,7 +87,8 @@ function help() {
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
-    <p>F1 — камера · V — обзор перед стартом · R — заново · Esc — пауза</p>
+    <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
+    <p>V — обзор перед стартом · R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
 }
 function preferences() {
@@ -160,7 +163,7 @@ function replayJump() {
   replay={start:performance.now(),camera:1}
   $('cameraName').hidden=true
   $('cue').textContent='Повтор'
-  $('hint').textContent='F1 — камера · Esc — к результату'
+  $('hint').textContent='Потяните для вращения · F1 — камера · Esc — к результату'
   $('meter').hidden=true
 }
 function finishReplay(){
@@ -224,10 +227,10 @@ async function play() {
     modal('Ошибка запуска','<p>Не удалось загрузить 3D-сцену. Проверьте поддержку WebGL 2 и аппаратное ускорение браузера.</p>')
   } finally {label.innerHTML=original;busy=false}
 }
-function camera() {
+function camera(mode) {
   overview=false
   const active=replay||settings
-  active.camera=(active.camera+1)%cameraNames.length
+  active.camera=mode??(active.camera+1)%cameraNames.length
   if(!replay)save()
   $('cameraName').hidden=false
   $('cameraName').textContent=cameraNames[active.camera]
@@ -260,22 +263,58 @@ function press(side) {
 }
 const canvas=$('scene')
 canvas.oncontextmenu=e=>e.preventDefault()
-canvas.onmousedown=e=>{ if(e.button===0 || e.button===2) press(e.button===0?'left':'right') }
+let drag=null
+canvas.onpointerdown=e=>{
+  if(!jump || dialog.open || overview || drag)return
+  const free=replay || jump.phase==='out' || (jump.phase==='ready' && settings.camera===orbitMode)
+  if(e.button!==1 && !(e.button===0 && (e.shiftKey || free)))return
+  e.preventDefault()
+  canvas.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,tap:!e.shiftKey && e.button===0}
+}
+canvas.onpointermove=e=>{
+  if(!drag || drag.id!==e.pointerId || dialog.open)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!drag.moved && Math.hypot(dx,dy)<4)return
+  if((replay||settings).camera!==orbitMode)camera(orbitMode)
+  drag.moved=true
+  drag.x=e.clientX
+  drag.y=e.clientY
+  orbit.yaw-=dx*.009
+  orbit.elevation=clamp(orbit.elevation+dy*.007,-.48,1.42)
+  canvas.style.cursor='grabbing'
+}
+canvas.onpointerup=e=>{
+  if(drag?.id===e.pointerId && !drag.moved && drag.tap)press('left')
+}
+canvas.onlostpointercapture=e=>{
+  if(drag?.id!==e.pointerId)return
+  drag=null
+  canvas.style.cursor=''
+}
+canvas.onwheel=e=>{
+  if(dialog.open || overview || (replay||settings).camera!==orbitMode)return
+  e.preventDefault()
+  orbit.distance=clamp(orbit.distance*Math.exp(e.deltaY*.001),2.2,10)
+}
+canvas.onmousedown=e=>{ if(!drag && (e.button===0 || e.button===2))press(e.button===0?'left':'right') }
 function steer(dx,dy) {
   if(jump && !dialog.open && !replay){
     advance(performance.now())
     jump.pointer(dx,dy,settings.sensitivity)
   }
 }
-canvas.onmousemove=e=>{if(!dialog.open) steer(e.movementX,e.movementY)}
+canvas.onmousemove=e=>{if(!drag && !e.shiftKey && !dialog.open) steer(e.movementX,e.movementY)}
 let touch
 canvas.ontouchstart=e=>{
   e.preventDefault()
+  if(drag)return
   touch=e.touches[0]
   if(jump.phase!=='air'||jump.untilLand<.7) press('both')
 }
 canvas.ontouchmove=e=>{
   e.preventDefault()
+  if(drag)return
   const next=e.touches[0]
   if(touch) steer(next.clientX-touch.clientX,next.clientY-touch.clientY)
   touch=next
@@ -309,7 +348,8 @@ function feedback() {
   switch(j.phase) {
     case 'ready':
       title=overview?'Альметьевск · К-'+j.h.k:'Нажмите для старта'
-      hint=overview?'V — к старту · Пробел — начать разгон':'Щелчок или пробел · F1 — сменить камеру'
+      hint=overview?'V — к старту · Пробел — начать разгон':settings.camera===orbitMode?
+        'Потяните для вращения · Колёсико — масштаб':'Щелчок или пробел · F1 — камера · Shift + ЛКМ — вращение'
       break
     case 'run': {
       const {early,late}=j.h.pushWindow
@@ -360,7 +400,7 @@ function frame(now) {
     const snapshot=historyFrames[index]
     if(!snapshot)finishReplay()
     else {
-      view.draw(snapshot,replay.camera)
+      view.draw(snapshot,replay.camera,false,replay.camera===orbitMode?orbit:null)
       $('speed').textContent=Math.round(snapshot.speed*3.6)
       $('distance').textContent=decimal(snapshot.distance)
       if(settings.sound)windSound(snapshot.speed,snapshot.phase==='air')
@@ -369,7 +409,7 @@ function frame(now) {
     const j=jump
     advance(now)
     if(settings.sound) windSound(j.speed,j.phase==='air')
-    view.draw(j,settings.camera,overview)
+    view.draw(j,settings.camera,overview,settings.camera===orbitMode?orbit:null)
     feedback()
     if(j.phase==='result')result()
   }
