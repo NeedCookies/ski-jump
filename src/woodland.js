@@ -43,7 +43,7 @@ function pine(random,tiers,branches){
   return geo
 }
 
-export function woodland(group,ground,random,b){
+export function woodland(group,ground,random,b,largeZ){
   function grove(tiers,branches,capacity){
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
     const trees=new T.InstancedMesh(pine(random,tiers,branches),material,capacity)
@@ -55,12 +55,12 @@ export function woodland(group,ground,random,b){
   const near=grove(11,8,280),far=grove(6,5,1050)
   function plant(x,z,size){
     // Keep a sightline from the gates to the judge between the two hills.
-    if(x>-31 && x<-9 && z>-10 && z<-6)size=Math.min(size,3.8)
+    if(x>-31 && x<-9 && z>largeZ+5 && z<largeZ+10)size=Math.min(size,3.8)
     const y=ground(x,z), width=(.84+random()*.64)*size
     const mat=new T.Matrix4().makeRotationY(random()*Math.PI*2)
     mat.scale(new T.Vector3(width,size,width))
     mat.setPosition(x,y,z)
-    const crowns=z>-32 && z<48 && x>-55 && x<58?near:far
+    const crowns=z>largeZ-17 && z<48 && x>-55 && x<58?near:far
     crowns.setMatrixAt(crowns.count,mat)
     crowns.setColorAt(crowns.count++,new T.Color(0xffffff).multiplyScalar(.66+.56*random()))
     b.box(0x554539,x,y+size*.16,z,size*.022,size*.74,size*.022)
@@ -69,8 +69,8 @@ export function woodland(group,ground,random,b){
   // wooded bank to the right of K-50. Leave the approaches visible.
   for(let i=0;i<350;i++){
     const x=-70+random()*132
-    const z=-23-random()*46
-    const scale=x<-22 && x>-55 && z>-38 ? .42 : 1
+    const z=largeZ-8-random()*46
+    const scale=x<-22 && x>-55 && z>largeZ-23 ? .42 : 1
     plant(x,z,(6+random()*10)*scale)
   }
   for(let i=0;i<96;i++)plant(-60-random()*18,random()*100-28,5+random()*9)
@@ -78,26 +78,28 @@ export function woodland(group,ground,random,b){
   for(let i=0;i<57;i++)plant(-32+random()*40,16+random()*26,1+random()*3.3)
   for(let i=0;i<18;i++){
     const x=-41+random()*60
-    if(x<-15 || x>10)plant(x,-8.1+random()*1.45,2+random()*6)
+    if(x<-15 || x>10)plant(x,-11+random()*2,2+random()*6)
   }
   for(const x of [-47,-44,-39,-32,-27,-21,-14,-8,0,9,15,21,28]){
-    plant(x,-20.3-random()*2.2,6+random()*5)
+    plant(x,largeZ-7.5-random()*2.2,6+random()*5)
   }
   for(const [x,z,size] of [[11,-7.2,8],[24,-7.7,7],[32,-7.8,5],[0,9,3],[8,17,4],[12,18,3],[25,8,2]])plant(x,z,size)
   for(let i=0;i<108;i++)plant(129+random()*20,random()*140-70,6+random()*9)
   for(let i=0;i<295;i++){
     const x=48+random()*86
-    plant(x,(i%2?1:-1)*(29+random()*46),6+random()*12)
+    plant(x,(i%2?29:largeZ-9)+(i%2?1:-1)*random()*46,6+random()*12)
   }
 
   // Dense pine fringe along the outside of K-50. Leave the judge's
   // platform and the approach to the starting steps unobstructed.
   for(let i=0;i<67;i++){
     const x=-52+random()*91
-    const z=-22.3-random()*4.6
+    const z=largeZ-8-random()*4.6
     plant(x,z,7+random()*8)
   }
-  for(const x of [-47,-44,-33,-28,-23,-19])plant(x,-6.65,4+random()*4)
+  for(const x of [-47,-44,-33,-28,-23,-19])plant(x,largeZ+8.8,4+random()*4)
+  // The K-30 start looks past pines into a broad clearing before K-50.
+  for(const x of [-19,-16,-13,-10,-6,3,7,18,22,28])plant(x,-7.2-random()*2,5+random()*4)
   const bark=new T.MeshLambertMaterial({color:0x56493f})
   const stems=[]
   const up=new T.Vector3(0,1,0)

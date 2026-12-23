@@ -188,7 +188,7 @@ function numbers(group,slope){
 export function landing50(b,group,slope,height){
   const {x,y,z,width,h}=slope
   for(const s of signs){
-    for(let i=0;i<80;i++){
+    for(let i=0;i<113;i++){
       const a=i*1.2, c=a+1.2
       const p=z+s*width(a), q=z+s*width(c)
       const ya=y+h.ground(a), yc=y+h.ground(c)

@@ -110,7 +110,8 @@ test('К-50 — три лавки над лыжнёй, снежные края �
     const bed=height(x-d,z)
     for(const s of [-1,1]){
       assert.equal(height(x-d,z+s*.17),bed)
-      assert.ok(height(x-d,z+s*3.3)>bed+1.4)
+      assert.equal(height(x-d,z+s*3.6),bed)
+      assert.ok(height(x-d,z+s*6.5)>bed+1.4)
     }
   }
   const hill=slopes.find(s=>s.h===h)
@@ -238,4 +239,19 @@ test('Ранний клик в воздухе не срывает полёт и 
   j.press('right')
   while(j.phase==='air')j.tick()
   assert.ok(j.telemark&&j.frontFoot===1)
+})
+
+test('К-50 — боковая камера проходит ложбину на одной высоте над лыжнёй',()=>{
+  const h=new Hill(50),j=new Jump(h),camera=new PerspectiveCamera()
+  const {height,origin}=complex(h)
+  j.start()
+  while(j.phase==='run'){
+    for(const aspect of [16/9,9/16]){
+      followCamera(camera,j,1,aspect)
+      const eye=camera.position
+      assert.ok(Math.abs(eye.y-j.y-1.01)<.00001)
+      assert.ok(eye.y+origin.y>height(origin.x+eye.x,origin.z+eye.z)+.1)
+    }
+    j.tick()
+  }
 })

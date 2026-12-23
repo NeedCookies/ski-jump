@@ -5,7 +5,7 @@ import {Hill,smooth} from './physics.js'
 const training=[
   {x:18,z:12,half:3.3,tracks:[[10,0]]},
   {x:3,z:0,half:6,tracks:[[20,1.85],[30,-1.85]]},
-  {x:-25,z:-15,half:5.7,tracks:[[50,0]]}
+  {x:-25,z:-29,half:5.7,tracks:[[50,0]]}
 ]
 const historic=[
   {x:-12,z:14,half:9,tracks:[[70,0]]},
@@ -44,7 +44,8 @@ export function complex(active) {
     lanes.push(...local)
     const {h,y}=local[0]
     const mouth=h.k===10?2.16:h.k===50?3.35:4.08
-    const width=along=>h.retro?half:mix(mouth,half,smooth(along/h.bottomX))
+    const width=along=>h.retro?half:h.k===50 && along<0?
+      mix(mouth,6.6,smooth(-along/4)):mix(mouth,half,smooth(along/h.bottomX))
     function profile(px,pz) {
       const along=px-x
       if(along>=0) return y+h.ground(along)
@@ -58,7 +59,7 @@ export function complex(active) {
       if(h.k===50){
         // Snow banks climb away from the packed tracks. The channel opens
         // out again at the table and blends into the timber start above.
-        const side=smooth((Math.abs(pz-z)-.93)/2.37)
+        const side=smooth((Math.abs(pz-z)-3.85)/2.65)
         const cut=channelDepth(h,-along)
         const depth=1.84+.25*Math.sin(.51*along)+.14*Math.sin(.91*along+pz)
         return bank(local[0])+cut*side*depth

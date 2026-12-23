@@ -2,7 +2,6 @@ import * as T from 'three'
 import {Athlete} from './athlete.js'
 import {course} from './course.js'
 import {clamp} from './physics.js'
-import {channelDepth} from './terrain.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
 const mix=T.MathUtils.lerp
@@ -36,12 +35,12 @@ export function followCamera(camera,j,mode,aspect) {
     aim=V(x+1.55,y+.49+start*.12,0)
     camera.fov=portrait?76:65
   } else if(mode===1) {
-    const scale=portrait?1/aspect:1
-    // Keep the side camera clear of both snow banks in the K-50 channel.
-    const bank=h.k===50?channelDepth(h,-x)*scale:0
-    eye=V(x+.78,y+1.01+2.32*bank,3.42*scale)
+    const scale=portrait && h.k!==50?1/aspect:1
+    eye=V(x+.78,y+1.01,3.42*scale)
     aim=V(x+.56,y+.28+.34*stop,0)
-    camera.fov=portrait?54:49+2*stop
+    // On narrow screens widen the lens instead of backing into the bank.
+    camera.fov=portrait && h.k===50?2*Math.atan(Math.tan(27*Math.PI/180)/aspect)*180/Math.PI:
+      portrait?54:49+2*stop
   } else if(mode===3) {
     // At the lip, facing uphill across the inrun, then pan with the jumper.
     const transition=T.MathUtils.smoothstep(x,-3.3,1.9)

@@ -209,7 +209,7 @@ export function course(h) {
         const edge=Math.abs(z-lane.z)-w
         if(lane.h.k===50){
           const cut=channelDepth(lane.h,d)
-          shade+=.145*cut*Math.exp(-((edge-.29)**2)/.85)
+          shade+=.145*cut*Math.exp(-((edge-3.2)**2)/.85)
           continue
         }
         if(edge<0 || edge>.82)continue
@@ -284,7 +284,7 @@ export function course(h) {
   }
   finishArea(b,group,site)
   if(h.retro)historicForest(group,terrain,random,site,b)
-  else woodland(group,terrain,random,b)
+  else woodland(group,terrain,random,b,lanes.at(-1).z)
   b.finish(group)
   return group
 }
