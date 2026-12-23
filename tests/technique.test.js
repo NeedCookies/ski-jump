@@ -218,3 +218,16 @@ test('Повтор воспроизводит ту же позу после по
   assert.ok(athlete.suit.visible && athlete.helmet.visible)
   joints().forEach((v,i)=>assert.ok(v.distanceTo(before[i])<1e-6))
 })
+
+test('К-50 — сильный толчок по всей зелёной зоне без замедления и автотолчка',()=>{
+  const {early,late}=new Hill(50).pushWindow
+  assert.ok(early-late>=.25)
+  const clean=takeoff(50)
+  for(const lead of [early,.31,.26,.21,.16,.13,late]){
+    const j=takeoff(50,1.2,1,lead)
+    assert.equal(j.time,clean.time)
+    assert.ok(j.quality>.8,lead+' с до края, сила '+j.quality)
+    assert.ok(posture(j).frame>=13)
+  }
+  for(const lead of [0,.045,.51])assert.ok(takeoff(50,1.2,1,lead).quality<.4)
+})

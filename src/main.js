@@ -139,7 +139,7 @@ function result() {
   if(record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
   const pushHint=j.pushLead===null?'Толчок пропущен. Перед краем стола нажмите обе кнопки мыши.' :
     Math.abs(j.left-j.right)>.055?'Ноги сработали вразнобой. Нажмите обе кнопки одновременно.':
-    j.pushLead>.18?'Ранний толчок. Дайте лыжам подойти ближе к краю стола.':'Поздний толчок. Начните разгибать ноги чуть раньше.'
+    j.pushLead>j.h.pushWindow.early?'Ранний толчок. Дайте лыжам подойти ближе к краю стола.':'Поздний толчок. Начните разгибать ноги чуть раньше.'
   const tip = j.unstable ? 'Не удалось удержать равновесие. Держите корпус по центру и начинайте телемарк по сигналу.' :
     j.quality<.65 ? pushHint : j.crossing>.68 ? 'Лыжи сошлись при касании. Начните разножку чуть раньше и держите корпус по центру.' :
     j.average<.76 ? 'Чуть подайтесь вперёд и удерживайте отметку в зелёной зоне.' :
@@ -305,14 +305,16 @@ function feedback() {
       title=overview?'Альметьевск · К-'+j.h.k:'Нажмите для старта'
       hint=overview?'V — к старту · Пробел — начать разгон':'Щелчок или пробел · C — сменить камеру'
       break
-    case 'run':
+    case 'run': {
+      const {early,late}=j.h.pushWindow
       value=clamp(1-j.remaining/1.45)
-      center=.884
-      width=.068
-      good=Math.abs(value-center)<width/2
+      center=1-(early+late)/(2*1.45)
+      width=(early-late)/1.45
+      good=j.remaining<=early && j.remaining>=late
       title=good?'Толчок!':'Разгон'
       hint=(j.left!==null?'✓ ':'')+'ЛКМ + '+(j.right!==null?'✓ ':'')+'ПКМ вместе в зелёной зоне'
       break
+    }
     case 'air':
       title='Полёт'
       value=clamp(.5+j.error*.58)
@@ -378,7 +380,8 @@ function advance(now){
       const phase=j.phase, before=j.remaining
       j.tick()
       if(phase!=='ready')historyFrames.push(Object.assign(Object.create(Jump.prototype),j))
-      if(settings.sound && phase==='run' && before>.255 && j.remaining<=.255) beep(860,.18)
+      const cue=j.h.pushWindow.cue
+      if(settings.sound && phase==='run' && before>cue && j.remaining<=cue) beep(860,.18)
       if(settings.sound && phase==='run' && j.phase==='air')snowContact(.16+j.quality*.48)
       if(settings.sound && phase==='air' && j.phase==='out')snowContact(.38+j.hardness*.75,true)
       accumulator-=step

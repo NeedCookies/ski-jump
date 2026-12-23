@@ -3,11 +3,15 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const step = 1 / 120
 const g = 9.81
 export const smooth = t => clamp(t)**2*(3-2*clamp(t))
+// Seconds to the lip. The HUD, audio cue and leg drive use the same window.
+const standardPush={early:.217,late:.119,cue:.255}
+const k50Push={early:.36,late:.10,cue:.42}
 
 // Coordinates in metres, with the origin on the lip. Both profiles have continuous tangents.
 export class Hill {
   constructor(k) {
     this.k = k
+    this.pushWindow=k===50?k50Push:standardPush
     this.retro = k > 50
     this.length = k===10 ? 10.4 : k * .55 + 1.4
     // K20 and K30 use different inruns but share a continuous landing slope.
@@ -115,7 +119,15 @@ export class Jump {
   // is absorbed by the knees before the jumper reaches the end of the table.
   leg(t) {
     if(t===null) return {extension:0,power:0}
-    const age=this.time-t
+    let age=this.time-t
+    if(this.h.k===50){
+      // Queue an early press until the last part of the table. On a
+      // slightly late press let the legs load faster, never after release.
+      const {early,late}=this.h.pushWindow
+      const lead=age+(this.phase==='run'?this.remaining:-this.air)
+      const delay=.84*clamp(lead-.16,0,early-.16)
+      age=Math.max(0,age-delay)*(1+.5*clamp((.16-lead)/(.16-late)))
+    }
     // At first the jumper loads the knees. Most of the travel is
     // concentrated in the last tenth of a second before release.
     const extension=age<.032 ? -.063*age/.032 :
