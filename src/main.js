@@ -337,7 +337,7 @@ function feedback() {
       break
     default:
       title=j.unstable && j.runout<.65?'Потеря равновесия':j.stopped?'Остановка':j.plough>.03?'Торможение плугом':
-        j.flatTime>0?'Выкат':j.crossing>.68 && j.runout<.46?'Жёсткая посадка':j.telemark?'Телемарк!':'На две лыжи'
+        j.bottomTime>0?'Выкат':j.crossing>.68 && j.runout<.46?'Жёсткая посадка':j.telemark?'Телемарк!':'На две лыжи'
       hint=decimal(j.distance)+' м'
   }
   $('cue').textContent=title
