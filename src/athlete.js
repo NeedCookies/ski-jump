@@ -85,7 +85,7 @@ export class Athlete extends T.Group {
       const joint=name=>bone(name+(s<0?'L':'R'))
       const thigh=joint('Thigh'),knee=joint('Shin'),foot=joint('Foot'),ski=joint('Binding')
       const upper=point(knee).sub(point(thigh)),lower=point(foot).sub(point(knee))
-      return {s,thigh,knee,foot,ski,arm:joint('UpperArm'),hand:joint('Hand'),
+      return {s,thigh,knee,foot,ski,arm:joint('UpperArm'),elbow:joint('Forearm'),hand:joint('Hand'),
         upper,lower,a:upper.length(),b:lower.length(),toe:point(ski).sub(point(foot)),
         thighRest:orientation(thigh),shinRest:orientation(knee),
         footRest:orientation(foot),skiRest:orientation(ski)}
@@ -154,7 +154,7 @@ export class Athlete extends T.Group {
   }
 
   land(j,p){
-    const {landing,telemark,stand,plough,crossing,flex,pitch}=p
+    const {landing,telemark,stand,plough,edging,pressure,crossing,flex,pitch}=p
     const tilt=-pitch
     // Start from the actual flying bindings. A direct blend of local knee
     // rotations would sweep the skis backwards through the snow.
@@ -162,8 +162,11 @@ export class Athlete extends T.Group {
       const front=leg.s===j.frontFoot
       const x=(front?.22:-.49)*telemark
       const slip=front?0:p.wobble
-      const z=leg.s*(.145-.017*telemark+.205*plough+.018*slip)
-      const yaw=turn(Y,leg.s*(.15*crossing+.14*plough-.037*slip))
+      // The trailing foot opens first. Pull the tails back in as the
+      // pressure on the edges falls, keeping the tips apart.
+      const wedge=edging*(1+(front?-1:1)*.34*(1-plough))
+      const z=leg.s*(.145-.017*telemark+.23*wedge+.018*slip)
+      const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-.037*slip))
       const heel=turn(Z,front?0:-T.MathUtils.degToRad(54)*telemark)
       const pin=V(.199,.032,0).applyQuaternion(yaw).add(V(x,0,z))
       const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing)
@@ -172,8 +175,8 @@ export class Athlete extends T.Group {
       return {leg,ankle,boot,blade,front,pin}
     })
     this.body.quaternion.slerp(this.clips.telemark.rotation[this.bones.indexOf(this.body)],landing)
-    const target=V(-.19*tilt-.06*(1-telemark)-.065*flex+.017*p.extraLoad,
-      .79+.156*stand-.123*flex-.073*plough,0)
+    const target=V(-.19*tilt-.06*(1-telemark)-.065*flex+.017*p.extraLoad-.045*pressure,
+      .79+.156*stand-.123*flex-.032*edging-.067*pressure,0)
     // Swing around the leading ankle. A straight line cuts across the arc,
     // folding the knee in midair and extending it again before touchdown.
     const centre=target.clone()
@@ -191,9 +194,16 @@ export class Athlete extends T.Group {
       if(d>reach)centre.lerp(V(ankle.x,ankle.y,0),1-reach/d)
     }
     move(this.body,centre)
-    rotate(this.spine,turn(Z,(tilt*.83-.22*flex-.14*p.recovery+.18*stand-.24*plough)*landing))
+    rotate(this.spine,turn(Z,(tilt*.83-.22*flex-.14*p.recovery+.18*stand-.09*edging-.14*pressure)*landing))
     rotate(this.spine,turn(X,j.frontFoot*(.04+.06*flex)*telemark))
-    for(const {leg,ankle,boot,blade} of feet)this.plant(leg,ankle,boot,blade)
+    for(const {leg,ankle,boot,blade} of feet){
+      this.plant(leg,ankle,boot,blade)
+      if(plough){
+        rotate(leg.arm,turn(X,leg.s*.22*plough))
+        rotate(leg.arm,turn(Z,.08*edging))
+        rotate(leg.elbow,turn(Z,.17*plough+.22*pressure))
+      }
+    }
   }
 
   pose(j,firstPerson=false) {

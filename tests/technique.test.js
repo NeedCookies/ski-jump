@@ -102,6 +102,50 @@ for(const k of hills) test('К-'+k+' — телемарк до равнины, �
   }
 })
 
+test('Длина торможения зависит от скорости на равнине, при одинаковой скорости плуг работает одинаково',()=>{
+  function stoppingDistance(k,speed){
+    const j=land(takeoff(k))
+    while(!j.flatTime)j.tick()
+    if(speed!==undefined){
+      j.speed=speed
+      j.bottomTime=1
+      j.flatTime=0
+    }
+    while(!j.plough)j.tick()
+    const start=j.x
+    while(j.speed>0){
+      const before=j.speed
+      j.tick()
+      assert.ok(j.speed<before)
+    }
+    return j.x-start
+  }
+  const short=stoppingDistance(10),long=stoppingDistance(50)
+  assert.ok(short>5 && short<11)
+  assert.ok(long>4*short && long<55)
+  assert.ok(Math.abs(stoppingDistance(10,12)-stoppingDistance(50,12))<.001)
+})
+
+test('В плуге руки ближе к телу, при снижении скорости колени разгибаются и лыжи сходятся',()=>{
+  const j=land(takeoff(50))
+  const leg=athlete.limbs[1]
+  function sample(){
+    athlete.pose(j)
+    return {hand:point(leg.hand).z,knee:kneeAngle(leg),foot:point(leg.foot).z}
+  }
+  while(j.bottomTime<.46)j.tick()
+  const upright=sample()
+  while(j.plough<.99)j.tick()
+  const fast=sample()
+  while(j.speed>5)j.tick()
+  const slow=sample()
+  assert.ok(fast.hand<upright.hand-.08 && slow.hand<upright.hand-.08)
+  assert.ok(slow.knee-fast.knee>.2)
+  assert.ok(slow.foot<fast.foot-.025 && slow.foot>upright.foot)
+  while(j.phase==='out')j.tick()
+  assert.ok(Math.abs(sample().foot-upright.foot)<.001)
+})
+
 test('К-10 — загрузка ног, резкое разгибание и запаздывание лыж',()=>{
   const j=new Jump(new Hill(10))
   j.start()

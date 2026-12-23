@@ -89,7 +89,13 @@ export class Jump {
     const base=this.h.k===10 ? .228 : .267
     return base*this.spread*(.81+.22*this.quality+.09*this.support)
   }
-  get plough() { return smooth((this.flatTime-.65)/.46)*(1-smooth(this.stopped/.42)) }
+  get plough() {
+    // On a counter-slope the jumper has already stood up by the time
+    // the snow levels out. A fast entry needs longer to open the tails.
+    const opening=smooth(Math.min(this.flatTime,this.bottomTime-.48)/(.40+.011*this.speed))
+    return opening*(.48+.52*smooth(this.speed/2.8))*(1-smooth(this.stopped/.38))
+  }
+  get edging() { return this.plough*(.72+.28*clamp(this.speed/27)) }
   get optimal() { return .30+.045*this.wind+.11*this.gust }
   get error() { return this.pitch - this.optimal }
   get efficiency() { return Math.exp(-5.8*this.error**2 - 4.5*this.balance**2) }
@@ -244,7 +250,7 @@ export class Jump {
       const m=h.grade(this.x)
       if (this.x>=h.bottomX) this.bottomTime+=dt
       if (this.x>=h.flatX) this.flatTime+=dt
-      const brake=.32+(4.5+.047*h.k)*this.plough
+      const brake=.32+g*.66*this.edging
       this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))
       this.x += this.speed*dt / Math.hypot(1,h.grade(this.x))
       this.y = h.ground(this.x)

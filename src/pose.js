@@ -15,6 +15,7 @@ export function posture(j) {
   const prepare=j.preparation
   const stand=smooth((j.bottomTime-.055)/.39)
   const plough=j.plough
+  const edging=j.edging,pressure=plough*smooth(j.speed/24)
   // Start closing the V before rising. A click can open the body earlier,
   // but even on a missed click both skis must match the slope at contact.
   const close=1-smooth((toContact-.08)/.40)
@@ -44,5 +45,6 @@ export function posture(j) {
   const pitch=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
   const ski=pitch+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,pitch,ski,spread,roll,lean,load,seat,landing,stand,telemark,flex,plough,crossing,arms,recovery,close,extraLoad,wobble}
+  return {frame,flight,pitch,ski,spread,roll,lean,load,seat,landing,stand,telemark,flex,
+    plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }
