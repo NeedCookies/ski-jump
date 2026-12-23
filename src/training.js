@@ -99,16 +99,6 @@ export function snowTrack(b,h){
         b.box(i%12===0?0xb74a36:0xd9a438,a,y(a)+.216,(w+.04)*s,.051,.14,.054)
       }
     }
-    const mid=(c+a)/2, z=w+.78
-    b.box(i%2?aged:timber,mid,y(mid)-.026,z,.34,.134,.87)
-    if(long)for(const dz of [-.35,.35])beam(timber,z+dz,-.14,.18,.082)
-    b.box(white,mid-.036,y(mid)+.059,z,.178+.082*Math.cos(i*8),.042,.84)
-    if(i%5===0 && (!long || a<top+6)){
-      const end=Math.max(top,top*(i+5)/steps)
-      b.box(timber,a,y(a)+.35,z+.44,.06,.98,.06)
-      b.beam(aged,a,y(a)+.82,end,y(end)+.82,z+.44,.056)
-      if(long)b.box(timber,end,y(end)+.19,z+.44,.066,1.3,.066)
-    }
   }
   for(const s of [-1,1]){
     b.box(tin,top-.33,y(top)+.2,s*.84,.085,.74,.088)
@@ -122,6 +112,56 @@ export function snowTrack(b,h){
   }
   for(let i=0;i<4;i++)b.box(aged,.01,-.08-i*.164,0,.067,.16,w*2+.06)
   b.box(tin,.018,-.015,0,.08,.063,w*2+.105)
+}
+
+// One route up the outside of K-20, across behind its bench and on to K-30.
+// Both tracks share the same lip. Distances below increase uphill.
+function sharedStairs(b,{lanes:[lower,upper],x,y,z,width}){
+  const side=lane=>lane.z+halfTrack(lane.h)+.78
+  const near=side(lower),far=side(upper)
+  const top=lower.h.length, turn=top+1, half=.44
+  const level=lower.y+lower.h.inrun(-top)+.25
+  // Connect the offset stairs beside the landing hill at the lip.
+  const outer=z+width(0)+1.18
+  for(let i=0;i<5;i++){
+    b.box(i%2?aged:timber,x+.09+.18*i,y-.04,(near-half+outer)/2,.176,.16,outer-near+half)
+  }
+  for(const edge of [near-half,outer])b.box(timber,x+.82,y-.51,edge,.09,1,.09)
+  b.rail(aged,x,y+.82,near+half,x,y+.82,outer,.064)
+  b.box(timber,x,y+.29,outer,.066,1.12,.066)
+  b.beam(aged,x,y+.82,x+.9,y+.81,outer,.064)
+  function flight(lane,start,end){
+    const z=side(lane),count=Math.ceil((end-start)/.32),step=(end-start)/count
+    const y=d=>lane.y+lane.h.inrun(-d)
+    for(let i=0;i<count;i++){
+      const d=start+(i+.5)*step
+      b.box(i%2?aged:timber,x-d,y(d)-.026,z,step+.01,.134,2*half)
+      b.box(white,x-d-.036,y(d)+.059,z,.178+.082*Math.cos(i*8),.042,.84)
+    }
+    for(let i=0;i<count;i+=5){
+      const a=start+i*step,c=start+Math.min(i+5,count)*step
+      for(const dz of [-.35,.35])b.beam(timber,x-a,y(a)-.14,x-c,y(c)-.14,z+dz,.18,.082)
+      b.box(timber,x-a,y(a)+.27,z+half,.066,1.18,.066)
+      b.beam(aged,x-a,y(a)+.82,x-c,y(c)+.82,z+half,.064)
+    }
+    b.box(timber,x-end,y(end)+.27,z+half,.066,1.18,.066)
+  }
+  flight(lower,0,top)
+  flight(upper,turn+half,upper.h.length)
+
+  // Two steps off the start and a level timber walk between the flights.
+  for(let i=0;i<2;i++)b.box(aged,x-top-.14-i*.28,level-.22+i*.12,near,.28,.14,2*half)
+  const n=Math.ceil((near-far+2*half)/.18),board=(near-far+2*half)/n
+  for(let i=0;i<n;i++){
+    const z=far-half+(i+.5)*board
+    b.box(i%2?aged:timber,x-turn,level,z,2*half,.14,board-.004)
+    b.box(white,x-turn-.19,level+.083,z,.22+.18*Math.cos(i)**2,.03,board)
+  }
+  const back=x-turn-half
+  for(const dx of [-.35,.35])b.rail(timber,x-turn+dx,level-.14,far-half,x-turn+dx,level-.14,near+half,.16,.08)
+  b.beam(aged,x-top,level+.57,back,level+.82,near+half,.064)
+  b.rail(aged,back,level+.82,near+half,back,level+.82,far+half,.064)
+  for(let i=0;i<3;i++)b.box(timber,back,level+.22,near+half-i*(near-far)/3,.066,1.25,.066)
 }
 
 // Looking downhill, the judges' platform is to the right of the shared slope.
@@ -154,6 +194,7 @@ export function trainingLanding(b,group,slope,height){
   const sideColor=small?0x858782:0x9aa8ad
   const high=small?.16:.60
   if(!small){
+    sharedStairs(b,slope)
     platform(b,slope,height)
     numbers(group,slope,30)
   }
@@ -180,16 +221,19 @@ export function trainingLanding(b,group,slope,height){
   }
   // Steps on the right of K-10 and to the left of the common landing.
   const side=small?-1:1
-  for(let d=0;d<end;d+=.3){
-    const x=lip+d, edge=z+side*(width(d)+.72), level=surface(d)
+  const start=small?0:.9
+  const rise=small?0:y-.08-surface(start)
+  const stair=d=>surface(d)+rise*Math.max(0,1-(d-start)/3)
+  for(let d=start;d<end;d+=.3){
+    const x=lip+d, edge=z+side*(width(d)+.72), level=stair(d)
     b.box(aged,x,level+.049,edge,.31,.15,.92)
     for(const r of [-.36,.36]){
-      b.rail(timber,x,level-.071,edge+r,x+.3,surface(d+.3)-.071,z+side*(width(d+.3)+.72)+r,.174,.075)
+      b.rail(timber,x,level-.071,edge+r,x+.3,stair(d+.3)-.071,z+side*(width(d+.3)+.72)+r,.174,.075)
     }
     b.box(white,x-.045,level+.142,edge,.15+.108*Math.sin(d*9),.048,.91)
-    if(Math.round(d/.3)%5===0){
+    if(Math.round((d-start)/.3)%5===0){
       b.box(timber,x,level+.37,edge+side*.47,.071,1.08,.071)
-      b.rail(aged,x,level+.89,edge+side*.47,x+1.5,surface(d+1.5)+.89,z+side*(width(d+1.5)+1.19),.065)
+      b.rail(aged,x,level+.89,edge+side*.47,x+1.5,stair(d+1.5)+.89,z+side*(width(d+1.5)+1.19),.065)
     }
   }
   // Painted stripes and short transverse distance marks on packed snow.

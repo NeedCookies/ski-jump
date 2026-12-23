@@ -259,6 +259,30 @@ test('К-50 — боковая камера проходит ложбину на
   }
 })
 
+test('Одна лестница идёт вдоль К-20 и поворачивает за его лавкой к К-30',()=>{
+  const scene=course(new Hill(20))
+  const {origin,lanes:[,lower,upper]}=scene.userData.site
+  scene.updateMatrixWorld()
+  const beams=scene.children.filter(o=>o.isInstancedMesh)
+  const boardAt=(d,z)=>{
+    const from=new Vector3(-d,12,z-origin.z)
+    const ray=new Raycaster(from,new Vector3(0,-1,0))
+    return ray.intersectObjects(beams)[0]?.point.y
+  }
+  const near=lower.z+1.64,far=upper.z+1.64
+  const top=lower.h.length
+  for(let d=1;d<top;d++){
+    assert.ok(Math.abs(boardAt(d,near)-lower.h.inrun(-d))<.2)
+    assert.equal(boardAt(d,far),undefined)
+  }
+  for(let z=far;z<=near;z+=.25){
+    assert.ok(Math.abs(boardAt(top+1,z)-lower.h.inrun(-top)-.32)<.06)
+  }
+  for(let d=top+1.6;d<upper.h.length;d+=.6){
+    assert.ok(Math.abs(boardAt(d,far)-upper.h.inrun(-d))<.2)
+  }
+})
+
 test('К-20 и К-30 используют один комплект метражей на общей горе',()=>{
   for(const k of [20,30]){
     const scene=course(new Hill(k))
