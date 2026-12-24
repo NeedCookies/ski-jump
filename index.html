@@ -45,6 +45,7 @@
           <button data-do="camera" class="round" data-icon="camera" title="Сменить камеру (F1)"></button>
           <button data-do="retry" class="round" data-icon="retry" title="Заново (R)"></button>
           <button data-do="pause" class="round" data-icon="pause" title="Пауза (Esc)"></button>
+          <button data-do="endReplay" class="round" data-icon="close" title="Закрыть повтор (Esc)" hidden></button>
         </nav>
       </header>
       <button id="overview" data-do="overview" class="panel" title="Обзор комплекса (V)">Обзор комплекса</button>
@@ -70,6 +71,14 @@
           <div id="cue"></div>
           <div id="meter" hidden><div id="zone"></div><div id="pointer"></div></div>
           <div id="hint"></div>
+          <div id="replayControls" hidden>
+            <button data-do="toggleReplay" id="toggleReplay" title="Пауза (пробел)" data-icon="pause"></button>
+            <input id="seek" type="range" min="0" step="any" value="0" aria-label="Момент повтора">
+            <span id="elapsed"></span>
+            <label for="rate">Скорость</label>
+            <input id="rate" type="range" min="0.2" max="2" step="0.1" value="1" aria-label="Скорость повтора">
+            <output id="rateValue" for="rate">1×</output>
+          </div>
         </div>
         <div class="metric"><strong id="distance">0</strong> м</div>
       </div>

@@ -121,6 +121,20 @@ input[type=range]{width:40%}
 #scene {cursor:crosshair}
 #hud {pointer-events:none;padding:4vh 4vw;background:linear-gradient(#05132829,transparent 25%,transparent 68%,#03132995)}
 #hud button {pointer-events:auto}
+#hud:has(#replayControls:not([hidden])) nav [data-do=pause] {display:none}
+#replayControls {
+  pointer-events:auto;grid-column:1/-1;display:grid;align-items:center;
+  grid-template-columns:30px minmax(80px,1fr) 9ch auto minmax(76px,.6fr) 4ch;
+  gap:9px;min-width:min(470px,55vw);font-variant-numeric:tabular-nums;font-size:13px;
+  border-top:var(--line);padding-top:5px;margin-top:5px
+}
+#toggleReplay {height:32px;background:#ffffff1a;border-radius:8px}
+#replayControls input {width:100%;margin:0;min-width:0;height:28px;touch-action:none}
+#rateValue {font-weight:800;color:#ffaf7c}
+#replayControls label {color:#dae6f2}
+@media(max-width:820px) {
+  #replayControls {grid-template-columns:auto 1fr auto;gap:4px 10px;min-width:min(300px,68vw)}
+}
 .hill {padding:9px 18px;gap:10px;font-size:15px}
 .hill strong {font:700 23px var(--display)}
 #cameraName {margin-top:12px;padding:8px 14px;float:right;font-size:14px}

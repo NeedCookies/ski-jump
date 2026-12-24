@@ -1,5 +1,6 @@
 import jumperUrl from '../models/jumper.glb?url&inline'
 import {Hill, Jump, step, hills, clamp} from './physics.js'
+import {Replay} from './replay.js'
 import {icon} from './icons.js'
 import {audioOn, windSound, beep, snowContact} from './audio.js'
 
@@ -90,7 +91,8 @@ function help() {
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. На К-70 и К-90 можно вращать вид левой кнопкой мыши, менять масштаб колёсиком и посмотреть обе горы сверху.</p>
-    <p><b>Свободная камера.</b> До старта нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну.</p>
+    <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
+    <p><b>Свободная камера.</b> До старта или в повторе нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость камеры. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну. Камера работает и на паузе повтора.</p>
     <p>R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
 }
@@ -155,6 +157,36 @@ function result() {
   $('finish').hidden=false
   $('finishActions').hidden=false
 }
+const exitReplay=document.querySelector('[data-do=endReplay]')
+function resetReplay(){
+  replay=null
+  overview=false
+  $('replayControls').hidden=exitReplay.hidden=true
+}
+function replayGuide(){
+  if(!replay)return
+  const free=Boolean(overview.free)
+  $('fly').hidden=false
+  $('fly').setAttribute('aria-pressed',String(free))
+  $('fly').textContent=free?'К спортсмену · F2':'Свободная камера · F2'
+  $('hint').textContent=free?'WASD · Q/E — высота · ЛКМ — поворот · 1–5 — ракурсы':
+    'Пробел — пауза · F1 — камера · Esc — к результату'
+  const button=$('toggleReplay')
+  button.innerHTML=icon(replay.paused?'play':'pause')
+  button.title=replay.paused?'Продолжить (пробел)':'Пауза (пробел)'
+  button.setAttribute('aria-label',button.title)
+}
+function toggleReplay(){
+  if(!replay)return
+  replay.toggle(performance.now())
+  replayGuide()
+}
+$('rate').oninput=e=>{
+  if(!replay)return
+  replay.speed(e.target.valueAsNumber,performance.now())
+  $('rateValue').textContent=String(replay.rate).replace('.',',')+'×'
+}
+$('seek').oninput=e=>replay?.seek(e.target.valueAsNumber,performance.now())
 function replayJump() {
   if($('finishActions').hidden || !historyFrames.length)return
   // After landing the remaining runout is automatic. Record its tail even
@@ -165,15 +197,18 @@ function replayJump() {
   windSound(0)
   $('finish').hidden=true
   $('finishActions').hidden=true
-  replay={start:performance.now(),camera:1}
+  replay=new Replay(historyFrames,performance.now(),$('rate').valueAsNumber)
+  $('seek').max=replay.duration
+  $('replayControls').hidden=exitReplay.hidden=false
   $('cameraName').hidden=true
   $('cue').textContent='Повтор'
-  $('hint').textContent='Потяните для вращения · F1 — камера · Esc — к результату'
+  $('cue').style.color=''
+  replayGuide()
   $('meter').hidden=true
-  request=requestAnimationFrame(frame)
+  frame(replay.last)
 }
 function finishReplay(){
-  replay=null
+  resetReplay()
   result()
   $('cameraName').hidden=true
   view.draw(jump,settings.camera,false,settings.camera===orbitMode?orbit:null)
@@ -191,7 +226,7 @@ function close() {
 }
 function menu() {
   clearFinish()
-  replay=null
+  resetReplay()
   $('finish').hidden=true
   $('finishActions').hidden=true
   historyFrames=[]
@@ -218,7 +253,7 @@ async function play(restored=null) {
     }
     const h = new Hill(restored?.k??settings.selected)
     if(view.h?.k !== h.k) view.build(h)
-    overview=false
+    resetReplay()
     if(restored){
       historyFrames=restored.frames.map(data=>Object.assign(Object.create(Jump.prototype),data,{h}))
       jump=historyFrames.at(-1)
@@ -230,7 +265,6 @@ async function play(restored=null) {
       historyFrames=[]
     }
     $('finish').hidden=true
-    replay=null
     $('menu').hidden=true
     $('game').hidden=false
     $('hill').textContent='К-'+h.k
@@ -247,6 +281,7 @@ async function play(restored=null) {
 }
 function camera(mode) {
   overview=false
+  replayGuide()
   const active=replay||settings
   active.camera=mode??(active.camera+1)%cameraNames.length
   if(!replay)save()
@@ -260,15 +295,18 @@ function retroView(both){
     {yaw:.31,elevation:.36,zoom:1,both}
 }
 function fly(){
-  if(jump?.phase!=='ready')return
+  if(!replay && jump?.phase!=='ready')return
   keys.clear()
-  overview=overview.free?false:view.freeCamera()
+  overview=overview.free?false:view.freeCamera(replay,replay?.camera===orbitMode?orbit:null)
+  $('cameraName').hidden=true
+  replayGuide()
 }
 function toggleOverview(){
   if(jump?.phase!=='ready')return
   overview=overview?false:jump.h.retro?retroView(false):true
 }
 const actions={fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
+  toggleReplay,endReplay:finishReplay,
   sound(){settings.sound=!settings.sound; updateSound(); save()},
   full(){return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}
 }
@@ -283,8 +321,8 @@ window.onblur=pause
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 function press(side) {
   if(!jump || dialog.open) return
-  if(replay)return finishReplay()
   if(overview.free)return
+  if(replay)return finishReplay()
   if(!$('finish').hidden)return play()
   advance(performance.now())
   if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
@@ -389,6 +427,11 @@ document.onkeydown=e=>{
     if(!e.repeat)fly()
     return
   }
+  if(replay && (e.code==='Space'||e.code==='Escape')){
+    e.preventDefault()
+    if(!e.repeat)e.code==='Space'?toggleReplay():finishReplay()
+    return
+  }
   if(overview.free){
     if(e.code==='Escape'){e.preventDefault();fly();return}
     if(e.code==='Space'){e.preventDefault();return}
@@ -410,6 +453,7 @@ document.onkeydown=e=>{
   }
   if(e.code==='KeyR') return play()
   if(e.code==='KeyC') return camera()
+  if(replay)return
   if(e.code==='KeyV') return toggleOverview()
   keys.add(e.code)
   if(e.code==='Space'){e.preventDefault();if(jump.phase!=='run')press('both')}
@@ -490,14 +534,17 @@ function frame(now) {
   cancelAnimationFrame(request)
   if(!jump) return
   if(replay) {
-    const index=Math.max(0,Math.floor((now-replay.start)/(1000*step)))
-    const snapshot=historyFrames[index]
+    const dt=replay.advance(now)
+    if(overview.free)overview.move(keys,dt)
+    const snapshot=replay.snapshot
     if(!snapshot)finishReplay()
     else {
-      view.draw(snapshot,replay.camera,false,replay.camera===orbitMode?orbit:null)
+      view.draw(snapshot,replay.camera,overview,replay.camera===orbitMode?orbit:null)
+      $('seek').value=replay.time
+      $('elapsed').textContent=decimal(replay.time)+' / '+decimal(replay.duration)
       $('speed').textContent=Math.round(snapshot.speed*3.6)
       $('distance').textContent=decimal(snapshot.distance)
-      if(settings.sound)windSound(snapshot.speed,snapshot.phase==='air')
+      if(settings.sound)windSound(replay.paused?0:snapshot.speed,snapshot.phase==='air')
     }
   } else if (!dialog.open && $('finish').hidden) {
     const j=jump

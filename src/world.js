@@ -210,7 +210,21 @@ export class World {
     this.fill=new T.HemisphereLight(0xc9ddff,0xd4e3ff,1.87)
     this.scene.add(this.sky,this.athlete,this.fill,this.sun,this.sun.target)
   }
-  freeCamera(){return new FreeCamera(this.h)}
+  freeCamera(replay,orbit){
+    const free=new FreeCamera(this.h)
+    if(replay?.snapshot){
+      // A seek or camera change may still be waiting for the next draw.
+      const {camera}=this
+      if(orbit)orbitCamera(camera,replay.snapshot,this.track.userData.site,camera.aspect,orbit)
+      else followCamera(camera,replay.snapshot,replay.camera,camera.aspect)
+      free.eye.copy(camera.position)
+      const direction=camera.getWorldDirection(new T.Vector3())
+      if(replay.camera===2)free.eye.addScaledVector(direction,-3.5).y+=.65
+      free.yaw=Math.atan2(-direction.x,-direction.z)
+      free.elevation=Math.asin(clamp(direction.y,-1,1))
+    }
+    return free
+  }
   build(h) {
     if(this.track) {
       this.scene.remove(this.track)
