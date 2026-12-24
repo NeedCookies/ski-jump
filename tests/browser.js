@@ -72,7 +72,10 @@ try {
     await page.mouse.down({button:'right'})
     await page.mouse.up({button:'right'})
     await page.mouse.up()
-    await advance(440)
+    // At 3.58 s the skier has already left the track, before the lip.
+    await advance(220)
+    await cue('Полёт')
+    await advance(220)
     await cue('Полёт')
     await page.mouse.move(430,370)
     await advance(550)
@@ -80,7 +83,9 @@ try {
     await key('F1')
     await advance(500)
     await snap('flight')
-    await advance(1260)
+    // Touchdown time varies with the release point and wind.
+    await advance(400)
+    for(let i=0;i<12 && await page.textContent('#cue')==='Полёт';i++)await advance(100)
     await cue('Телемарк!')
     await page.mouse.click(430,370)
     await advance(8000)
