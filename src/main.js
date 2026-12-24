@@ -85,7 +85,7 @@ function help() {
     <p><b>2. Толчок.</b> Нажмите левую и правую кнопки одновременно и отпустите. Каждая отвечает за одну ногу. С клавиатуры используйте A и D.</p>
     <p><b>3. Полёт.</b> Плавно ведите мышь вверх, чтобы поднять корпус, и вниз, чтобы наклониться к лыжам. Удерживайте отметку в зелёной зоне. Движениями в стороны выравнивайте крен. Также работают стрелки.</p>
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
-    <p><b>5. Следующий прыжок.</b> На выкате или во время торможения щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. Чтобы посмотреть повтор, дождитесь остановки.</p>
+    <p><b>5. Следующий прыжок.</b> На выкате щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. С начала торможения справа можно выбрать повтор или вернуться в меню.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
@@ -153,10 +153,18 @@ function result() {
   $('finishDistance').textContent=decimal(j.distance)
   $('finishStats').textContent='Толчок '+Math.round(j.quality*100)+'%  ·  Полёт '+Math.round(j.average*100)+'%  ·  Стиль '+decimal(j.style)+' / 20'
   $('finish').hidden=false
+  $('finishActions').hidden=false
 }
 function replayJump() {
-  if(jump?.phase!=='result'||!historyFrames.length)return
+  if($('finishActions').hidden || !historyFrames.length)return
+  // After landing the remaining runout is automatic. Record its tail even
+  // when the player opens the replay before the skis have stopped.
+  while(jump.phase==='out')recordStep(jump)
+  cancelAnimationFrame(request)
+  keys.clear()
+  windSound(0)
   $('finish').hidden=true
+  $('finishActions').hidden=true
   replay={start:performance.now(),camera:1}
   $('cameraName').hidden=true
   $('cue').textContent='Повтор'
@@ -166,8 +174,7 @@ function replayJump() {
 }
 function finishReplay(){
   replay=null
-  windSound(0)
-  $('finish').hidden=false
+  result()
   $('cameraName').hidden=true
   view.draw(jump,settings.camera,false,settings.camera===orbitMode?orbit:null)
   feedback()
@@ -186,6 +193,7 @@ function menu() {
   clearFinish()
   replay=null
   $('finish').hidden=true
+  $('finishActions').hidden=true
   historyFrames=[]
   jump=null
   close()
@@ -412,6 +420,7 @@ document.onkeyup=e=>keys.delete(e.code)
 
 function feedback() {
   const j=jump
+  $('finishActions').hidden=!(j.phase==='result'||(j.phase==='out' && (j.plough>0 || j.stopped>0)))
   const flying=Boolean(overview.free)
   const survey=Boolean(overview && j.h.retro) || flying
   $('fly').hidden=j.phase!=='ready'
@@ -506,6 +515,13 @@ window.addEventListener('resize',()=>{
   if(!$('finish').hidden)view.draw(jump,settings.camera,false,settings.camera===orbitMode?orbit:null)
 })
 
+function recordStep(j){
+  const phase=j.phase
+  j.tick()
+  if(phase==='air' && j.phase==='out')saveLanding(j)
+  if(phase!=='ready')historyFrames.push(Object.assign(Object.create(Jump.prototype),j))
+}
+
 // Resolve input against the same fixed-step clock as rendering.
 function advance(now){
     if(now<=last)return
@@ -514,9 +530,7 @@ function advance(now){
     while(accumulator>=step && j.phase!=='result') {
       j.steer((keys.has('ArrowDown')-keys.has('ArrowUp'))*step*1.1,(keys.has('ArrowRight')-keys.has('ArrowLeft'))*step)
       const phase=j.phase, before=j.remaining
-      j.tick()
-      if(phase==='air' && j.phase==='out')saveLanding(j)
-      if(phase!=='ready')historyFrames.push(Object.assign(Object.create(Jump.prototype),j))
+      recordStep(j)
       const cue=j.h.pushWindow.cue
       if(settings.sound && phase==='run' && before>cue && j.remaining<=cue) beep(860,.18)
       if(settings.sound && phase==='run' && j.phase==='air')snowContact(.16+j.quality*.48)

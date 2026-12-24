@@ -85,7 +85,8 @@ dialog .primary, dialog .secondary {width:100%;margin-top:12px;font-size:16px;he
 label input[type=checkbox]{width:20px;height:20px}
 select {padding:7px;border-radius:6px;background:#17334f;border:var(--line);max-width:48%}
 input[type=range]{width:40%}
-#hud:has(#finish:not([hidden])) :is(nav,.dashboard) {display:none}
+#hud:has(#finishActions:not([hidden])) nav,
+#hud:has(#finish:not([hidden])) .dashboard {display:none}
 #finish {position:absolute;inset:0;background:linear-gradient(transparent 62%,#06182cb8)}
 .summary {position:absolute;bottom:5vh;left:4vw;text-shadow:0 2px 6px #051528a8}
 .result {font:700 clamp(46px,6vw,88px)/1.15 var(--display);margin:4px 0 12px;width:fit-content}
