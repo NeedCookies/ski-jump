@@ -125,6 +125,13 @@ try {
         await key('a')
         await key('d')
         await key('2')
+        if(k>50){
+          for(const spot of ['4','5']){
+            await key(spot)
+            await advance(60)
+            await snap('camera'+k+'-'+spot)
+          }
+        }
         await page.mouse.click(528,370)
         await key('Space')
         await advance(60)

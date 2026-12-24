@@ -197,6 +197,10 @@ input[type=range]{width:40%}
 .survey .hill>*:not(strong),.survey .metric {display:none}
 .survey .dashboard {display:flex;justify-content:center}
 .survey #overview,.survey #aerial {padding:8px 11px}
+/* Keep the start tower visible in the side view. */
+@media(min-width:740px){
+  .survey:has(#fly[aria-pressed=false]) :is(#overview,#aerial,#fly) {float:right;margin-left:8px}
+}
 @media(max-width:540px){
   .weather {letter-spacing:0;font-size:9px}
   .section-title hr {display:none}

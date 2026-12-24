@@ -139,8 +139,8 @@ export class FreeCamera {
   }
   go(spot){
     const h=this.h,top=-h.length
-    const target=V(top+3,h.inrun(top)-1.4,-2.25)
-    this.eye.set(top+10,h.inrun(top)+5.6,-14)
+    const target=V(top+3.2,h.inrun(top)-2.4,-2.25)
+    this.eye.set(top+11,h.inrun(top)+8.4,-14)
     if(spot===2){
       const x=top*.75
       target.set(x,h.inrun(x)-(h.k===90?7:3),0)
@@ -148,6 +148,18 @@ export class FreeCamera {
     }else if(spot===3){
       target.set(-2,-1.3,0)
       this.eye.set(5,2.1,14)
+    }else if(spot===4){
+      if(h.k===90){
+        this.eye.set(-9.45,.35,0)
+        target.set(top,h.inrun(top)-.83,0)
+      }else{
+        const z=h.k===70?-2.54:-1.3
+        this.eye.set(1.35,.17,z)
+        target.set(-h.length*.43,h.inrun(-h.length*.43)+1.2,z)
+      }
+    }else if(spot===5){
+      this.eye.set(top-7.9,h.inrun(top)+6.8,-5.3)
+      target.set(top-1.6,h.inrun(top)-.4,-2.72)
     }
     const dir=target.sub(this.eye).normalize()
     this.yaw=Math.atan2(-dir.x,-dir.z)
