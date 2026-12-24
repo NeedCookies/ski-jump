@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {bed,stairEnd,stairLevel,trussDepth} from './terrain.js'
-import {startDeck,flight} from './retroStart.js'
+import {startDeck,flight,fittingEnd} from './retroStart.js'
 import {smooth} from './physics.js'
 import {numbers} from './metres.js'
 
@@ -78,7 +78,7 @@ function stairs(b,tube,h){
 }
 
 function deck(b,tube,h,depth,half){
-  const top=-h.length,large=h.k===90
+  const top=-h.length,large=h.k===90,entry=fittingEnd(h)
   const height=x=>h.inrun(x)
   const underside=x=>height(x)-(large?lerp(.46,depth,smooth(-x/16)):depth)
   const guard=d=>.33+(large?.34:.17)*smooth(-d/5)
@@ -106,13 +106,16 @@ function deck(b,tube,h,depth,half){
     }
     for(const s of sides){
       const z=half*s
-      const shade=x>=-3.85?red:large?steel:0x577780
-      b.box(steel,x,y+(guard(x)-.24)/2,z,.068,guard(x)+.24,.075)
-      tube.beam(dark,x,y+guard(x),u,v+guard(u),z,.058)
-      if(large)tube.beam(light,x,y+guard(x)*.68,u,v+guard(u)*.68,z,.042)
-      b.beam(shade,x,y+.08,u,v+.08,z,.31,.061)
-      b.beam(snow,x,y+.275,u,v+.275,z,.039,.084)
       tube.beam(steel,x,y-.23,u,v-.23,z,.19)
+      // The left side is open for the entire length of the fitting bays.
+      const a=s<0?Math.max(x,entry):x
+      if(a>=u)continue
+      const level=height(a),shade=a>=-3.85?red:large?steel:0x577780
+      b.box(steel,a,level+(guard(a)-.24)/2,z,.068,guard(a)+.24,.075)
+      tube.beam(dark,a,level+guard(a),u,v+guard(u),z,.058)
+      if(large)tube.beam(light,a,level+guard(a)*.68,u,v+guard(u)*.68,z,.042)
+      b.beam(shade,a,level+.08,u,v+.08,z,.31,.061)
+      b.beam(snow,a,level+.275,u,v+.275,z,.039,.084)
     }
     tube.beam(dark,x,y-.24,u,v-.24,0,.178)
     for(let j=0;j<4;j++){
@@ -180,7 +183,7 @@ export function historicHill(b,tube,group,lane){
   const depth=h.k===90?trussDepth:1.23
   const half=h.k===90?2.1:1.8
   tower(b,tube,h,half)
-  startDeck(b,tube,h,half,depth)
+  startDeck(b,tube,group,h,half,depth)
   middle(b,tube,h,depth,half)
   deck(b,tube,h,depth,half)
   if(h.k===90){

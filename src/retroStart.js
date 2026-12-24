@@ -1,7 +1,12 @@
+import * as T from 'three'
+
 // Looking downhill (+X), the stair and the ski fitting platforms are on -Z.
 const steel=0x455b67, light=0x829aa1, dark=0x263e49, snow=0xeff8ff
 const oak=0xaa7147, plank=0x946241, tread=0x79523c
-const aisle=1.48, terrace=3.65
+const aisle=1.48, terrace=2.84, apron=.38
+const positions=10
+const spacing=h=>1/Math.hypot(1,h.runGrade(-h.length))
+export const fittingEnd=h=>-h.length+(positions-.5)*spacing(h)
 const mix=(a,b,t)=>a+(b-a)*t
 
 function platform(b,a,c,left,right,y){
@@ -35,53 +40,76 @@ export function flight(b,tube,a,c,left,right,y0,y1,handrails=[]){
   for(const z of handrails)guard(b,tube,[a,y0,z],[c,y1,z])
 }
 
-function fittingArea(b,tube,h,w,depth){
-  const top=-h.length
-  const inside=-w-aisle,left=inside-terrace
-  const bay=2/Math.hypot(1,h.runGrade(top))
-  const end=top+5*bay
-  for(let i=0;i<5;i++){
-    const a=top+i*bay,c=a+bay,y=h.inrun(a)
-    platform(b,a,c,left,inside,y)
-    // The jumper sits facing the track, so the ski tails and tips run
-    // across the deck. The outer rail stays behind the bench.
-    for(const z of [left+.28,left+.44,left+.6]){
-      b.box(oak,(a+c)/2,y+.46,z,bay-.14,.068,.142)
+// Each horizontal bay touches the piste at the height of its centre.
+// Taper the snow to the slope at both corners, keeping the centre line flat.
+function snowEdge(group,h,w,bays){
+  const vertices=[],indices=[]
+  for(const [a,c,y,drop] of bays){
+    for(let i=0;i<=6;i++){
+      const x=mix(a,c,i/6),n=vertices.length/3
+      vertices.push(x,y+.006,-w-apron,x,h.inrun(x)-.006,-w+.03)
+      if(i<6)indices.push(n,n+1,n+2,n+2,n+1,n+3)
     }
-    for(const x of [a+.24,c-.24]){
-      b.box(steel,x,y+.215,left+.44,.081,.43,.38)
-      b.box(steel,x,y-.35,(left+inside)/2,.142,.19,terrace)
-      b.rail(steel,x,y-.34,left+.06,x,h.inrun(x)-depth,-w+.09,.142)
-      b.box(steel,x,h.inrun(x)-.27,(inside-w)/2,.142,.142,aisle)
-      b.beam(steel,x,h.inrun(x)-.27,x,y-.34,inside,.12)
-    }
-    guard(b,tube,[a,y,left],[c,y,left])
-    guard(b,tube,[c,y,left],[c,y,inside])
-    if(i<4)b.box(steel,c,y-.62,(left+inside)/2,.079,1.04,terrace)
-    flight(b,tube,a,c,inside+.06,-w-.08,y,h.inrun(c))
-    // A transverse pair on the second bench makes the working width visible.
-    if(i===1)for(const d of [-.18,.18]){
-      const x=(a+c)/2+d
-      b.box(0x9c3426,x,y+.038,left+1.97,.116,.039,2.52)
-      b.box(dark,x,y+.093,left+1.82,.092,.085,.29)
-      b.box(0xebe4ce,x,y+.06,left+2.92,.116,.01,.15)
-      b.rail(0x9c3426,x,y+.038,left+3.22,x,y+.091,left+3.36,.041,.115)
-    }
+    const n=vertices.length/3
+    vertices.push(c,y+.006,-w-apron,c,h.inrun(c)-.006,-w+.03,c,y-drop+.006,-w-apron)
+    indices.push(n,n+1,n+2)
   }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:snow,side:T.DoubleSide}))
+  mesh.receiveShadow=true
+  group.add(mesh)
+}
+
+function fittingArea(b,tube,group,h,w,depth){
+  const top=-h.length,bay=spacing(h),end=fittingEnd(h)
+  const inside=-w-apron,outside=inside-terrace,left=outside-aisle
+  const bays=[]
+  for(let i=0;i<positions;i++){
+    const x=top+i*bay,a=Math.max(top,x-bay/2),c=x+bay/2,y=h.inrun(x)
+    const drop=y-h.inrun(x+bay)
+    bays.push([a,c,y,drop])
+    platform(b,a,c,outside,inside,y)
+    b.box(steel,c,y-drop/2-.06,(outside+inside)/2,.046,drop+.08,terrace)
+    // Skis point directly onto the track. Only the active gate has a bar.
+    if(i===2)for(const d of [-.16,.16]){
+      const z=outside+1.34
+      b.box(0x9c3426,x+d,y+.038,z,.116,.039,2.52)
+      b.box(dark,x+d,y+.093,z-.15,.092,.085,.29)
+      b.box(0xebe4ce,x+d,y+.06,z+.95,.116,.01,.15)
+      b.rail(0x9c3426,x+d,y+.038,z+1.25,x+d,y+.091,z+1.39,.041,.115)
+    }
+    // Carry both the bay and the outside stair on the same cantilever.
+    const level=y-.39
+    b.box(steel,x,level,(left-w)/2,.15,.18,-w-left)
+    b.rail(steel,x,level,left+.06,x,y-depth,-w+.09,.145)
+    b.beam(steel,x,level,x,y-.14,left+.06,.106)
+  }
+  snowEdge(group,h,w,bays)
+  // Access happens in boots, behind the ski tails.
+  flight(b,tube,top,end,left+.06,outside-.06,h.inrun(top),h.inrun(end),[left+.06])
+  const low=h.inrun(end)
   if(h.k===90){
-    guard(b,tube,[end,h.inrun(end),inside],[end,h.inrun(end),-w])
+    guard(b,tube,[end,low,left],[end,low,-w])
     return
   }
-  // K70 has a continuous side stair. It follows the bend and meets the
-  // snow beyond the low face, with the last flight stepping down onto it.
-  const stations=[end,-24,-18,-15,-12,-9,-6,-3,-1.2]
+  // Turn the K70 side stair around the lower end of the fitting bays.
+  const turn=end+1.17,side=-w-aisle
+  platform(b,end,turn,left,-w,low)
+  guard(b,tube,[end,low,left],[turn,low,left])
+  guard(b,tube,[turn,low,left],[turn,low,side])
+  guard(b,tube,[end,low,-w-.08],[turn,low,-w-.08])
+  b.rail(steel,turn,low-.36,left,turn,h.inrun(turn)-depth,-w+.09,.155)
+  const stations=[turn,-24,-18,-15,-12,-9,-6,-3,-1.2]
   for(let i=1;i<stations.length;i++){
-    const a=stations[i-1],c=stations[i]
-    flight(b,tube,a,c,inside+.06,-w-.08,h.inrun(a),h.inrun(c),[inside+.06])
-    b.box(steel,a,h.inrun(a)-.27,-w-.6,.145,.16,1.82)
-    if(a< -19)b.rail(steel,a,h.inrun(a)-.26,inside+.07,a,h.inrun(a)-1.23,-w+.1,.112)
+    const a=stations[i-1],c=stations[i],y=i===1?low:h.inrun(a)
+    flight(b,tube,a,c,side+.06,-w-.08,y,h.inrun(c),i===1?[side+.06,-w-.08]:[side+.06])
+    b.box(steel,a,y-.27,-w-.6,.145,.16,1.82)
+    if(a< -19)b.rail(steel,a,y-.26,side+.07,a,h.inrun(a)-depth,-w+.1,.112)
   }
-  flight(b,tube,-1.2,1.9,inside+.06,-w-.08,h.inrun(-1.2),h.ground(1.9),[inside+.06])
+  flight(b,tube,-1.2,1.9,side+.06,-w-.08,h.inrun(-1.2),h.ground(1.9),[side+.06])
 }
 
 function upperExit(b,tube,top,y,w,depth){
@@ -95,9 +123,10 @@ function upperExit(b,tube,top,y,w,depth){
   flight(b,tube,top-5.28,top-1.66,left+.06,-w-.06,y,base,[left+.06,-w-.06])
   for(const z of [left,-w])b.box(steel,top-.06,y-depth*.5,z,.127,depth,.127)
   for(const z of [left,-w]){
-    guard(b,tube,[top-5.28,y,z],[top,y,z])
+    guard(b,tube,[top-5.28,y,z],[top-1,y,z])
   }
-  guard(b,tube,[top,y,left],[top,y,-w])
+  platform(b,top-1,top,left,-w,y)
+  guard(b,tube,[top-1,y,left],[top-1,y,-w])
 }
 
 function wings(b,tube,top,y,left,right){
@@ -121,9 +150,9 @@ function wings(b,tube,top,y,left,right){
   }
 }
 
-export function startDeck(b,tube,h,w,depth){
+export function startDeck(b,tube,group,h,w,depth){
   const top=-h.length,y=h.inrun(top),large=h.k===90
-  const rear=top-(large?6.86:3.85),left=-w-aisle-terrace,right=w+.38
+  const rear=top-(large?6.86:3.85),left=-w-aisle-terrace-apron,right=w+.38
   if(large){
     // U-shaped deck around the upper stairwell, including its rear landing.
     platform(b,rear,top-5.28,left,right,y)
@@ -132,6 +161,8 @@ export function startDeck(b,tube,h,w,depth){
     upperExit(b,tube,top,y,w,depth)
     wings(b,tube,top,y,left,right)
   }else platform(b,rear,top,left,right,y)
+  // Cover the bevel where the inclined snow meets the horizontal deck.
+  b.box(snow,top,y-.018,-(terrace+apron)/2,.048,.042,2*w+terrace+apron)
   guard(b,tube,[rear,y,left],[rear,y,right])
   for(const z of [left,right]){
     if(large){
@@ -151,5 +182,5 @@ export function startDeck(b,tube,h,w,depth){
       b.box(steel,a,y-1.62,edge,.14,2.7,.14)
     }else b.rail(steel,a,y-.37,left,a,y-3.1,-w+.24,.17)
   }
-  fittingArea(b,tube,h,w,depth)
+  fittingArea(b,tube,group,h,w,depth)
 }

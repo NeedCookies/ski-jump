@@ -354,28 +354,42 @@ test('К-70 и К-90 сходятся к выкату, обе трассы со�
   }
 })
 
-test('К-70 и К-90 — широкое полотно, пять площадок слева и проход по лестнице до старта',()=>{
+test('К-70 и К-90 — с каждой площадки можно выйти прямо на лыжню, лестница снаружи',()=>{
   for(const k of [70,90]){
     const h=new Hill(k),scene=course(h),top=-h.length
     scene.updateMatrixWorld()
     const ramp=scene.getObjectByName('K'+k)
     // The first hit from head height must be the expected step or deck,
     // not a cross brace, a railing or a ceiling over the exit.
-    function path(x,y,z,head=1.89){
+    function path(x,y,z,tolerance=.13){
+      const head=1.89
       const ray=new Raycaster(new Vector3(x,y+head,z),new Vector3(0,-1,0),0,head+.13)
       const hit=ray.intersectObject(ramp)[0]
-      assert.ok(hit && Math.abs(hit.point.y-y)<.13,
+      assert.ok(hit && Math.abs(hit.point.y-y)<tolerance,
         'К-'+k+' x='+x+' z='+z+' ожидалось '+y+', получено '+hit?.point.y)
     }
-    const w=k===70?1.8:2.1,side=-w-.74,bay=2/Math.hypot(1,h.runGrade(top))
+    const w=k===70?1.8:2.1,side=-w-.74,bay=1/Math.hypot(1,h.runGrade(top))
     for(const z of [-w+.22,w-.22])path(-16,h.inrun(-16),z)
-    for(let i=0;i<5;i++){
-      const x=top+i*bay
-      path(x+.5*bay,h.inrun(x),-w-3)
-      for(const t of [.1,.5,.9])path(x+t*bay,h.inrun(x+t*bay),side)
+    for(let i=0;i<10;i++){
+      const x=top+i*bay,y=h.inrun(x)
+      // Check the whole ski length, the snow junction, the former rail
+      // and the line to the middle of the grooves.
+      for(const z of [-w-3.1,-w-2.6,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
+        path(x,y,z,.025)
+      }
+      path(x+.12,h.inrun(x+.12),-w-3.96)
     }
+    // The top bay continues across the head of the K90 stairwell.
+    for(const z of [-w-3,-w-1.5,side,-w-.1])path(top-.45,h.inrun(top),z,.025)
     if(k===70){
-      for(let x=top+5*bay+.1;x< -1.2;x+=1.17)path(x,h.inrun(x),side)
+      const end=top+9.5*bay
+      for(const z of [side,-w-2,-w-3.96])path(end+.6,h.inrun(end),z)
+      const turn=end+1.17
+      for(let x=turn+.1;x< -24;x+=.73){
+        const t=(x-turn)/(-24-turn)
+        path(x,(1-t)*h.inrun(end)+t*h.inrun(-24),side)
+      }
+      for(let x=-23.9;x< -1.2;x+=1.17)path(x,h.inrun(x),side)
     }else{
       for(let x=stairEnd;x>top;x-=1.11)path(x,stairLevel(h,x),0)
       const y=stairLevel(h,top)
