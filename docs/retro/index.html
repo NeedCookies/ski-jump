@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Альметьевск · К-70 и К-90</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:20px 3vw;background:#10252e;color:#eef6f3;font:16px/1.45 Arial,sans-serif;max-width:1700px}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+a{color:#8fddc8;text-underline-offset:4px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.7px}
+h2{font-size:20px}
+p{color:#b6c8ce;margin:10px 0 20px}
+main{display:grid;grid-template-columns:235px auto;gap:24px}
+aside{display:grid;align-content:start;gap:5px}
+button{color:inherit;background:#203943;border:1px solid transparent;border-radius:6px;cursor:pointer;padding:9px 13px;font:inherit;font-size:15px}
+button:hover{border-color:#82c3bc}
+button[aria-pressed=true]{background:#98e6cf;color:#072925}
+aside button{display:flex;align-items:center;gap:12px;padding:4px;text-align:left}
+aside img{width:63px;height:46px;object-fit:cover;border-radius:3px}
+section{min-width:0}
+#frame{height:min(64vh,830px);margin:14px 0;background:#091920;position:relative}
+#frame img,#frame svg{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
+#frame svg{filter:drop-shadow(0 1px 3px #000);pointer-events:none}
+#split{gap:16px;flex-wrap:nowrap}
+[hidden]{display:none!important}
+input{flex:1;min-width:0;accent-color:#98e6cf}
+footer{justify-content:space-between}
+@media(max-width:850px){
+ main{display:flex;flex-direction:column;gap:12px}
+ aside{display:flex;overflow:auto;padding-bottom:7px}
+ aside button{flex:none;padding-right:10px}
+ #frame{height:45vh}
+ nav{gap:5px}
+ button{padding:7px 8px;font-size:14px}
+}
+</style>
+<header><h1>Альметьевск · К-70 и К-90</h1><a href="processing.txt">Как обработаны снимки</a></header>
+<p>Для сверки конструкций используйте оригиналы. При восстановлении нейросеть могла изменить мелкие детали и немного сдвинуть контуры.</p>
+<main>
+<aside aria-label="Снимки"></aside>
+<section>
+<div class="row"><h2 aria-live="polite"></h2>
+<nav aria-label="Режим просмотра">
+<button data-mode="source">Оригинал</button><button data-mode="lines">Контуры</button>
+<button data-mode="compare">Сравнить</button><button data-mode="restored">Обработка</button>
+</nav></div>
+<div id="frame"><img id="source" alt="Исходный снимок"><img id="restored" alt="Обработанный снимок">
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Предполагаемое положение элементов на оригинале" hidden></svg></div>
+<div id="split" class="row" hidden>Оригинал<input type="range" min="0" max="100" value="50" aria-label="Положение границы сравнения">Обработка</div>
+<p id="note"></p>
+<footer><a id="openSource" target="_blank">Открыть оригинал</a><a id="openRestored" target="_blank">Открыть обработанный снимок</a></footer>
+</section>
+</main>
+<script>
+const photos=[
+ ['k-70-k-90-top-helicopter','Обе горы','К-70 слева, К-90 справа. Пунктир показывает направления спусков в кадре. Положение башни предположительное.',
+ 'M456 356L618 639 M1165 28L1232 286','M618 639L787 934 M1232 286L1328 750 M876 8V127'],
+ ['k-70-helicopter-top','К-70 · С вертолёта','В верхней части видны две опоры. Дальше просвет под разгоном исчезает, стол почти лежит на насыпи.',
+ 'M80 237H174L545 477Q794 615 1174 740 M136 262L154 494 M354 398L362 509','M42 498L360 510L560 530L736 609L1120 771'],
+ ['k-70-front-bottom','К-70 · Снизу','Под столом виден сплошной заснеженный склон.','M572 300L563 446H616L605 300'],
+ ['k-90-helicopter-','К-90 · С вертолёта','Две тонкие стойки сходятся вверху. Пунктиром показан примерный ход лестницы под разгоном.',
+ 'M198 78H252L555 449Q670 596 761 628L991 747 M342 519L377 255L416 507','M412 325L668 641L762 715'],
+ ['k-90-left','К-90 · Слева','За деревьями видны верх башни и выступы над стартом.','M111 370V198 M154 370V256L443 447 M147 245L180 213'],
+ ['k-90-from-bootom-back','К-90 · Опора','Задняя решётчатая башня и низ стартовой площадки.'],
+ ['k-90-from-top','К-90 · Со старта','Вид вдоль узкого полотна между высокими бортами.'],
+ ['k-90-from-table','К-90 · К старту','Обратный ракурс вдоль разгона. У старта видны два выступа.'],
+ ['k-90-table','К-90 · Торец','В центре виден открытый торец круглой трубы и поперечины под настилом.','M751 686a18 18 0 1 1-36 0a18 18 0 1 1 36 0'],
+ ['k-90-under','К-90 · Лестница','Лестница идёт под полотном между рядами стоек. Выше видны крестовые связи.','M285 1002L539 576L731 1002']
+]
+const $=s=>document.querySelector(s)
+const sourceDir='../../references/'
+let mode='restored', current=0
+function showMode(next){
+ mode=next
+ const comparison=mode==='compare'
+ $('#split').hidden=!comparison
+ $('#restored').hidden=mode==='source'||mode==='lines'
+ $('#restored').style.clipPath=comparison?'inset(0 0 0 '+$('input').value+'%)':'none'
+ $('svg').toggleAttribute('hidden',mode!=='lines')
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',mode===b.dataset.mode)
+}
+function select(i){
+ current=i
+ const [file,name,note,solid,dashed]=photos[i]
+ $('h2').textContent=String(i+1).padStart(2,'0')+'  /  '+name
+ $('#note').textContent=note
+ $('#source').onload=()=> $('svg').setAttribute('viewBox','0 0 '+$('#source').naturalWidth+' '+$('#source').naturalHeight)
+ $('#source').src=$('#openSource').href=sourceDir+file+'.png'
+ $('#restored').src=$('#openRestored').href='restored/'+file+'.png'
+ $('svg').innerHTML='<g stroke-width="5" fill="none" stroke-linecap="round"><path stroke="#74ffe9" d="'+(solid||'')+'"/><path stroke="#ffba58" stroke-dasharray="14 12" d="'+(dashed||'')+'"/></g>'
+ $('[data-mode=lines]').hidden=!solid
+ showMode(!solid&&mode==='lines'?'source':mode)
+ Array.from($('aside').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+photos.forEach(([file,name],i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<img alt="" src="'+sourceDir+file+'.png">'+name
+ b.onclick=()=>select(i)
+ $('aside').append(b)
+})
+$('nav').onclick=e=>{if(e.target.dataset.mode)showMode(e.target.dataset.mode)}
+$('input').oninput=()=>showMode('compare')
+document.onkeydown=e=>{
+ if(e.target.matches('input')||!['ArrowRight','ArrowLeft'].includes(e.key))return
+ select((current+(e.key==='ArrowRight'?1:-1)+photos.length)%photos.length)
+ $('aside').children[current].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+select(0)
+</script>
+</html>
