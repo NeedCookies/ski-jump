@@ -115,6 +115,19 @@ try {
       await page.waitForSelector('#game:visible')
       await advance(250)
       await snap('hill'+k)
+      if(k===70 || k===90){
+        await page.mouse.click(490,320)
+        await advance(12000)
+        await cue('Торможение плугом')
+        const distance=await page.textContent('#distance')
+        if(k===70)await page.mouse.click(490,320)
+        else await key('Space')
+        await advance(100)
+        await cue('Нажмите для старта')
+        assert.equal(await page.textContent('#hill'),'К-'+k)
+        const best=await page.evaluate(k=>JSON.parse(localStorage.getItem('ski-jump-1')).records[k],k)
+        assert.equal(best.distance,Number(distance.replace(',','.')))
+      }
       if(k===10 || k>50){
         await key('F2')
         await advance(50)

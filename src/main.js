@@ -85,6 +85,7 @@ function help() {
     <p><b>2. Толчок.</b> Нажмите левую и правую кнопки одновременно и отпустите. Каждая отвечает за одну ногу. С клавиатуры используйте A и D.</p>
     <p><b>3. Полёт.</b> Плавно ведите мышь вверх, чтобы поднять корпус, и вниз, чтобы наклониться к лыжам. Удерживайте отметку в зелёной зоне. Движениями в стороны выравнивайте крен. Также работают стрелки.</p>
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
+    <p><b>5. Следующий прыжок.</b> На выкате или во время торможения щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. Чтобы посмотреть повтор, дождитесь остановки.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
@@ -138,14 +139,17 @@ function records() {
     return row('К-'+k+(k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20</span>' : '—')
   }).join('')+'<p>Здесь сохраняется самый дальний прыжок с устойчивой посадкой на каждом трамплине в этом браузере.</p><p>К — расчётная точка приземления, отмеченная красной линией. К-70 и К-90 — игровые реконструкции недостроенных трамплинов.</p>')
 }
+function saveLanding(j) {
+  const k=j.h.k, best=settings.records[k]
+  j.record = !j.unstable && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
+  if(j.record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
+}
 function result() {
-  const j = jump, k = j.h.k, best = settings.records[k]
-  const record = !j.unstable && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
-  if(record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
+  const j=jump
   keys.clear()
   windSound(0)
   const landing=j.unstable?'Потеря равновесия':j.crossing>.68?'Скрещивание лыж':j.telemark?'Телемарк':'На две лыжи'
-  $('finishStatus').textContent=record?'Личный рекорд · '+landing:landing
+  $('finishStatus').textContent=j.record?'Личный рекорд · '+landing:landing
   $('finishDistance').textContent=decimal(j.distance)
   $('finishStats').textContent='Толчок '+Math.round(j.quality*100)+'%  ·  Полёт '+Math.round(j.average*100)+'%  ·  Стиль '+decimal(j.style)+' / 20'
   $('finish').hidden=false
@@ -204,7 +208,7 @@ async function play() {
     const h = new Hill(settings.selected)
     if(view.h?.k !== h.k) view.build(h)
     overview=false
-    if(jump?.phase==='result' || (settings.windMode!=='auto' && wind!==Number(settings.windMode))) nextWind()
+    if(jump?.phase==='out'||jump?.phase==='result'||(settings.windMode!=='auto' && wind!==Number(settings.windMode)))nextWind()
     jump=new Jump(h,wind,settings.spread)
     $('finish').hidden=true
     historyFrames=[]
@@ -265,6 +269,7 @@ function press(side) {
   if(overview.free)return
   if(!$('finish').hidden)return play()
   advance(performance.now())
+  if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
   if(jump.phase==='ready') { overview=false; jump.start() }
   else if(side==='both') { jump.press('left'); jump.press('right') }
   else jump.press(side)
@@ -448,7 +453,7 @@ function feedback() {
     default:
       title=j.unstable && j.runout<.65?'Потеря равновесия':j.stopped?'Остановка':j.plough>.03?'Торможение плугом':
         j.bottomTime>0?'Выкат':j.crossing>.68 && j.runout<.46?'Жёсткая посадка':j.telemark?'Телемарк!':'На две лыжи'
-      hint=decimal(j.distance)+' м'
+      hint=decimal(j.distance)+' м'+(j.bottomTime>0?' · Щелчок или пробел — на старт':'')
   }
   $('cue').textContent=title
   $('cue').style.color=good?'#73f8b8':'white'
@@ -500,6 +505,7 @@ function advance(now){
       j.steer((keys.has('ArrowDown')-keys.has('ArrowUp'))*step*1.1,(keys.has('ArrowRight')-keys.has('ArrowLeft'))*step)
       const phase=j.phase, before=j.remaining
       j.tick()
+      if(phase==='air' && j.phase==='out')saveLanding(j)
       if(phase!=='ready')historyFrames.push(Object.assign(Object.create(Jump.prototype),j))
       const cue=j.h.pushWindow.cue
       if(settings.sound && phase==='run' && before>cue && j.remaining<=cue) beep(860,.18)
