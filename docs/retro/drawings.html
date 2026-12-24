@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="UTF-8">
+<title>Альметьевск · Эскизы К-70 и К-90</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@page {size:1600px 1000px;margin:0}
+body{margin:0;background:#243a45;font-family:Arial,sans-serif}
+article{margin:24px auto;width:min(100%,1600px);background:#faf9f3;break-after:page}
+article:last-of-type{break-after:auto}
+svg{display:block;width:100%;height:auto;fill:#143445;font:22px Arial,sans-serif}
+nav{display:flex;gap:26px;align-items:center;margin:auto;padding:16px;justify-content:center;flex-wrap:wrap}
+a,button{color:#fff;font:17px Arial,sans-serif}
+button{border:1px solid #65cfbf;background:transparent;padding:10px 15px;border-radius:4px;cursor:pointer}
+text{white-space:pre}
+.small{font-size:19px}
+.cap{font:bold 17px Arial;letter-spacing:2px;fill:#0a716e}
+.h{font:bold 28px Arial}
+.title{font:bold 52px Arial;letter-spacing:-1px}
+.muted{fill:#4c6370}
+.accent{fill:#08736e}
+.guess{fill:#b84b1e}
+.steel,.fine,.track,.guide,.future,.stair,.earth,.dim{fill:none;stroke:#193d50;stroke-linejoin:round;stroke-linecap:round;stroke-width:4}
+.fine{stroke-width:1.9}
+.track{stroke-width:6}
+.guide{stroke:#487481;stroke-width:1.7}
+.stair{stroke:#00827c;stroke-width:4}
+.future{stroke:#cf5724;stroke-width:4;stroke-dasharray:12 9}
+.earth{stroke:#927d5f;stroke-width:3}
+.dim{stroke:#708d99;stroke-width:2;stroke-dasharray:6 6}
+@media screen{.clean .labels{display:none}}
+@media print{body{background:white}nav{display:none}article{width:1600px;margin:0}}
+</style>
+<nav><a href="index.html">Альбом</a><a href="#site">План</a><a href="#k70">К-70</a><a href="#k90">К-90</a><a href="#details">Узлы</a><a href="K70-K90.pdf">PDF</a>
+<button onclick="document.body.classList.toggle('clean')">Показать / скрыть выноски</button></nav>
+<script>
+const dir='../../references/'
+const photo=(name,x,y,w,h)=>`<image x="${x}" y="${y}" width="${w}" height="${h}" href="${dir}${name}.png" preserveAspectRatio="xMidYMid meet"/>`
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+function page(id,num,title,sub,content){
+ const article=document.createElement('article')
+ article.id=id
+ article.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="${title}">
+ <defs>
+ <pattern id="grid${num}" patternUnits="userSpaceOnUse" width="40" height="40">
+ <path d="M40 0H0V40" stroke="#d7e3df" stroke-width="1" fill="none"/></pattern>
+ <pattern id="soil${num}" patternUnits="userSpaceOnUse" width="13" height="13">
+ <rect width="13" height="13" fill="#eee9dd"/><path d="M0 13L13 0" stroke="#ddd3bf"/></pattern>
+ </defs>
+ <rect width="1600" height="1000" fill="#faf9f3"/>
+ <text x="54" y="52" class="cap">АЛЬМЕТЬЕВСК     /     ЛЫЖНЫЕ ТРАМПЛИНЫ                                           ${sub}</text>
+ <text x="52" y="117" class="title">${title}</text><text x="1546" y="115" text-anchor="end" class="h">0${num}   /   04</text>
+ <path class="fine" d="M54 144H1546 M54 925H1546"/>
+ <rect x="54" y="167" width="1492" height="734" fill="url(#grid${num})"/>
+ ${content}
+ <text x="54" y="968" class="small muted">Эскиз для игры   /   Без масштаба   /   Профили, размеры и шаг связей приблизительны</text>
+ <text x="1546" y="968" text-anchor="end" class="cap">ВЕРСИЯ  01</text>
+ </svg>`
+ document.body.append(article)
+}
+const call=(x,y,d,txt)=>`<g class="labels"><path class="guide" d="M${x} ${y}${d}"/><circle cx="${x}" cy="${y}" r="5" fill="#0b7a72"/>${txt}</g>`
+const side=`<path class="guide" d="M1120 167V901"/><rect x="1121" y="167" width="430" height="734" fill="#faf9f3"/>`
+page('site',1,'Две просеки на склоне','ОБЩИЙ ВИД',`
+ ${photo('k-70-k-90-top-helicopter',54,167,960,630.27)}
+ <g class="labels" transform="translate(54 167) scale(.66344)" fill="none" stroke-linecap="round">
+ <path stroke="#082a40" stroke-width="13" d="M456 356L618 639 M1165 28L1232 286"/>
+ <path stroke="#84ffde" stroke-width="7" d="M456 356L618 639 M1165 28L1232 286"/>
+ <path stroke="#ffb655" stroke-width="6" stroke-dasharray="14 14" d="M618 639L789 936 M1232 286L1328 750"/>
+ <g fill="#84ffde" stroke="#082a40" stroke-width="4"><circle cx="618" cy="639" r="13"/><circle cx="1232" cy="286" r="13"/></g>
+ <circle cx="875" cy="113" r="44" stroke="#ffbd66" stroke-width="4"/>
+ <path d="M831 113H680" stroke-width="3" stroke="#ffbd66"/>
+ <g fill="#102e40"><rect x="266" y="325" width="154" height="68" rx="8"/><rect x="965" y="41" width="154" height="68" rx="8"/><rect x="434" y="77" width="246" height="68" rx="8"/></g>
+ <g fill="white" font-size="38" font-weight="bold" text-anchor="middle">
+ <text x="343" y="372">К-70</text><text x="1042" y="89">К-90</text><text x="557" y="124">Башня?</text></g></g>
+ <text x="54" y="841" class="cap">01    /    ИСХОДНЫЙ КАДР С ВЕРТОЛЁТА</text>
+ <text x="54" y="880">Точки отмечают края столов. Пунктир продолжает оси разгона в кадре.</text>
+ <text x="1060" y="203" class="cap">СХЕМА СВЕРХУ    /    УСЛОВНО</text>
+ <path fill="#d9e8e1" d="M1132 346Q1200 256 1285 295L1399 265L1435 550L1350 602L1260 532Z"/>
+ <path d="M1119 375L1280 661 M1412 258L1460 631" stroke="#c1d9e0" stroke-width="64" fill="none"/>
+ <path class="track" d="M1119 375L1192 505 M1412 258L1433 423"/>
+ <path class="steel" d="M1103 384L1135 366 M1176 514L1208 496 M1394 260L1430 256 M1415 425L1451 421"/>
+ <path class="dim" d="M1192 505L1280 661 M1433 423L1460 631"/>
+ <path class="fine" d="M1257 650L1280 661L1281 636 M1442 613L1460 631L1472 610"/>
+ <path class="future" d="M1262 281h32v32h-32z"/>
+ <text x="1060" y="350" class="h">К-70</text><text x="1454" y="263" class="h">К-90</text>
+ <text x="1278" y="262" text-anchor="middle" class="guess">Башня?</text>
+ <text x="1306" y="443" text-anchor="middle" class="cap">ЛЕС</text>
+ <text x="1060" y="732" class="h">Оси сходятся к выкату</text>
+ <text x="1060" y="775">Между трамплинами остаётся лес.</text>
+ <text x="1060" y="806">За башню я принял объект у верхней</text>
+ <text x="1060" y="837">кромки просеки. Косой ракурс мешает</text>
+ <text x="1060" y="868">определить угол и расстояние.</text>
+`)
+// Repeated bracing is illustrative. A bay count cannot be read from these photographs.
+function tower(x,y,w,h,n){
+ const s=h/n
+ return `<g transform="translate(${x} ${y})">
+ <path class="steel" d="M0 0V${h} M${w} 0V${h} M-5 ${h}h${w+10}"/>
+ <path class="fine" d="${repeat(n,i=>`M0 ${i*s}h${w}l-${w} ${s} M0 ${i*s}l${w} ${s}`)}"/></g>`
+}
+function span(x,y,dx,dy,depth,n){
+ const a=dx/n,b=dy/n
+ return `<g transform="translate(${x} ${y})">
+ <path class="steel" d="M0 ${depth}l${dx} ${dy}"/>
+ <path class="fine" d="${repeat(n,i=>`M${i*a} ${i*b}v${depth}l${a} ${b-depth} M${i*a} ${i*b}v-15`)} M0 -15l${dx} ${dy}"/></g>`
+}
+page('k70',2,'К-70   /   Разгон на двух опорах','ПРОДОЛЬНЫЙ ПРОФИЛЬ',`
+ ${side}
+ <path d="M54 452Q275 417 422 447Q512 466 591 499Q768 579 950 607L950 621Q1035 639 1118 696V900H54Z" fill="url(#soil2)"/>
+ <path class="earth" d="M54 452Q275 417 422 447Q512 466 591 499Q768 579 950 607L950 621Q1035 639 1118 696"/>
+ ${tower(121,260,32,180,6)}
+ <path class="steel" d="M361 364V438 M368 369V438 M355 438H375 M347 365L365 390L383 387"/>
+ <path class="fine" d="M90 251V234H192V251 M115 234V251 M140 234V251 M166 234V251"/>
+ <path class="steel" d="M90 262H178L204 279 M88 251H192"/>
+ ${span(192,251,370,221,23,13)}
+ <path class="track" d="M192 251L562 472C672 538 790 561 872 577L950 591"/>
+ <path class="fine" d="M562 457C672 523 790 546 872 562L950 576 M950 591V621H934V589 M941 590V621"/>
+ <path class="fine" d="M562 457V472 M590 473V488 M618 487V502 M646 500V515 M674 511V526 M702 521V536 M730 529V544 M758 537V552 M786 544V559 M814 550V565 M842 556V571 M870 562V577 M898 567V582 M926 572V587 M950 576V591"/>
+ ${call(167,249,'L230 193H297','<text x="310" y="202">Стартовая площадка</text>')}
+ ${call(138,346,'L91 390V520H115','<text x="127" y="527">Задняя решётчатая опора</text>')}
+ ${call(365,412,'L447 350H494','<text x="505" y="357">Одна промежуточная стойка</text>')}
+ ${call(581,495,'L529 583H441','<text x="249" y="590">Начало подсыпки</text>')}
+ ${call(932,588,'L978 482H1029','<text x="1031" y="465" text-anchor="end" class="h">Низкий стол</text>')}
+ <text x="671" y="663" class="cap">ГРУНТ ПОД РАЗГОНОМ</text>
+ <rect x="82" y="717" width="1007" height="155" fill="#faf9f3"/>
+ <text x="108" y="757" class="cap">ПЕРЕХОД НА НАСЫПЬ</text>
+ <text x="108" y="799">На снимке просвет исчезает примерно в середине разгона. Дальше полотно</text>
+ <text x="108" y="832">идёт почти по земле. Под горой приземления видна сплошная насыпь.</text>
+ ${photo('k-70-helicopter-top',1152,169,394,253)}
+ <text x="1152" y="458" class="cap">02    /    ВИД С ВЕРТОЛЁТА</text>
+ <text x="1152" y="495" class="small">За стойкой нижний пояс фермы</text><text x="1152" y="522" class="small">постепенно скрывается в снегу.</text>
+ ${photo('k-70-front-bottom',1152,564,394,216)}
+ <text x="1152" y="818" class="cap">03    /    ВИД СНИЗУ</text>
+ <text x="1152" y="856" class="small">Стол выступает над склоном</text><text x="1152" y="883" class="small">только у самой кромки.</text>
+`)
+page('k90',3,'К-90   /   Эстакада и лестница','ПРОДОЛЬНЫЙ ПРОФИЛЬ',`
+ ${side}
+ <path d="M54 558Q246 531 466 572Q601 595 727 722L836 793L1028 799L1118 831V901H54Z" fill="url(#soil3)"/>
+ <path class="earth" d="M54 558Q246 531 466 572Q601 595 727 722L836 793L1028 799L1118 831"/>
+ ${tower(91,179,38,372,10)}
+ <path class="track" d="M127 224H186L662 561C755 627 809 636 933 657L1031 674"/>
+ <path class="steel" d="M127 250H172L190 264 M129 224L162 197L153 224 M142 224L175 197L165 224"/>
+ <path class="fine" d="M129 206H185V224 M161 224V206 M127 240H177L198 254"/>
+ ${span(186,224,476,337,36,17)}
+ <path class="steel" d="M662 597C764 667 847 666 929 675L1031 690"/>
+ <path class="fine" d="M662 546C755 612 809 621 933 642L1031 659 M662 546V597L690 580V615L718 597V630L746 610V642L774 621V652L802 630V660L830 637V664L858 643V667L886 649V670L914 654V673L942 659V677L970 663V681L998 668V685L1031 674V690 M690 565V580 M718 582V597 M746 595V610 M774 606V621 M802 615V630 M830 622V637 M858 628V643 M886 634V649 M914 639V654 M942 644V659 M970 648V663 M998 653V668 M1031 659V674"/>
+ <path class="steel" d="M344 554L381 398L420 564 M350 555L381 412L414 562 M335 554H355 M407 564H428"/>
+ <path class="stair" d="M160 251L889 768H962 M660 596${'h9v6.38'.repeat(25)}L889 758H962V768"/>
+ <path class="fine" d="M855 768H964V795H855Z M891 768V795 M929 768V795"/>
+ <path class="future" d="M953 711Q1027 711 1118 760"/>
+ <path d="M1034 729V793 M1027 739L1034 729L1041 739 M1027 783L1034 793L1041 783" stroke="#cf5724" fill="none" stroke-width="2"/>
+ <text x="1045" y="769" class="guess small">≈10 м</text>
+ ${call(164,201,'L222 179H267','<text x="279" y="187">Парные выступы над стартом</text>')}
+ ${call(108,457,'L174 500H205','<text x="217" y="508">Башня</text>')}
+ ${call(382,399,'L477 319H516','<text x="531" y="326">Две стойки сходятся вверху</text>')}
+ ${call(811,630,'L866 506H1022','<text x="1022" y="486" text-anchor="end" class="h">Закругление</text>')}
+ ${call(782,691,'L693 747H624','<text x="611" y="755" text-anchor="end" class="accent">Лестница идёт дальше вниз</text>')}
+ ${call(1029,675,'L1068 589','<text x="1083" y="571" text-anchor="end">Стол</text>')}
+ <rect x="76" y="616" width="428" height="86" fill="#faf9f3"/>
+ <text x="96" y="650" class="cap">СТАРТ НА ФОТО</text><text x="96" y="682">Лавки ещё не установлены.</text>
+ <path class="future" d="M90 851H152"/><text x="174" y="858" class="guess">Предполагаемый лоб горы. Высота по описанию, точных размеров нет.</text>
+ ${photo('k-90-helicopter-',1152,169,394,259)}
+ <text x="1152" y="463" class="cap">04    /    ВИД С ВЕРТОЛЁТА</text>
+ <text x="1152" y="496" class="small">Под закруглением разгона видна</text><text x="1152" y="522" class="small">наклонная линия лестницы.</text>
+ ${photo('k-90-left',1152,545,394,271)}
+ <text x="1152" y="851" class="cap">05    /    ВИД СЛЕВА</text>
+ <text x="1152" y="886" class="small">Угол прямого участка взят на глаз.</text>
+`)
+page('details',4,'К-90   /   Конструкция разгона','ДЕТАЛИ ПО СНИМКАМ',`
+ <path class="guide" d="M539 167V901 M1053 167V901"/>
+ <text x="73" y="210" class="h">Стартовая площадка</text>
+ <text x="562" y="210" class="h">Проход под разгоном</text>
+ <text x="1077" y="210" class="h">Край стола</text>
+ <text x="73" y="245" class="cap">ВИД ОТ СТОЛА</text>
+ <text x="562" y="245" class="cap">ПОПЕРЕЧНЫЙ РАЗРЕЗ</text>
+ <text x="1077" y="245" class="cap">ВИД СНИЗУ И СБОКУ</text>
+ <path fill="#dbe8e6" stroke="#193d50" stroke-width="3" d="M166 292L219 311L227 424L149 453Z M420 292L367 311L359 424L437 453Z"/>
+ <path class="steel" d="M216 311L184 274L198 304 M370 311L402 274L388 304 M182 439L118 563 M404 439L468 563 M227 424L184 563 M359 424L402 563"/>
+ <path class="fine" d="M219 311L184 563 M367 311L402 563 M166 292L198 315V431 M420 292L388 315V431 M149 453L118 563 M437 453L468 563 M143 474L215 462 M443 474L371 462 M137 495L207 485 M449 495L379 485 M130 519L199 511 M456 519L387 511 M123 543L190 538 M463 543L396 538"/>
+ <path class="track" d="M227 424H359"/>
+ <path class="fine" d="M227 404H359 M237 404V424 M349 404V424"/>
+ <text x="293" y="369" text-anchor="middle" class="small">Старт</text>
+ <path fill="#dbe8e6" stroke="#193d50" stroke-width="3" d="M629 318H963V340H629Z"/>
+ <path class="steel" d="M629 318V272 M963 318V272 M659 340V551H681V340 M911 340V551H933V340"/>
+ <path class="fine" d="M680 340L911 388 M911 340L680 388 M681 388H911 M659 340L620 501H659 M933 340L972 501H933"/>
+ <path fill="#c6e8df" stroke="#00827c" stroke-width="3" d="M695 438H722V539H870V438H897V562H695Z"/>
+ <path class="stair" d="M722 523H870 M722 507H870 M722 491H870"/>
+ <text x="796" y="304" text-anchor="middle">Полотно</text><text x="796" y="447" text-anchor="middle" class="accent small">Лестница</text>
+ <g transform="translate(1095,291)">
+ <path class="fine" d="M29 152V166L258 241V225 M258 241L410 125V113 M151 93L382 165 M93 126L325 199"/>
+ <path d="M144 188L291 77 M262 225L410 113 M29 152L174 43" stroke="#193d50" stroke-width="14" fill="none"/>
+ <path d="M144 185L291 74 M262 222L410 110 M29 149L174 40" stroke="#7ea2ae" stroke-width="4" fill="none"/>
+ <path fill="#dbe8e6" stroke="#193d50" stroke-width="3" d="M29 144L172 35L406 104L258 216Z"/>
+ <path class="steel" d="M29 144L258 216L406 104 M29 144V79L172 -23V35 M29 100L172 -4 M29 121L172 16 M76 44V108 M125 10V70 M258 216V152L406 43V104 M258 174L406 65 M258 195L406 86 M306 117V180 M355 80V144"/>
+ <g fill="#18384a" stroke="#a9c5cd" stroke-width="3"><circle cx="144" cy="188" r="8"/><circle cx="262" cy="225" r="8"/><circle cx="29" cy="152" r="8"/></g>
+ </g>
+ ${call(1239,479,'L1182 550H1124','<text x="1092" y="579" class="small">Открытый торец трубы</text>')}
+ <g fill="#faf9f3"><rect x="54" y="595" width="480" height="306"/><rect x="542" y="595" width="509" height="306"/><rect x="1056" y="595" width="490" height="306"/></g>
+ ${photo('k-90-from-table',72,605,275,171)}${photo('k-90-from-top',355,605,165,171)}
+ ${photo('k-90-under',555,605,150,180)}${photo('k-90-from-bootom-back',717,605,303,180)}
+ ${photo('k-90-table',1077,605,448,180)}
+ <text class="small" x="72" y="823">По краям старта видны два «рога».</text><text class="small" x="72" y="851">Форма выступов и крепление к бортам</text><text class="small" x="72" y="879">требуют уточнения.</text>
+ <text class="small" x="562" y="823">Слева вид вдоль лестницы, справа башня.</text><text class="small" x="562" y="851">Над лестницей видны поперечины</text><text class="small" x="562" y="879">и диагональные связи под настилом.</text>
+ <text class="small" x="1077" y="823">По фото читается круглый профиль.</text><text class="small" x="1077" y="851">Число продольных труб и расстояния</text><text class="small" x="1077" y="879">между ними показаны условно.</text>
+`)
+</script>
+</html>

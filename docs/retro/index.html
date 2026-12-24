@@ -37,7 +37,7 @@ footer{justify-content:space-between}
  button{padding:7px 8px;font-size:14px}
 }
 </style>
-<header><h1>Альметьевск · К-70 и К-90</h1><a href="processing.txt">Как обработаны снимки</a></header>
+<header><h1>Альметьевск · К-70 и К-90</h1><nav><a href="drawings.html">Чертежи</a><a href="K70-K90.pdf">PDF</a><a href="processing.txt">Как обработаны снимки</a></nav></header>
 <p>Для сверки конструкций используйте оригиналы. При восстановлении нейросеть могла изменить мелкие детали и немного сдвинуть контуры.</p>
 <main>
 <aside aria-label="Снимки"></aside>
@@ -101,7 +101,7 @@ photos.forEach(([file,name],i)=>{
  b.onclick=()=>select(i)
  $('aside').append(b)
 })
-$('nav').onclick=e=>{if(e.target.dataset.mode)showMode(e.target.dataset.mode)}
+$('section nav').onclick=e=>{if(e.target.dataset.mode)showMode(e.target.dataset.mode)}
 $('input').oninput=()=>showMode('compare')
 document.onkeydown=e=>{
  if(e.target.matches('input')||!['ArrowRight','ArrowLeft'].includes(e.key))return
