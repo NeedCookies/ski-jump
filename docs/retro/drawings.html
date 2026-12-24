@@ -31,7 +31,7 @@ text{white-space:pre}
 @media screen{.clean .labels{display:none}}
 @media print{body{background:white}nav{display:none}article{width:1600px;margin:0}}
 </style>
-<nav><a href="index.html">Альбом</a><a href="#site">План</a><a href="#k70">К-70</a><a href="#k90">К-90</a><a href="#details">Узлы</a><a href="K70-K90.pdf">PDF</a>
+<nav><a href="index.html">Альбом</a><a href="#site">План</a><a href="#k70">К-70</a><a href="#k90">К-90</a><a href="#details">Узлы</a><a href="#support">Средняя опора</a><a href="K70-K90.pdf">PDF</a>
 <button onclick="document.body.classList.toggle('clean')">Показать / скрыть выноски</button></nav>
 <script>
 const dir='../../references/'
@@ -49,12 +49,12 @@ function page(id,num,title,sub,content){
  </defs>
  <rect width="1600" height="1000" fill="#faf9f3"/>
  <text x="54" y="52" class="cap">АЛЬМЕТЬЕВСК     /     ЛЫЖНЫЕ ТРАМПЛИНЫ                                           ${sub}</text>
- <text x="52" y="117" class="title">${title}</text><text x="1546" y="115" text-anchor="end" class="h">0${num}   /   04</text>
+ <text x="52" y="117" class="title">${title}</text><text x="1546" y="115" text-anchor="end" class="h">0${num}   /   05</text>
  <path class="fine" d="M54 144H1546 M54 925H1546"/>
  <rect x="54" y="167" width="1492" height="734" fill="url(#grid${num})"/>
  ${content}
  <text x="54" y="968" class="small muted">Эскиз для игры   /   Без масштаба   /   Профили, размеры и шаг связей приблизительны</text>
- <text x="1546" y="968" text-anchor="end" class="cap">ВЕРСИЯ  01</text>
+ <text x="1546" y="968" text-anchor="end" class="cap">ВЕРСИЯ  02</text>
  </svg>`
  document.body.append(article)
 }
@@ -133,6 +133,31 @@ page('k70',2,'К-70   /   Разгон на двух опорах','ПРОДОЛ
  <text x="1152" y="818" class="cap">03    /    ВИД СНИЗУ</text>
  <text x="1152" y="856" class="small">Стол выступает над склоном</text><text x="1152" y="883" class="small">только у самой кромки.</text>
 `)
+// Both views use the same coordinates on the lower chord of the straight span.
+function middleSupport(){
+ const y=x=>260+(x-186)*337/476
+ const joint=[382,y(382)]
+ function leg(topX,footX,footY,side){
+  const outer=[topX,y(topX)]
+  const foot=[footX,footY]
+  const point=(start,end,t)=>start.map((v,i)=>v+(end[i]-v)*t)
+  const inside=t=>point(joint,[footX-side*1.1,footY],t)
+  const outside=t=>point(outer,[footX+side*1.1,footY],t)
+  // The archival view resolves the taper but not the number of diagonals.
+  const rows=[0,.12,.235,.34,.435,.52,.595,.665,.73,.79,.845]
+  const braces=rows.slice(1).map((t,i)=>{
+   const prev=rows[i]
+   return `M${inside(t)}L${outside(t)} M${i%2?outside(prev):inside(prev)}L${i%2?inside(t):outside(t)}`
+  }).join(' ')
+  return `<path d="M${outer}L${outside(.845)}L${inside(.845)}L${joint}Z" fill="#e1eeec" stroke-width="1.8"/>
+    <path d="${braces}" fill="none" stroke-width="1.05"/>
+    <path d="M${inside(.845)}L${outside(.845)}L${footX+side*1.1} ${footY}H${footX-side*1.1}Z" stroke-width="1"/>
+    <path d="M${footX-5} ${footY}h10" stroke-width="2.2"/>`
+ }
+ return `<g stroke="#193d50" fill="#193d50" stroke-linejoin="round" stroke-linecap="round">
+  ${leg(368,347,554,-1)}${leg(396,417,564,1)}
+ </g>`
+}
 page('k90',3,'К-90   /   Эстакада и лестница','ПРОДОЛЬНЫЙ ПРОФИЛЬ',`
  ${side}
  <path d="M54 558Q246 531 466 572Q601 595 727 722L836 793L1028 799L1118 831V901H54Z" fill="url(#soil3)"/>
@@ -144,7 +169,7 @@ page('k90',3,'К-90   /   Эстакада и лестница','ПРОДОЛЬ�
  ${span(186,224,476,337,36,17)}
  <path class="steel" d="M662 597C764 667 847 666 929 675L1031 690"/>
  <path class="fine" d="M662 546C755 612 809 621 933 642L1031 659 M662 546V597L690 580V615L718 597V630L746 610V642L774 621V652L802 630V660L830 637V664L858 643V667L886 649V670L914 654V673L942 659V677L970 663V681L998 668V685L1031 674V690 M690 565V580 M718 582V597 M746 595V610 M774 606V621 M802 615V630 M830 622V637 M858 628V643 M886 634V649 M914 639V654 M942 644V659 M970 648V663 M998 653V668 M1031 659V674"/>
- <path class="steel" d="M344 554L381 398L420 564 M350 555L381 412L414 562 M335 554H355 M407 564H428"/>
+ ${middleSupport()}
  <path class="stair" d="M160 251L889 768H962 M660 596${'h9v6.38'.repeat(25)}L889 758H962V768"/>
  <path class="fine" d="M855 768H964V795H855Z M891 768V795 M929 768V795"/>
  <path class="future" d="M953 711Q1027 711 1118 760"/>
@@ -152,7 +177,7 @@ page('k90',3,'К-90   /   Эстакада и лестница','ПРОДОЛЬ�
  <text x="1045" y="769" class="guess small">≈10 м</text>
  ${call(164,201,'L222 179H267','<text x="279" y="187">Парные выступы над стартом</text>')}
  ${call(108,457,'L174 500H205','<text x="217" y="508">Башня</text>')}
- ${call(382,399,'L477 319H516','<text x="531" y="326">Две стойки сходятся вверху</text>')}
+ ${call(382,399,'L477 319H516','<text x="531" y="326">Обе фермы расширяются кверху</text><text class="cap" x="531" y="358">СРЕДНЯЯ ОПОРА    /    ЛИСТ 05</text>')}
  ${call(811,630,'L866 506H1022','<text x="1022" y="486" text-anchor="end" class="h">Закругление</text>')}
  ${call(782,691,'L693 747H624','<text x="611" y="755" text-anchor="end" class="accent">Лестница идёт дальше вниз</text>')}
  ${call(1029,675,'L1068 589','<text x="1083" y="571" text-anchor="end">Стол</text>')}
@@ -202,6 +227,39 @@ page('details',4,'К-90   /   Конструкция разгона','ДЕТАЛ
  <text class="small" x="72" y="823">По краям старта видны два «рога».</text><text class="small" x="72" y="851">Форма выступов и крепление к бортам</text><text class="small" x="72" y="879">требуют уточнения.</text>
  <text class="small" x="562" y="823">Слева вид вдоль лестницы, справа башня.</text><text class="small" x="562" y="851">Над лестницей видны поперечины</text><text class="small" x="562" y="879">и диагональные связи под настилом.</text>
  <text class="small" x="1077" y="823">По фото читается круглый профиль.</text><text class="small" x="1077" y="851">Число продольных труб и расстояния</text><text class="small" x="1077" y="879">между ними показаны условно.</text>
+`)
+page('support',5,'К-90   /   Средняя опора','УВЕЛИЧЕННЫЙ ВИД СБОКУ',`
+ <path class="guide" d="M967 167V901"/>
+ <rect x="968" y="167" width="580" height="734" fill="#faf9f3"/>
+ <path fill="url(#soil5)" d="M54 818Q277 812 400 832L600 861Q765 886 940 891V901H54Z"/>
+ <path class="earth" d="M54 818Q277 812 400 832L600 861Q765 886 940 891"/>
+ <g transform="translate(500 390) scale(2.85) translate(-382 -399)">
+  <g opacity=".68">
+   ${span(354,224+6*337/17,140,5*337/17,36,5)}
+   <path class="steel" d="M354 342.94L494 442.06"/>
+   <path class="fine" d="M494 427.06V478.06"/>
+  </g>
+  ${middleSupport()}
+  <path class="stair" style="stroke-width:2.4" d="M354 388.59L494 487.87"/>
+ </g>
+ <text x="84" y="216" class="cap">К СТАРТУ</text>
+ <path class="guide" d="M252 245H84l13 -8 M84 245l13 8"/>
+ <text x="914" y="216" class="cap" text-anchor="end">К СТОЛУ</text>
+ <path class="guide" d="M746 245H914l-13 -8 M914 245l-13 8"/>
+ ${call(500,390,'L617 295H656','<text class="h" x="668" y="304">Общий узел</text>')}
+ ${call(455,420,'L369 355H87','<text x="86" y="338">Широкий верх фермы</text>')}
+ ${call(433,616,'L337 550H87','<text x="86" y="534">Диагональные связи</text>')}
+ ${call(737,586,'L706 637H917','<text x="918" y="671" text-anchor="end" class="accent">Лестница под полотном</text>')}
+ ${call(594,822,'L694 761H917','<text x="918" y="744" text-anchor="end">Узкая нижняя часть</text>')}
+ <text x="1007" y="203" class="cap">ФРАГМЕНТ СНИМКА С ВЕРТОЛЁТА</text>
+ <clipPath id="supportPhoto"><rect x="1007" y="229" width="539" height="405"/></clipPath>
+ <g clip-path="url(#supportPhoto)">${photo('k-90-helicopter-',866,36,1447*1.08,950*1.08)}</g>
+ <text x="1007" y="688" class="h">Форма стоек</text>
+ <text x="1007" y="729">Внизу стойки тонкие и стоят на расстоянии</text>
+ <text x="1007" y="760">друг от друга. Кверху каждая расширяется.</text>
+ <text x="1007" y="791">Под разгоном фермы сходятся.</text>
+ <text x="1007" y="846" class="small muted">Ширина ферм, рисунок решётки и форма верхнего</text>
+ <text x="1007" y="875" class="small muted">соединения на снимке неразличимы и даны условно.</text>
 `)
 </script>
 </html>
