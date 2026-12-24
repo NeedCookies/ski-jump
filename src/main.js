@@ -162,6 +162,7 @@ function replayJump() {
   $('cue').textContent='Повтор'
   $('hint').textContent='Потяните для вращения · F1 — камера · Esc — к результату'
   $('meter').hidden=true
+  request=requestAnimationFrame(frame)
 }
 function finishReplay(){
   replay=null
@@ -182,6 +183,7 @@ function close() {
   document.activeElement?.blur()
 }
 function menu() {
+  clearFinish()
   replay=null
   $('finish').hidden=true
   historyFrames=[]
@@ -193,10 +195,11 @@ function menu() {
   nextWind()
   select(settings.selected)
 }
-async function play() {
+async function play(restored=null) {
   if (busy) return
   busy=true
-  if(settings.sound) audioOn()
+  if(!restored)clearFinish()
+  if(settings.sound && !restored) audioOn()
   const label=document.querySelector('[data-do=play]')
   const original=label.innerHTML
   label.textContent='Загрузка…'
@@ -205,13 +208,20 @@ async function play() {
       const {World}=await import('./world.js')
       view=await World.create($('scene'),jumperUrl)
     }
-    const h = new Hill(settings.selected)
+    const h = new Hill(restored?.k??settings.selected)
     if(view.h?.k !== h.k) view.build(h)
     overview=false
-    if(jump?.phase==='out'||jump?.phase==='result'||(settings.windMode!=='auto' && wind!==Number(settings.windMode)))nextWind()
-    jump=new Jump(h,wind,settings.spread)
+    if(restored){
+      historyFrames=restored.frames.map(data=>Object.assign(Object.create(Jump.prototype),data,{h}))
+      jump=historyFrames.at(-1)
+      wind=jump.wind
+      select(h.k)
+    }else{
+      if(jump?.phase==='out'||jump?.phase==='result'||(settings.windMode!=='auto' && wind!==Number(settings.windMode)))nextWind()
+      jump=new Jump(h,wind,settings.spread)
+      historyFrames=[]
+    }
     $('finish').hidden=true
-    historyFrames=[]
     replay=null
     $('menu').hidden=true
     $('game').hidden=false
@@ -489,7 +499,7 @@ function frame(now) {
     feedback()
     if(j.phase==='result')result()
   }
-  request=requestAnimationFrame(frame)
+  if($('finish').hidden)request=requestAnimationFrame(frame)
 }
 
 window.addEventListener('resize',()=>{
@@ -515,3 +525,27 @@ function advance(now){
     }
     last=now
 }
+
+// A reload (including a discarded background tab) must not send a finished
+// jump back to the menu. Store only this tab's replay, without repeating
+// the hill's distance table for every frame.
+const finishKey='ski-jump-finish-1:'+location.pathname
+function clearFinish(){
+  try {sessionStorage.removeItem(finishKey)} catch {}
+}
+function keepFinish(){
+  if(jump?.phase!=='result')return
+  try {
+    const frames=historyFrames.map(({h,...pose})=>pose)
+    sessionStorage.setItem(finishKey,JSON.stringify({k:jump.h.k,frames}))
+  } catch {}
+}
+window.addEventListener('pagehide',keepFinish)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)keepFinish()})
+try {
+  const navigation=performance.getEntriesByType('navigation')[0]
+  if(document.wasDiscarded || !navigation || navigation.type==='reload'){
+    const saved=JSON.parse(sessionStorage.getItem(finishKey))
+    if(hills.includes(saved?.k) && saved.frames?.at(-1)?.phase==='result')play(saved)
+  }else clearFinish()
+} catch {clearFinish()}
