@@ -189,8 +189,12 @@ input[type=range]{width:40%}
 .card[aria-pressed=true]::after {border:3px solid var(--orange)}
 .card.training::before {background-image:url(/training.png);background-size:202% 202%}
 
-#overview {margin-top:12px;padding:9px 15px;font-size:14px;float:left}
-#overview:hover {background:#294767}
+#overview,#aerial {margin-top:12px;padding:9px 15px;font-size:14px;float:left}
+#overview:hover,#aerial:hover {background:#294767}
+#aerial {margin-left:8px}
+.survey .hill>*:not(strong),.survey .metric {display:none}
+.survey .dashboard {display:flex;justify-content:center}
+.survey #overview,.survey #aerial {padding:8px 11px}
 @media(max-width:540px){
   .weather {letter-spacing:0;font-size:9px}
   .section-title hr {display:none}

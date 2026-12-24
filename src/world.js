@@ -9,15 +9,20 @@ const mix=T.MathUtils.lerp
 function sky() {
   const geo=new T.SphereGeometry(340,100,64)
   const pos=geo.attributes.position, uv=geo.attributes.uv
+  const tint=[]
   // Wrap a 180° panorama across both camera directions. Mirror behind the course.
   for(let i=0;i<pos.count;i++) {
     const a=Math.atan2(pos.getZ(i),pos.getX(i))
     uv.setXY(i,.72+a/Math.PI,.5+Math.asin(clamp(pos.getY(i)/340,-1,1))*3/Math.PI)
+    // Below the panorama fade to haze instead of stretching its last
+    // row into vertical stripes during the high aerial view.
+    tint.push(1,1,1,T.MathUtils.smoothstep(uv.getY(i),.018,.135))
   }
+  geo.setAttribute('color',new T.Float32BufferAttribute(tint,4))
   const map=new T.TextureLoader().load('/valley.png')
   map.wrapS=T.MirroredRepeatWrapping
   map.colorSpace=T.SRGBColorSpace
-  return new T.Mesh(geo,new T.MeshBasicMaterial({map,side:T.BackSide,fog:false,depthWrite:false}))
+  return new T.Mesh(geo,new T.MeshBasicMaterial({map,side:T.BackSide,fog:false,depthWrite:false,vertexColors:true,transparent:true}))
 }
 
 export function followCamera(camera,j,mode,aspect) {
@@ -29,7 +34,7 @@ export function followCamera(camera,j,mode,aspect) {
   const incline=x<0?-h.runGrade(x): -h.grade(x)
   let eye,aim
   if(mode===0) {
-    const back=3.55+flight*.9+stop*.8-(h.k===50?1.32*start:0)
+    const back=3.55+flight*.9+stop*.8-(h.k===50?1.32:h.retro?.76:0)*start
     const above=Math.max(2.1,back*incline+.97)+flight*.5-(h.k===50?.33*start:0)
     eye=V(x-back,y+above,.68*start+1.4*flight+.85*stop)
     aim=V(x+1.55,y+.49+start*.12,0)
@@ -69,14 +74,29 @@ export function followCamera(camera,j,mode,aspect) {
   if(mode===2) camera.rotateZ(-j.balance*.32*flight*(1-stop))
 }
 
-export function overviewCamera(camera,site,aspect) {
+export function overviewCamera(camera,site,aspect,view) {
   const {origin}=site
-  const retro=origin.h.retro
-  camera.position.set((retro?118:65)-origin.x,(retro?22:5)-origin.y,-origin.z)
+  const {h}=origin
   camera.aspect=aspect
-  camera.fov=2*Math.atan(Math.tan(.304)*Math.max(1,1.38/aspect))*180/Math.PI
+  if(h.retro){
+    // Close up, frame the selected truss. Pulling back centres both hills.
+    const {yaw=.31,elevation=.36,zoom=1,both=false}=view??{}
+    const angle=both?yaw+origin.heading:yaw
+    const wide=both?1:T.MathUtils.smoothstep(zoom,1,2.55)
+    const centre=V(-31-origin.x,58-origin.y,-origin.z).applyAxisAngle(V(0,1,0),origin.heading)
+    const close=1-T.MathUtils.smoothstep(zoom,.34,1)
+    const target=V(-h.length*(.51+.205*close),h.inrun(-h.length)*.43,0).lerp(centre,wide)
+    const radius=Math.min(275,(both?197:h.length*1.55)*zoom*Math.max(1,.82/aspect))
+    const horizontal=radius*Math.cos(elevation)
+    camera.position.set(horizontal*Math.sin(angle),radius*Math.sin(elevation),horizontal*Math.cos(angle)).add(target)
+    camera.lookAt(target)
+    camera.fov=42
+  }else{
+    camera.position.set(65-origin.x,5-origin.y,-origin.z)
+    camera.fov=2*Math.atan(Math.tan(.304)*Math.max(1,1.38/aspect))*180/Math.PI
+    camera.lookAt(-origin.x,18-origin.y,-origin.z)
+  }
   camera.updateProjectionMatrix()
-  camera.lookAt(-origin.x,(retro?35:18)-origin.y,-origin.z)
 }
 
 // Angles belong to the viewer, independent of flight controls and replay time.
@@ -89,7 +109,8 @@ export function orbitCamera(camera,j,site,aspect,{yaw,elevation,distance}){
   // the camera is beyond the crest. Only lift the free camera.
   for(let i=1;i<=12;i++){
     const t=i/12, x=aim.x+offset.x*t,z=offset.z*t
-    let floor=height(origin.x+x,origin.z+z)-origin.y
+    const [px,pz]=origin.h.retro?origin.toWorld(x,z):[origin.x+x,origin.z+z]
+    let floor=height(px,pz)-origin.y
     if(x<0 && Math.abs(z)<1)floor=Math.max(floor,j.h.inrun(Math.max(-j.h.length,x)))
     if(j.h.k===50 && x<-j.h.length){
       // The three benches and rear guardrail stand above the terrain mesh.
@@ -144,12 +165,13 @@ export class World {
     this.track=course(h)
     this.scene.add(this.track)
     this.h=h
-    this.sun.color.set(h.retro?0xffb47c:0xfff6eb)
+    this.sun.color.set(h.retro?0xffdebc:0xfff6eb)
     this.sun.intensity=h.k===10?1.38:2.1
     this.fill.intensity=h.k===10?2.12:1.87
-    this.fill.color.set(h.retro?0xb7b9fa:0xc9ddff)
-    this.sky.material.color.set(h.retro?0xffbea4:0xffffff)
-    this.scene.fog=new T.FogExp2(h.retro?0xecd8db:0xd9e8f6,.008)
+    this.fill.color.set(h.retro?0xb6cff1:0xc9ddff)
+    this.scene.background.set(h.retro?0xc7d8e6:0xaccfe8)
+    this.sky.material.color.set(h.retro?0xffeee0:0xffffff)
+    this.scene.fog=new T.FogExp2(h.retro?0xc8d7e6:0xd9e8f6,.008)
     this.sky.rotation.y=h.retro?.1:0
   }
   draw(j,mode,overview=false,orbit=null) {
@@ -163,12 +185,20 @@ export class World {
       this.renderer.setSize(width,height,false)
     }
     this.athlete.pose(j,!overview && mode===2)
-    if(overview) overviewCamera(this.camera,this.track.userData.site,width/height)
+    this.camera.near=overview && j.h.retro?1:.04
+    if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
     else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
     else followCamera(this.camera,j,mode,width/height)
-    this.scene.fog.density=overview?.0038:.007
+    this.scene.fog.density=j.h.retro?(overview?.0025:.0041):overview?.0038:.007
     this.sky.position.copy(this.camera.position)
-    this.sun.target.position.set(j.x+5,j.y-2,0)
+    if(overview && j.h.retro)this.sun.target.position.set(-j.h.length*.53,j.y*.36,0)
+    else this.sun.target.position.set(j.x+5,j.y-2,0)
+    const span=overview && j.h.retro?43:22
+    const shadow=this.sun.shadow.camera
+    if(shadow.right!==span){
+      Object.assign(shadow,{left:-span,right:span,top:span,bottom:-span})
+      shadow.updateProjectionMatrix()
+    }
     this.sun.position.copy(this.sun.target.position).add(V(14,j.h.retro?24:42,36))
     this.renderer.render(this.scene,this.camera)
   }

@@ -88,7 +88,8 @@ function help() {
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
-    <p>V — обзор перед стартом · R — заново · Esc — пауза</p>
+    <p><b>Обзор комплекса.</b> Нажмите V перед стартом. На К-70 и К-90 можно вращать вид левой кнопкой мыши, менять масштаб колёсиком и посмотреть обе горы сверху.</p>
+    <p>R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
 }
 function preferences() {
@@ -231,10 +232,15 @@ function camera(mode) {
   clearTimeout(timer)
   timer=setTimeout(()=>$('cameraName').hidden=true,1300)
 }
-function toggleOverview(){
-  if(jump?.phase==='ready') overview=!overview
+function retroView(both){
+  return both?{yaw:Math.PI/2,elevation:.95,zoom:1,both}:
+    {yaw:.31,elevation:.36,zoom:1,both}
 }
-const actions={overview:toggleOverview,play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
+function toggleOverview(){
+  if(jump?.phase!=='ready')return
+  overview=overview?false:jump.h.retro?retroView(false):true
+}
+const actions={overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
   sound(){settings.sound=!settings.sound; updateSound(); save()},
   full(){return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}
 }
@@ -260,7 +266,13 @@ const canvas=$('scene')
 canvas.oncontextmenu=e=>e.preventDefault()
 let drag=null
 canvas.onpointerdown=e=>{
-  if(!jump || dialog.open || overview || drag)return
+  if(!jump || dialog.open || drag)return
+  if(overview){
+    if(!jump.h.retro || e.button!==0)return
+    canvas.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:overview}
+    return
+  }
   const free=replay || jump.phase==='out' || (jump.phase==='ready' && settings.camera===orbitMode)
   if(e.button!==1 && !(e.button===0 && (e.shiftKey || free)))return
   e.preventDefault()
@@ -271,12 +283,13 @@ canvas.onpointermove=e=>{
   if(!drag || drag.id!==e.pointerId || dialog.open)return
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
   if(!drag.moved && Math.hypot(dx,dy)<4)return
-  if((replay||settings).camera!==orbitMode)camera(orbitMode)
+  if(!drag.view && (replay||settings).camera!==orbitMode)camera(orbitMode)
   drag.moved=true
   drag.x=e.clientX
   drag.y=e.clientY
-  orbit.yaw-=dx*.009
-  orbit.elevation=clamp(orbit.elevation+dy*.007,-.48,1.42)
+  const angles=drag.view||orbit
+  angles.yaw-=dx*.009
+  angles.elevation=clamp(angles.elevation+dy*.007,drag.view?.1:-.48,drag.view?1.5:1.42)
   canvas.style.cursor='grabbing'
 }
 canvas.onpointerup=e=>{
@@ -288,7 +301,13 @@ canvas.onlostpointercapture=e=>{
   canvas.style.cursor=''
 }
 canvas.onwheel=e=>{
-  if(dialog.open || overview || (replay||settings).camera!==orbitMode)return
+  if(dialog.open)return
+  if(overview && jump.h.retro){
+    e.preventDefault()
+    overview.zoom=clamp(overview.zoom*Math.exp(e.deltaY*.001),.34,2.95)
+    return
+  }
+  if(overview || (replay||settings).camera!==orbitMode)return
   e.preventDefault()
   orbit.distance=clamp(orbit.distance*Math.exp(e.deltaY*.001),2.2,10)
 }
@@ -347,6 +366,10 @@ document.onkeyup=e=>keys.delete(e.code)
 
 function feedback() {
   const j=jump
+  const survey=Boolean(overview && j.h.retro)
+  $('hud').classList.toggle('survey',survey)
+  $('aerial').hidden=!survey
+  if(survey)$('aerial').textContent=overview.both?'Эстакада К-'+j.h.k:'Обе горы'
   $('overview').hidden=j.phase!=='ready'
   $('overview').textContent=overview?'К старту':'Обзор комплекса'
   $('speed').textContent=Math.round(j.speed*3.6)
@@ -354,8 +377,8 @@ function feedback() {
   let title, hint, value, center, width, good=false
   switch(j.phase) {
     case 'ready':
-      title=overview?'Альметьевск · К-'+j.h.k:'Нажмите для старта'
-      hint=overview?'V — к старту · Пробел — начать разгон':settings.camera===orbitMode?
+      title=overview?(overview.both?'К-70 и К-90':'Альметьевск · К-'+j.h.k):'Нажмите для старта'
+      hint=overview?(j.h.retro?'ЛКМ — вращение · Колёсико — масштаб · V — к старту':'V — к старту · Пробел — начать разгон'):settings.camera===orbitMode?
         'Потяните для вращения · Колёсико — масштаб':'Щелчок или пробел · F1 — камера · Shift + ЛКМ — вращение'
       break
     case 'run': {
