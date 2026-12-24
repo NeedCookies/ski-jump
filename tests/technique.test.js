@@ -313,15 +313,47 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
   const {early,late,cue}=new Hill(k).pushWindow
   assert.ok(early-late>=.35 && cue>early)
   const clean=takeoff(k)
+  assert.ok(clean.vy>0 && clean.vy<=.35)
+  assert.ok(takeoff(k,1.2,1,0).vy<0)
   for(let i=0;i<=36;i++){
     const lead=late+(early-late)*i/36
     const j=takeoff(k,1.2,1,lead)
     assert.equal(j.time,clean.time)
     assert.ok(j.quality>.8,lead+' с до края, сила '+j.quality)
     assert.ok(posture(j).frame>=13)
-    assert.ok(j.vy<=0 && j.vx>0)
+    assert.ok(j.vy<=.35 && j.vx>0)
   }
   for(const lead of [0,.04,.56])assert.ok(takeoff(k,1.2,1,lead).quality<.4)
+})
+
+test('После отрыва носки лыж поднимаются, а корпус продолжает ложиться вперёд без второго толчка',()=>{
+  const angle=(a,b)=>Math.atan2(a.y-b.y,a.x-b.x)*180/Math.PI
+  for(const k of hills)for(const lead of [.16,.32]){
+    const j=takeoff(k,1.2,1,lead)
+    const leg=athlete.limbs[0]
+    let initial,previous,peakSki=-Infinity
+    while(j.air<=.35){
+      j.steer(j.optimal-j.target,0)
+      athlete.pose(j)
+      const hip=point(athlete.body),shoulder=point(leg.arm)
+      const torso=angle(shoulder,hip),body=angle(shoulder,point(leg.foot))
+      peakSki=Math.max(peakSki,angle(tip(leg),point(leg.ski)))
+      const at='К-'+k+' через '+Math.round(j.air*1000)+' мс'
+      if(!previous)initial=torso
+      else{
+        assert.ok(j.vy<previous.vy && j.y<.01,at)
+        assert.ok(hip.x>previous.hip.x && body<previous.body,at)
+        assert.ok(torso<=initial+.2,at)
+        if(j.air>.05){
+          assert.ok(shoulder.y<previous.shoulder.y,at)
+          assert.ok(kneeAngle(leg)>175*Math.PI/180,at)
+        }
+      }
+      previous={hip,shoulder,body,torso,vy:j.vy}
+      j.tick()
+    }
+    assert.ok(peakSki>4 && previous.torso<initial-3,'К-'+k)
+  }
 })
 
 test('На К-30 две кнопки с небольшим разбросом дают пологий выход с края стола',()=>{
@@ -337,7 +369,7 @@ test('На К-30 две кнопки с небольшим разбросом д
   while(j.phase==='air'){
     j.steer(j.optimal-j.target,0)
     peak=Math.max(peak,j.clearance)
-    assert.ok(j.y<=0)
+    assert.ok(j.y<.01)
     j.tick()
   }
   assert.ok(peak<3.2 && j.distance>=27)

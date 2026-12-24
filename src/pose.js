@@ -39,12 +39,20 @@ export function posture(j) {
   const flight=smooth((frame-24)/(flightFrame-24))
   const roll=clamp(j.balance*.63,-.39,.39)*smooth(t/.12)*(1-landing)
   const lean=(left-right)*.24*(1-smooth(t/.12))
-  // The exported flight pose already raises the shoulders above the bindings.
-  // Reference the player's trim to the horizon, not the descending path.
+  // PushOff already rolls the straightening legs forwards. Keep its basis
+  // on the tangent at release while the skis independently pick up air.
+  const lip=Math.atan(j.h.runGrade(0))
   const trim=-.085-.25*clamp(j.error,-1,1)
-  const pitch=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
-  const ski=pitch+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
+  // Let the legs finish extending before the last part of the forward
+  // lean. This comes from the takeoff sequence, independent of ski lift.
+  const extension=.075*smooth((frame-releaseFrame)/14)*(1-smooth((frame-28)/20))
+  const pitch=running?table:mix(mix(lip,trim,flight)+extension,slope,landing)
+  const boot=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
+  const ski=boot+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
+  // Keep the chest low through the last part of extension. The authored
+  // spine briefly opens at sample 20, after the knees are already straight.
+  const hinge=-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,pitch,ski,spread,roll,lean,load,seat,landing,stand,telemark,flex,
+  return {frame,flight,pitch,boot,ski,hinge,spread,roll,lean,load,seat,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }

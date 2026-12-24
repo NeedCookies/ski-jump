@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {smooth} from './physics.js'
-import {posture,flightFrame} from './pose.js'
+import {posture,releaseFrame,flightFrame} from './pose.js'
 
 const V=(...v)=>new T.Vector3(...v)
 const Q=()=>new T.Quaternion()
@@ -27,10 +27,12 @@ function move(b,p){
 // playback direction or frame rate. No second skinned character is needed.
 function samples(model,animations,bones,suit){
   const mixer=new T.AnimationMixer(model)
+  const pelvis=model.getObjectByName('Pelvis')
   function sample(){
     return {
       rotation:bones.map(b=>b.quaternion.clone()),
-      centre:model.getObjectByName('Pelvis').position.clone(),
+      centre:pelvis.position.clone(),
+      hip:point(pelvis),
       fit:suit.morphTargetInfluences[0]
     }
   }
@@ -68,6 +70,7 @@ export class Athlete extends T.Group {
     const bone=name=>scene.getObjectByName(name)
     this.body=bone('Pelvis')
     this.spine=bone('Spine')
+    this.neck=bone('Neck')
     this.head=bone('Head')
     this.helmet=bone('Helmet')
     this.suit=bone('Suit')
@@ -143,12 +146,14 @@ export class Athlete extends T.Group {
   }
 
   fly(p){
-    rotate(this.spine,turn(Z,.06*p.flight))
+    rotate(this.spine,turn(Z,p.hinge+.06*p.flight))
+    if(p.hinge)rotate(this.neck,turn(Z,-p.hinge))
     for(const leg of this.limbs){
       // Fan out from the hip, leaving the straight knee and toe pin intact.
       const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight*leg.s
       rotate(leg.thigh,turn(Y,extra))
-      rotate(leg.ski,turn(Z,p.ski-p.pitch))
+      rotate(leg.foot,turn(Z,p.boot-p.pitch))
+      rotate(leg.ski,turn(Z,p.ski-p.boot))
       rotate(leg.ski,turn(Y,leg.s*p.close*.21))
     }
   }
@@ -213,16 +218,26 @@ export class Athlete extends T.Group {
     this.sample(p)
     if(p.seat||p.load)this.crouch(p)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
-    if(p.flight)this.fly(p)
+    if(p.hinge || p.boot!==p.pitch || p.flight)this.fly(p)
+    let offset
+    if(j.phase==='air' && p.frame>=releaseFrame){
+      // The Blender clip pivots about fixed bindings. In the air the legs
+      // swing behind the jumper, not the jumper around stationary boots.
+      // Transfer the reference from release to glide in the same clip time.
+      const start=this.clips.frames[releaseFrame].hip.clone().applyAxisAngle(Z,Math.atan(j.h.runGrade(0)))
+      const end=this.clips.frames[flightFrame].hip.clone().applyAxisAngle(Z,p.pitch)
+      const glide=V(mix(end.x,.16,.76),mix(end.y,.72,.72),0)
+      const progress=smooth((p.frame-releaseFrame)/(flightFrame-releaseFrame))
+      offset=start.lerp(glide,progress).sub(point(this.body).applyAxisAngle(Z,p.pitch))
+    }
     if(p.landing)this.land(j,p)
     this.helmet.visible=this.suit.visible=!firstPerson
-    this.rotation.set(-p.roll,0,p.pitch,'ZXY')
+    // Bank around the longitudinal ski axis even when the boots pitch up.
+    this.rotation.set(-p.roll,0,p.boot,'ZXY')
+    this.rotateZ(p.pitch-p.boot)
     this.position.set(j.x,j.y+.015,0)
+    if(offset)this.position.addScaledVector(offset,1-p.landing)
     if(j.phase==='air'){
-      const hips=point(this.body).sub(this.position)
-      const air=smooth(j.air/.31)*(1-p.landing)
-      this.position.x-=air*(hips.x-.16)*.76
-      this.position.y+=air*(.72-hips.y)*.72
       const tail=this.position.x-.96*Math.cos(p.ski)
       if(tail<0)this.position.y=Math.max(this.position.y,j.h.inrun(tail)+.96*Math.sin(p.ski)+.015)
     }

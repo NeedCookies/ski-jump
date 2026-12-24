@@ -160,10 +160,10 @@ export class Jump {
     this.balance=.58*(a-b)+(both ? clamp((r-l)*2,-.25,.25) : 0)
     const table=Math.atan(this.h.runGrade(0))
     this.pushLead=l===null||r===null ? null : this.time-(l+r)*.5
-    // A clean drive flattens the exit angle. Limit the normal impulse
-    // to the amount needed to cancel descent along the take-off table.
-    const impulse=Math.min(2.1,-v*Math.tan(table))*this.quality
     const forward=v+.32*this.quality
+    // One impulse normal to the table. At full extension it cancels the
+    // downhill velocity with only a small upward component left at release.
+    const impulse=(-forward*Math.tan(table)+.35)*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
     this.releaseDrive=(this.leg(l).extension+this.leg(r).extension)*.5
@@ -212,7 +212,10 @@ export class Jump {
       const opening=this.opening
       const angle=this.skiAngle-path
       const area=(.74+.26*opening+opening*(this.spread-1)*.24)*Math.exp(-3.2*(angle-.39)**2)
-      const lift = (.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
+      // Rebalance the extra height from the drive without shortening
+      // jumps that simply run off the lip.
+      const liftScale=1-.14*this.quality
+      const lift = liftScale*(.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
       const drag = (.0078 - .0055*form + .008*flare + .0007*(area-1)) * v
       this.vx += (-dx*drag - dy*lift)*dt
       this.vy += (dx*lift - dy*drag - g)*dt
