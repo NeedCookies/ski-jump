@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {bed} from './terrain.js'
+import {bed,stairEnd,stairLevel,trussDepth} from './terrain.js'
+import {startDeck,flight} from './retroStart.js'
 import {smooth} from './physics.js'
 import {numbers} from './metres.js'
 
@@ -11,11 +12,11 @@ const snow=0xeff8ff, timber=0x855a40, red=0xc53829
 const lerp=T.MathUtils.lerp
 export const towerSite={x:-48,z:2}
 
-function start(b,tube,h){
+function tower(b,tube,h,half){
   const large=h.k===90, x=-h.length, y=h.inrun(x)
-  const rear=x-(large?4.6:3.4),front=rear+(large?2.08:1.55)
-  const bottom=bed(h,rear)-.12,cap=y+(large?1.95:-.26)
-  const w=large?1.36:1.08, levels=Math.ceil((cap-bottom)/2.25)
+  const rear=x-(large?6.62:3.65),front=rear+(large?2.64:1.6)
+  const bottom=bed(h,rear)-.12,cap=y-.26
+  const w=half-.22, levels=Math.ceil((cap-bottom)/2.25)
   for(const s of sides){
     for(const a of [rear,front])tube.box(steel,a,(cap+bottom)/2,s*w,cap-bottom,.17,.17,Math.PI/2)
     for(let i=0;i<levels;i++){
@@ -27,90 +28,56 @@ function start(b,tube,h){
       b.box(steel,end,hi,0,.097,.097,w*2)
       if(!large || hi<y-.42)b.rail(light,end,lo,w,end,hi,-w,.09)
     }
-    b.beam(steel,front,y-2.44,x,y-.38,s*w,.16)
+    if(!large || s>0)b.beam(steel,front,y-2.44,x,y-.38,s*w,.16)
     b.box(dark,(rear+x)/2,y-.36,s*w,x-rear,.26,.18)
-    // The high flared cheeks and two upswept tips are visible from the table.
-    const z=s*1.52
-    for(const p of [rear,front,x])b.box(steel,p,y+.45,z,.085,1.08,.085)
-    for(const dy of [.28,.58,.98])tube.beam(light,rear,y+dy,x,y+dy,z,.072)
-    if(large){
-      for(let j=0;j<9;j++){
-        const d=j*.19
-        b.rail(j%2?steel:0x516a76,x-1.6,y+d,1.55*s,x+.44,y+d-.32,1.25*s,.186,.08)
-      }
-      tube.rail(dark,x-1.62,y+1.67,s*1.56,x+.46,y+1.35,s*1.25,.094)
-      tube.rail(steel,x-1.57,y+1.66,s*1.56,x-.32,y+2.32,s*1.8,.14)
-      tube.rail(light,x-.32,y+2.32,s*1.8,x+.35,y+1.34,s*1.29,.108)
-    }
-    b.box(steel,x-.33,y+.25,s*.95,.09,.55,.095)
   }
-  for(const dy of [.29,.63,.99])b.box(light,rear,y+dy,0,.075,.075,3.06)
-  b.box(steel,(rear+x)/2,y-.18,0,x-rear,.31,3.2)
-  b.box(snow,(rear+x)/2,y-.012,0,x-rear,.065,3.18)
-  b.box(timber,x-.33,y+.53,0,.235,.103,2.18)
 }
 
-// Sheet 05. The legs spread apart towards the ground while each truss
-// narrows to a single foot. Both inner chords meet under the same crossbeam.
-function middle(b,tube,h,depth){
+function middle(b,tube,h,depth,half){
   const joint=-h.length*.75
   const base=x=>h.inrun(x)-depth
   if(h.k===70){
     const floor=bed(h,joint)-.1
     tube.beam(steel,joint,floor,joint,base(joint)-.42,0,.245)
-    for(const s of sides)tube.rail(steel,joint,base(joint)-1.12,0,joint,base(joint),s*.96,.14)
-    b.box(dark,joint,base(joint),0,.22,.21,2.26)
+    for(const s of sides)tube.rail(steel,joint,base(joint)-1.12,0,joint,base(joint),s*(half-.13),.14)
+    b.box(dark,joint,base(joint),0,.22,.21,half*2)
     return
   }
-  for(const side of sides){
-    const head=joint+side*1.27,foot=joint+side*3.13
-    const floor=bed(h,foot)-.12
-    b.box(steel,foot,floor+.21,0,.48,.42,2.83)
-    for(const z of [-1.12,1.12]){
-      const inner=t=>[lerp(joint,foot-side*.083,t),lerp(base(joint),floor,t)]
-      const outer=t=>[lerp(head,foot+side*.083,t),lerp(base(head),floor,t)]
-      for(const chord of [inner,outer])tube.beam(steel,...chord(0),...chord(.85),z,.137)
-      tube.beam(dark,foot,floor,...inner(.85),z,.216)
-      tube.beam(steel,foot,floor,...outer(.85),z,.139)
-      const rows=[0,.12,.235,.34,.435,.52,.595,.665,.73,.79,.85]
-      for(let i=1;i<rows.length;i++){
-        const a=rows[i-1],c=rows[i]
-        b.beam(steel,...inner(c),...outer(c),z,.081)
-        b.beam(light,...(i%2?inner:outer)(a),...(i%2?outer:inner)(c),z,.085)
-        if(z>0 && i%2===0)b.box(steel,...outer(c),0,.092,.092,2.3)
-      }
-    }
-  }
-}
-
-function stairs(b,tube,h,depth){
-  const top=-h.length,end=-6.25
-  const y=x=>h.inrun(top)+h.runGrade(top)*(x-top)-depth
-  const count=Math.ceil((end-top)/.28),dx=(end-top)/count
-  for(let i=0;i<count;i++){
-    const x=top+(i+.5)*dx
-    b.box(i%2?0x805b49:0x936b52,x,y(x),0,dx+.02,.078,1.21)
-  }
+  // One three-chord truss on each side of the central stair. Looking
+  // downhill the feet spread sideways. Each leg ends in a single tube.
+  b.box(dark,joint,base(joint)-.14,0,.39,.27,2*half)
   for(const s of sides){
-    const z=s*.64
-    b.beam(steel,top,y(top)-.1,end,y(end)-.1,z,.23,.089)
-    for(const d of [.46,.91])tube.beam(light,top,y(top)+d,end,y(end)+d,z,.057)
-    for(let i=0;i<=24;i++){
-      const x=lerp(top,end,i/24)
-      b.box(steel,x,y(x)+.4,z,.059,1.06,.059)
+    const foot=[joint,bed(h,joint)+.15,s*3.82]
+    const head=[[-1.28,half-.1],[1.28,half-.1],[0,.86]].map(([dx,z])=>
+      [joint+dx,base(joint+dx)-.12,s*z])
+    const ring=t=>head.map(point=>point.map((v,i)=>lerp(v,foot[i],t)))
+    let last=head
+    for(const [i,t] of [0,.115,.23,.34,.45,.55,.64,.72,.79,.855].entries()){
+      const row=ring(t)
+      for(let j=0;j<3;j++){
+        const next=(j+1)%3
+        tube.rail(steel,...row[j],...row[next],.092)
+        if(!i)continue
+        tube.rail(dark,...last[j],...row[j],.126)
+        b.rail(light,...last[i%2?j:next],...row[i%2?next:j],.083)
+      }
+      last=row
     }
-    b.beam(steel,end,bed(h,end)-.14,end,y(end),s*.81,.18)
-    b.beam(steel,end+2.2,bed(h,end+2.2)-.14,end+2.2,y(end),s*.81,.18)
-    // A short final flight connects the landing back to the snow bank.
-    const last=bed(h,end+1.42)
-    for(let i=0;i<13;i++)b.box(timber,end+1.42,lerp(y(end),last,i/12),(1.18+i*.255)*s,.98,.11,.26)
-    for(const a of [end+.99,end+1.85])b.rail(steel,a,y(end)-.08,1.18*s,a,last-.08,4.24*s,.13)
+    const neck=ring(.9)[2]
+    for(const p of last)tube.rail(steel,...p,...neck,.13)
+    tube.rail(dark,...neck,...foot,.24)
+    b.box(steel,foot[0],foot[1]-.12,foot[2],.54,.48,.54)
   }
-  b.box(dark,end+1.19,y(end)-.16,0,2.4,.29,2.28)
-  b.box(snow,end+1.19,y(end),0,2.43,.074,2.3)
 }
 
-function deck(b,tube,h,depth){
+function stairs(b,tube,h){
+  const top=-h.length
+  const y=stairLevel(h,top),low=stairLevel(h,stairEnd)
+  flight(b,tube,top,stairEnd,-.72,.72,y,low,[-.72,.72])
+  return low
+}
+
+function deck(b,tube,h,depth,half){
   const top=-h.length,large=h.k===90
   const height=x=>h.inrun(x)
   const underside=x=>height(x)-(large?lerp(.46,depth,smooth(-x/16)):depth)
@@ -121,10 +88,16 @@ function deck(b,tube,h,depth){
     const y=height(x),v=height(u)
     const frame=large||x< -19
     if(frame){
-      b.box(steel,x,y-.31,0,.129,.15,2.55)
-      b.box(steel,x,underside(x),0,.124,.119,2.38)
+      b.box(steel,x,y-.31,0,.129,.15,2*half+.15)
+      // Leave the bottom landing open between the side trusses.
+      if(!large || x> -7)b.box(steel,x,underside(x),0,.124,.119,2*half)
+      else if(x<=stairEnd){
+        const support=stairLevel(h,x)-.27
+        b.box(steel,x,support,0,.124,.119,2*half)
+        for(const s of sides)b.beam(steel,x,support,x,underside(x),s*(half-.11),.096)
+      }
       for(const s of sides){
-        const z=1.12*s
+        const z=(half-.11)*s
         tube.beam(steel,x,underside(x),u,underside(u),z,.148)
         tube.beam(light,x,y-.27,x,underside(x),z,.114)
         b.beam(steel,x,underside(x),u,v-.27,z,.104)
@@ -132,7 +105,7 @@ function deck(b,tube,h,depth){
       }
     }
     for(const s of sides){
-      const z=1.214*s
+      const z=half*s
       const shade=x>=-3.85?red:large?steel:0x577780
       b.box(steel,x,y+(guard(x)-.24)/2,z,.068,guard(x)+.24,.075)
       tube.beam(dark,x,y+guard(x),u,v+guard(u),z,.058)
@@ -145,32 +118,34 @@ function deck(b,tube,h,depth){
     for(let j=0;j<4;j++){
       const a=lerp(x,u,j/4),c=lerp(x,u,(j+1)/4)
       const strip=(color,z,dy,thick,width)=>b.beam(color,a,height(a)+dy,c,height(c)+dy,z,thick,width)
-      strip(light,0,-.165,.167,2.42)
-      strip(snow,0,-.067,.122,2.36)
+      strip(light,0,-.165,.167,half*2)
+      strip(snow,0,-.067,.122,half*2-.06)
       for(const s of sides){
         strip(0x7796b0,s*.17,.002,.011,.158)
         strip(0xc8e1f4,s*.17,.008,.01,.111)
       }
-      if(!frame)for(const s of sides)strip(timber,s*1.11,-.36,.41,.13)
+      if(!frame)for(const s of sides)strip(timber,s*(half-.1),-.36,.41,.13)
     }
   }
-  for(const s of sides)b.box(red,0,.07,s*1.215,.1,.51,.092)
+  for(const s of sides)b.box(red,0,.07,s*half,.1,.51,.092)
   if(!large){
     // Low timber face on the earth fill, with no trestles down the landing.
-    for(let i=0;i<7;i++)b.box(i%2?timber:0x744d39,-.08,-.32-.171*i,0,.145,.164,2.37)
-    for(const s of sides)b.box(timber,-.04,-.79,s*1.08,.16,1.34,.14)
+    for(let i=0;i<7;i++)b.box(i%2?timber:0x744d39,-.08,-.32-.171*i,0,.145,.164,half*2)
+    for(const s of sides)b.box(timber,-.04,-.79,s*(half-.13),.16,1.34,.14)
   }
 }
 
-function knoll(b,tube,group,h,width){
+function knoll(b,tube,group,h,width,low){
+  // Continue under the table to a level landing at the foot of the stairs.
+  const surfaceY=x=>x>=0?h.ground(x):x<=-3?low:low+(h.ground(0)-low)*((x+3)/3)**2
   // The missing first section of K90 is raised about ten metres at the lip.
   const points=[],indices=[]
-  for(let x=0;x<=24;x+=.5){
-    const y=h.ground(x),i=points.length/3
+  for(let x=stairEnd;x<=24;x+=.25){
+    const y=surfaceY(x),i=points.length/3
     for(const s of sides)points.push(x,y,s*width(x))
     if(x===24)break
     indices.push(i,i+1,i+2,i+1,i+3,i+2)
-    b.beam(steel,x,y-.32,x+.5,h.ground(x+.5)-.32,0,.42,width(x+.5)*2)
+    b.beam(steel,x,y-.37,x+.25,surfaceY(x+.25)-.37,0,.36,width(x+.25)*2)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -179,13 +154,22 @@ function knoll(b,tube,group,h,width){
   const surface=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xe1ecf8}))
   surface.receiveShadow=true
   group.add(surface)
-  for(let x=0;x<21;x+=4){
-    const y=h.ground(x)-.54
+  for(const s of sides){
+    const z=s*(width(0)-.12)
+    for(let i=0;i<8;i++){
+      const a=stairEnd*(1-i/8),c=stairEnd*(1-(i+1)/8)
+      b.box(steel,a,surfaceY(a)+.32,z,.074,.85,.074)
+      tube.beam(steel,a,surfaceY(a)+.73,c,surfaceY(c)+.73,z,.078)
+      b.beam(dark,a,surfaceY(a)-.45,c,surfaceY(c)-.45,z,.23,.17)
+    }
+  }
+  for(const x of [-7,-3.5,0,4,8,12,16,20]){
+    const y=surfaceY(x)-.54
     b.box(steel,x,y,0,.22,.27,width(x)*2)
     for(const s of sides){
       const z=s*(width(x)-.5)
       tube.beam(steel,x,bed(h,x)-.22,x,y,z,.24)
-      if(x<16)b.rail(light,x,bed(h,x),z,x+4,h.ground(x+4)-.54,s*(width(x+4)-.5),.13)
+      if(x>=0 && x<16)b.rail(light,x,bed(h,x),z,x+4,h.ground(x+4)-.54,s*(width(x+4)-.5),.13)
       if(x<16)b.rail(steel,x,bed(h,x),z,x,y,-z,.136)
     }
   }
@@ -193,13 +177,15 @@ function knoll(b,tube,group,h,width){
 
 export function historicHill(b,tube,group,lane){
   const {h,width}=lane
-  const depth=h.k===90?2.44:1.23
-  start(b,tube,h)
-  middle(b,tube,h,depth)
-  deck(b,tube,h,depth)
+  const depth=h.k===90?trussDepth:1.23
+  const half=h.k===90?2.1:1.8
+  tower(b,tube,h,half)
+  startDeck(b,tube,h,half,depth)
+  middle(b,tube,h,depth,half)
+  deck(b,tube,h,depth,half)
   if(h.k===90){
-    stairs(b,tube,h,depth)
-    knoll(b,tube,group,h,width)
+    const low=stairs(b,tube,h)
+    knoll(b,tube,group,h,width,low)
   }
   for(let x=0;x<h.bottomX;x++){
     const y=h.ground(x),v=h.ground(x+1)

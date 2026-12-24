@@ -13,6 +13,13 @@ const historic=[
 ]
 const mix=(a,b,t)=>a+(b-a)*t
 export const channelHalfWidth=.94
+export const stairEnd=-10.75
+export const trussDepth=2.44
+
+// The central stair keeps the initial incline as the track curves away.
+export function stairLevel(h,x){
+  return h.inrun(-h.length)+h.runGrade(-h.length)*(x+h.length)-trussDepth
+}
 
 export function channelDepth(h,d){
   return smooth((d-.7)/6)*smooth((h.length-d-2.8)/6)
@@ -29,7 +36,11 @@ export function bed(h,x) {
     const cap=Math.max(0,d-18)
     return h.inrun(-d)-clearance+h.runGrade(-h.length)*(cap<8?cap*cap/16:cap-4)
   }
-  if(h.k===90)return -h.drop-10+6*smooth(d/6.5)+9.6*smooth((d-6)/19)+2.5*smooth((d-24)/17)
+  if(h.k===90){
+    const landing=stairLevel(h,stairEnd)-.07
+    if(d< -stairEnd)return mix(-h.drop-10,landing,smooth(d/-stairEnd))
+    return mix(landing,3.87,smooth((d+stairEnd)/(25+stairEnd)))+2.5*smooth((d-24)/17)
+  }
   const crest=h.k===50 ? Math.max(0,d-h.length+5)*.44 : 0
   return h.inrun(-d)-.085-crest
 }

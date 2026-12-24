@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Hill,Jump,step,hills} from '../src/physics.js'
-import {complex} from '../src/terrain.js'
+import {complex,stairEnd,stairLevel} from '../src/terrain.js'
 import {posture} from '../src/pose.js'
 import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
@@ -28,8 +28,10 @@ for(const k of hills) {
           assert.ok(clearance>=.3999)
           if(x>=-18 && x<=-3)assert.ok(Math.abs(clearance-.4)<1e-6)
           if(x<=-38)assert.ok(clearance>10)
-        }else if(t.k===90)assert.ok(clearance>4)
-        else if(t.k===50 && x<5-t.length) assert.ok(clearance>.085 && clearance<2.3)
+        }else if(t.k===90){
+          if(x<=stairEnd)assert.ok(lane.y+stairLevel(t,x)>height(px,pz)+.05)
+          assert.ok(clearance>3.6)
+        }else if(t.k===50 && x<5-t.length) assert.ok(clearance>.085 && clearance<2.3)
         else assert.ok(Math.abs(clearance-.085)<.00001)
       }
     }
@@ -348,6 +350,41 @@ test('К-70 и К-90 сходятся к выкату, обе трассы со�
       const ray=new Raycaster(new Vector3(x,expected+2,.17),new Vector3(0,-1,0))
       const surface=ray.intersectObjects([active,floor])[0]
       assert.ok(surface && Math.abs(surface.point.y-expected)<.04,'К-'+k+' на '+x+' м')
+    }
+  }
+})
+
+test('К-70 и К-90 — широкое полотно, пять площадок слева и проход по лестнице до старта',()=>{
+  for(const k of [70,90]){
+    const h=new Hill(k),scene=course(h),top=-h.length
+    scene.updateMatrixWorld()
+    const ramp=scene.getObjectByName('K'+k)
+    // The first hit from head height must be the expected step or deck,
+    // not a cross brace, a railing or a ceiling over the exit.
+    function path(x,y,z,head=1.89){
+      const ray=new Raycaster(new Vector3(x,y+head,z),new Vector3(0,-1,0),0,head+.13)
+      const hit=ray.intersectObject(ramp)[0]
+      assert.ok(hit && Math.abs(hit.point.y-y)<.13,
+        'К-'+k+' x='+x+' z='+z+' ожидалось '+y+', получено '+hit?.point.y)
+    }
+    const w=k===70?1.8:2.1,side=-w-.74,bay=2/Math.hypot(1,h.runGrade(top))
+    for(const z of [-w+.22,w-.22])path(-16,h.inrun(-16),z)
+    for(let i=0;i<5;i++){
+      const x=top+i*bay
+      path(x+.5*bay,h.inrun(x),-w-3)
+      for(const t of [.1,.5,.9])path(x+t*bay,h.inrun(x+t*bay),side)
+    }
+    if(k===70){
+      for(let x=top+5*bay+.1;x< -1.2;x+=1.17)path(x,h.inrun(x),side)
+    }else{
+      for(let x=stairEnd;x>top;x-=1.11)path(x,stairLevel(h,x),0)
+      const y=stairLevel(h,top)
+      for(let z=0;z>side;z-=.3)path(top-.88,y,z)
+      for(let i=0;i<=12;i++)path(top-1.66-3.62*i/12,y+(h.inrun(top)-y)*i/12,side)
+      path(top-5.8,h.inrun(top),side)
+      for(const x of [-10.5,-9,-8,-7.2])path(x,stairLevel(h,stairEnd),0)
+      for(const x of [-4,-2])path(x,stairLevel(h,stairEnd),3)
+      path(-.5,h.ground(0),3)
     }
   }
 })

@@ -149,14 +149,15 @@ export function historicForest(group,ground,random,site,b){
     for(let i=0;i<1600;i++){
       const x=-114+random()*315,z=random()*144-72
       if(Math.hypot(x-towerSite.x,z-towerSite.z)<5)continue
-      let gap=Infinity
+      let gap=Infinity,nearStart=false
       for(const lane of site.lanes){
         const d=lane.along(x,z)
+        if(Math.abs(d+lane.h.length)<15 && Math.abs(lane.across(x,z)+12)<7)nearStart=true
         if(d> -lane.h.length-9 && x<site.finish)gap=Math.min(gap,Math.abs(lane.across(x,z))-lane.width(d))
       }
       if(gap<3.6 || (x>105 && x<180 && Math.abs(z)<27))continue
       const nearSpan=(x< -19 && x> -88 && z> -23 && z< -5) || (x<2 && x> -57 && z>22 && z<48)
-      const size=(6+random()*10)*(nearSpan?.28:gap<7?.56:1)
+      const size=(6+random()*10)*((nearSpan||nearStart) ? .28 : gap<7 ? .56 : 1)
       if(i%8===0 && x<48){
         bare(x,z,size*.88)
         continue
