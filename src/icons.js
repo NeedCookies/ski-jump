@@ -1,4 +1,5 @@
 const paths = {
+  home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
   pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',
   cup:'<path d="M7 3h10v6c0 8-10 8-10 0ZM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 3v5m-5 1h10"/>',
   sound:'<path d="M3 9h4l5-4v14l-5-4H3Zm13 0q3 3 0 6m3-9q6 6 0 12"/>',

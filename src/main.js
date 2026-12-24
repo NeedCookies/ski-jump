@@ -140,26 +140,17 @@ function result() {
   const j = jump, k = j.h.k, best = settings.records[k]
   const record = !j.unstable && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
   if(record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
-  const pushHint=j.pushLead===null?'Толчок пропущен. Перед краем стола нажмите обе кнопки мыши.' :
-    Math.abs(j.left-j.right)>.055?'Ноги сработали вразнобой. Нажмите обе кнопки одновременно.':
-    j.pushLead>j.h.pushWindow.early?'Ранний толчок. Дайте лыжам подойти ближе к краю стола.':'Поздний толчок. Начните разгибать ноги чуть раньше.'
-  const tip = j.unstable ? 'Не удалось удержать равновесие. Держите корпус по центру и начинайте телемарк по сигналу.' :
-    j.quality<.65 ? pushHint : j.crossing>.68 ? 'Лыжи сошлись при касании. Начните разножку чуть раньше и держите корпус по центру.' :
-    j.average<.76 ? 'Чуть подайтесь вперёд и удерживайте отметку в зелёной зоне.' :
-    !j.telemark ? 'Для телемарка нажмите одну кнопку перед самым касанием.' : 'Отличная техника! Попробуйте улучшить личный рекорд.'
-  modal('Итог прыжка · К-'+k,`
-    <div class="kicker">${j.unstable?'Потеря равновесия':record?'Личный рекорд':j.telemark?'Телемарк':'Приземление'}</div>
-    <div class="result">${decimal(j.distance)} м</div>
-    ${row('Ветер',windName(j.wind))}
-    ${row('Толчок',Math.round(j.quality*100)+' %')}
-    ${row('Положение в полёте',Math.round(j.average*100)+' %')}
-    ${row('Посадка',j.unstable?'Потеря равновесия':j.crossing>.68?'Скрещивание лыж':j.telemark?'Телемарк':'На две лыжи')}
-    ${row('Стиль',decimal(j.style)+' / 20')}
-    <p>${tip}</p>${button('retry','Ещё прыжок',true)}${button('replay','Посмотреть повтор сбоку')}${button('menu','В главное меню')}`,'menu')
+  keys.clear()
+  windSound(0)
+  const landing=j.unstable?'Потеря равновесия':j.crossing>.68?'Скрещивание лыж':j.telemark?'Телемарк':'На две лыжи'
+  $('finishStatus').textContent=record?'Личный рекорд · '+landing:landing
+  $('finishDistance').textContent=decimal(j.distance)
+  $('finishStats').textContent='Толчок '+Math.round(j.quality*100)+'%  ·  Полёт '+Math.round(j.average*100)+'%  ·  Стиль '+decimal(j.style)+' / 20'
+  $('finish').hidden=false
 }
 function replayJump() {
   if(jump?.phase!=='result'||!historyFrames.length)return
-  dialog.close()
+  $('finish').hidden=true
   replay={start:performance.now(),camera:1}
   $('cameraName').hidden=true
   $('cue').textContent='Повтор'
@@ -169,8 +160,10 @@ function replayJump() {
 function finishReplay(){
   replay=null
   windSound(0)
+  $('finish').hidden=false
+  $('cameraName').hidden=true
+  view.draw(jump,settings.camera,false,settings.camera===orbitMode?orbit:null)
   feedback()
-  dialog.showModal()
 }
 function pause() {
   if(replay)return finishReplay()
@@ -178,13 +171,13 @@ function pause() {
   modal('Пауза',button('close','Продолжить',true)+button('retry','Заново')+button('help','Управление')+button('settings','Настройки')+button('menu','В главное меню'))
 }
 function close() {
-  if(jump?.phase==='result') return menu()
   last=performance.now()
   dialog.close()
   document.activeElement?.blur()
 }
 function menu() {
   replay=null
+  $('finish').hidden=true
   historyFrames=[]
   jump=null
   close()
@@ -211,6 +204,7 @@ async function play() {
     overview=false
     if(jump?.phase==='result' || (settings.windMode!=='auto' && wind!==Number(settings.windMode))) nextWind()
     jump=new Jump(h,wind,settings.spread)
+    $('finish').hidden=true
     historyFrames=[]
     replay=null
     $('menu').hidden=true
@@ -256,6 +250,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 function press(side) {
   if(!jump || dialog.open) return
   if(replay)return finishReplay()
+  if(!$('finish').hidden)return play()
   advance(performance.now())
   if(jump.phase==='ready') { overview=false; jump.start() }
   else if(side==='both') { jump.press('left'); jump.press('right') }
@@ -321,13 +316,25 @@ canvas.ontouchmove=e=>{
 }
 document.onkeydown=e=>{
   if (dialog.open || !jump) return
+  if(!$('finish').hidden){
+    if(e.repeat)return
+    if(e.code==='Escape')return menu()
+    if(e.code==='KeyR' || (e.code==='Space' && !e.target.closest('button'))){
+      e.preventDefault()
+      play()
+    }
+    return
+  }
   if(e.code==='F1'){
     e.preventDefault()
     if(!e.repeat)camera()
     return
   }
   if(e.repeat)return
-  if(e.code==='Escape') return pause()
+  if(e.code==='Escape'){
+    e.preventDefault()
+    return pause()
+  }
   if(e.code==='KeyR') return play()
   if(e.code==='KeyC') return camera()
   if(e.code==='KeyV') return toggleOverview()
@@ -405,7 +412,7 @@ function frame(now) {
       $('distance').textContent=decimal(snapshot.distance)
       if(settings.sound)windSound(snapshot.speed,snapshot.phase==='air')
     }
-  } else if (!dialog.open) {
+  } else if (!dialog.open && $('finish').hidden) {
     const j=jump
     advance(now)
     if(settings.sound) windSound(j.speed,j.phase==='air')
@@ -415,6 +422,10 @@ function frame(now) {
   }
   request=requestAnimationFrame(frame)
 }
+
+window.addEventListener('resize',()=>{
+  if(!$('finish').hidden)view.draw(jump,settings.camera,false,settings.camera===orbitMode?orbit:null)
+})
 
 // Resolve input against the same fixed-step clock as rendering.
 function advance(now){

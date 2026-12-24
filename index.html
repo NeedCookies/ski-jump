@@ -49,6 +49,19 @@
       </header>
       <button id="overview" data-do="overview" class="panel" title="Обзор комплекса (V)">Обзор комплекса</button>
       <div id="cameraName" hidden></div>
+      <section id="finish" hidden aria-label="Итог прыжка">
+        <div class="summary" role="status">
+          <div id="finishStatus" class="kicker"></div>
+          <div class="result"><span id="finishDistance"></span> <small>м</small></div>
+          <div id="finishStats"></div>
+          <div class="again">Нажмите на экран, чтобы вернуться на старт</div>
+        </div>
+        <div class="finish-actions">
+          <button data-do="retry"><span data-icon="retry"></span>Ещё прыжок</button>
+          <button data-do="replay"><span data-icon="play"></span>Повтор сбоку</button>
+          <button data-do="menu"><span data-icon="home"></span>В главное меню</button>
+        </div>
+      </section>
       <div class="dashboard">
         <div class="metric"><strong id="speed">0</strong> км/ч</div>
         <div class="panel guide">
