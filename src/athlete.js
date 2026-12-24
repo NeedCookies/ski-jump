@@ -136,7 +136,7 @@ export class Athlete extends T.Group {
     move(this.body,hips)
     rotate(this.body,turn(Z,(-p.pitch-.27)*p.seat))
     for(const leg of this.limbs){
-      this.plant(leg,V(0,.12,leg.s*.145),Q(),Q())
+      this.plant(leg,V(-.14*p.seat,.12,leg.s*.145),Q(),Q())
       if(!p.seat)continue
       // The palms leave the beam as the shoulders come forward.
       const reach=V(-.33,.68,leg.s*.33).applyAxisAngle(Z,-p.pitch).sub(point(leg.arm)).normalize()
