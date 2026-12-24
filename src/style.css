@@ -189,9 +189,11 @@ input[type=range]{width:40%}
 .card[aria-pressed=true]::after {border:3px solid var(--orange)}
 .card.training::before {background-image:url(/training.png);background-size:202% 202%}
 
-#overview,#aerial {margin-top:12px;padding:9px 15px;font-size:14px;float:left}
-#overview:hover,#aerial:hover {background:#294767}
-#aerial {margin-left:8px}
+#overview,#aerial,#fly {margin-top:12px;padding:9px 15px;font-size:14px;float:left}
+#overview:hover,#aerial:hover,#fly:hover {background:#294767}
+#aerial,#fly {margin-left:8px}
+#fly[aria-pressed=true] {background:#114b51}
+@media(max-width:600px){#fly {clear:left;margin-left:0}}
 .survey .hill>*:not(strong),.survey .metric {display:none}
 .survey .dashboard {display:flex;justify-content:center}
 .survey #overview,.survey #aerial {padding:8px 11px}

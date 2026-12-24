@@ -89,6 +89,7 @@ function help() {
     <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. На К-70 и К-90 можно вращать вид левой кнопкой мыши, менять масштаб колёсиком и посмотреть обе горы сверху.</p>
+    <p><b>Свободная камера.</b> До старта нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость. Клавиши 1, 2 и 3 переносят к старту, середине разгона и столу. F2 возвращает к прыгуну.</p>
     <p>R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
 }
@@ -197,7 +198,7 @@ async function play() {
   label.textContent='Загрузка…'
   try {
     if(!view) {
-      const {World} = await import('./world.js')
+      const {World}=await import('./world.js')
       view=await World.create($('scene'),jumperUrl)
     }
     const h = new Hill(settings.selected)
@@ -236,11 +237,16 @@ function retroView(both){
   return both?{yaw:Math.PI/2,elevation:.95,zoom:1,both}:
     {yaw:.31,elevation:.36,zoom:1,both}
 }
+function fly(){
+  if(jump?.phase!=='ready')return
+  keys.clear()
+  overview=overview.free?false:view.freeCamera()
+}
 function toggleOverview(){
   if(jump?.phase!=='ready')return
   overview=overview?false:jump.h.retro?retroView(false):true
 }
-const actions={overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
+const actions={fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
   sound(){settings.sound=!settings.sound; updateSound(); save()},
   full(){return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}
 }
@@ -256,6 +262,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 function press(side) {
   if(!jump || dialog.open) return
   if(replay)return finishReplay()
+  if(overview.free)return
   if(!$('finish').hidden)return play()
   advance(performance.now())
   if(jump.phase==='ready') { overview=false; jump.start() }
@@ -268,7 +275,7 @@ let drag=null
 canvas.onpointerdown=e=>{
   if(!jump || dialog.open || drag)return
   if(overview){
-    if(!jump.h.retro || e.button!==0)return
+    if(!(overview.free || jump.h.retro) || e.button!==0)return
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:overview}
     return
@@ -288,8 +295,13 @@ canvas.onpointermove=e=>{
   drag.x=e.clientX
   drag.y=e.clientY
   const angles=drag.view||orbit
-  angles.yaw-=dx*.009
-  angles.elevation=clamp(angles.elevation+dy*.007,drag.view?.1:-.48,drag.view?1.5:1.42)
+  if(angles.free){
+    angles.yaw-=dx*.004
+    angles.elevation=clamp(angles.elevation-dy*.004,-1.56,1.56)
+  }else{
+    angles.yaw-=dx*.009
+    angles.elevation=clamp(angles.elevation+dy*.007,drag.view?.1:-.48,drag.view?1.5:1.42)
+  }
   canvas.style.cursor='grabbing'
 }
 canvas.onpointerup=e=>{
@@ -301,7 +313,12 @@ canvas.onlostpointercapture=e=>{
   canvas.style.cursor=''
 }
 canvas.onwheel=e=>{
-  if(dialog.open)return
+  if(!jump || dialog.open)return
+  if(overview.free){
+    e.preventDefault()
+    overview.speed=clamp(overview.speed*Math.exp(-e.deltaY*.0018),.6,55)
+    return
+  }
   if(overview && jump.h.retro){
     e.preventDefault()
     overview.zoom=clamp(overview.zoom*Math.exp(e.deltaY*.001),.34,2.95)
@@ -313,7 +330,7 @@ canvas.onwheel=e=>{
 }
 canvas.onmousedown=e=>{ if(!drag && (e.button===0 || e.button===2))press(e.button===0?'left':'right') }
 function steer(dx,dy) {
-  if(jump && !dialog.open && !replay){
+  if(jump && !overview && !dialog.open && !replay){
     advance(performance.now())
     jump.pointer(dx,dy,settings.sensitivity)
   }
@@ -344,6 +361,20 @@ document.onkeydown=e=>{
     }
     return
   }
+  if(e.code==='F2'){
+    e.preventDefault()
+    if(!e.repeat)fly()
+    return
+  }
+  if(overview.free){
+    if(e.code==='Escape'){e.preventDefault();fly();return}
+    if(e.code==='Space'){e.preventDefault();return}
+    if(/^Digit[123]$/.test(e.code)){overview.go(Number(e.code.at(-1)));return}
+    if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight'].includes(e.code)){
+      keys.add(e.code)
+      return
+    }
+  }
   if(e.code==='F1'){
     e.preventDefault()
     if(!e.repeat)camera()
@@ -366,9 +397,13 @@ document.onkeyup=e=>keys.delete(e.code)
 
 function feedback() {
   const j=jump
-  const survey=Boolean(overview && j.h.retro)
+  const flying=Boolean(overview.free)
+  const survey=Boolean(overview && j.h.retro) || flying
+  $('fly').hidden=j.phase!=='ready'
+  $('fly').setAttribute('aria-pressed',String(flying))
+  $('fly').textContent=flying?'Выйти · F2':'Свободная камера · F2'
   $('hud').classList.toggle('survey',survey)
-  $('aerial').hidden=!survey
+  $('aerial').hidden=!survey || !j.h.retro
   if(survey)$('aerial').textContent=overview.both?'Эстакада К-'+j.h.k:'Обе горы'
   $('overview').hidden=j.phase!=='ready'
   $('overview').textContent=overview?'К старту':'Обзор комплекса'
@@ -377,6 +412,11 @@ function feedback() {
   let title, hint, value, center, width, good=false
   switch(j.phase) {
     case 'ready':
+      if(flying){
+        title='Камера · '+decimal(overview.speed)+' м/с'
+        hint='WASD — полёт · Q/E — высота · ЛКМ — поворот · 1/2/3 — ракурсы'
+        break
+      }
       title=overview?(overview.both?'К-70 и К-90':'Альметьевск · К-'+j.h.k):'Нажмите для старта'
       hint=overview?(j.h.retro?'ЛКМ — вращение · Колёсико — масштаб · V — к старту':'V — к старту · Пробел — начать разгон'):settings.camera===orbitMode?
         'Потяните для вращения · Колёсико — масштаб':'Щелчок или пробел · F1 — камера · Shift + ЛКМ — вращение'
@@ -437,6 +477,7 @@ function frame(now) {
     }
   } else if (!dialog.open && $('finish').hidden) {
     const j=jump
+    if(overview.free)overview.move(keys,(now-last)/1000)
     advance(now)
     if(settings.sound) windSound(j.speed,j.phase==='air')
     view.draw(j,settings.camera,overview,settings.camera===orbitMode?orbit:null)

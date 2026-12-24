@@ -127,6 +127,51 @@ export function orbitCamera(camera,j,site,aspect,{yaw,elevation,distance}){
   camera.lookAt(aim)
 }
 
+// A detached camera uses the same local coordinates as the skier. Flight
+// controls never change the jumper, the replay clock or the saved F1 view.
+export class FreeCamera {
+  free=true
+  speed=9
+  eye=V(0,0,0)
+  constructor(h){
+    this.h=h
+    this.go(1)
+  }
+  go(spot){
+    const h=this.h,top=-h.length
+    const target=V(top+3,h.inrun(top)-1.4,-2.25)
+    this.eye.set(top+10,h.inrun(top)+5.6,-14)
+    if(spot===2){
+      const x=top*.75
+      target.set(x,h.inrun(x)-(h.k===90?7:3),0)
+      this.eye.set(x+6,target.y+1.6,h.k===90?18:13)
+    }else if(spot===3){
+      target.set(-2,-1.3,0)
+      this.eye.set(5,2.1,14)
+    }
+    const dir=target.sub(this.eye).normalize()
+    this.yaw=Math.atan2(-dir.x,-dir.z)
+    this.elevation=Math.asin(dir.y)
+  }
+  move(keys,dt){
+    const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+    const speed=this.speed*(keys.has('ShiftLeft')||keys.has('ShiftRight')?3:1)
+    const forward=V(0,0,-1).applyEuler(new T.Euler(this.elevation,this.yaw,0,'YXZ'))
+    const motion=forward.multiplyScalar(axis('KeyW','KeyS'))
+    motion.addScaledVector(V(Math.cos(this.yaw),0,-Math.sin(this.yaw)),axis('KeyD','KeyA'))
+    motion.y+=axis('KeyE','KeyQ')
+    this.eye.addScaledVector(motion.clampLength(0,1),speed*clamp(dt,0,.15))
+  }
+  apply(camera,aspect){
+    camera.position.copy(this.eye)
+    camera.rotation.set(this.elevation,this.yaw,0,'YXZ')
+    camera.aspect=aspect
+    camera.fov=aspect<1?79:59
+    camera.near=.04
+    camera.updateProjectionMatrix()
+  }
+}
+
 export class World {
   static async create(canvas,url) {
     return new World(canvas,await Athlete.load(url))
@@ -152,6 +197,7 @@ export class World {
     this.fill=new T.HemisphereLight(0xc9ddff,0xd4e3ff,1.87)
     this.scene.add(this.sky,this.athlete,this.fill,this.sun,this.sun.target)
   }
+  freeCamera(){return new FreeCamera(this.h)}
   build(h) {
     if(this.track) {
       this.scene.remove(this.track)
@@ -186,12 +232,15 @@ export class World {
     }
     this.athlete.pose(j,!overview && mode===2)
     this.camera.near=overview && j.h.retro?1:.04
-    if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
+    if(overview instanceof FreeCamera)overview.apply(this.camera,width/height)
+    else if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
     else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
     else followCamera(this.camera,j,mode,width/height)
     this.scene.fog.density=j.h.retro?(overview?.0025:.0041):overview?.0038:.007
     this.sky.position.copy(this.camera.position)
-    if(overview && j.h.retro)this.sun.target.position.set(-j.h.length*.53,j.y*.36,0)
+    if(overview instanceof FreeCamera){
+      this.camera.getWorldDirection(this.sun.target.position).multiplyScalar(14).add(this.camera.position)
+    }else if(overview && j.h.retro)this.sun.target.position.set(-j.h.length*.53,j.y*.36,0)
     else this.sun.target.position.set(j.x+5,j.y-2,0)
     const span=overview && j.h.retro?43:22
     const shadow=this.sun.shadow.camera

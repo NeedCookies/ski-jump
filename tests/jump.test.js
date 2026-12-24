@@ -7,7 +7,7 @@ import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
 import {gates,judge} from '../src/k50.js'
 import {metreMarks} from '../src/metres.js'
-import {followCamera,orbitCamera} from '../src/world.js'
+import {followCamera,orbitCamera,FreeCamera} from '../src/world.js'
 import {PerspectiveCamera, Vector3, Raycaster} from 'three'
 
 // Only text labels use the DOM. All geometry, joints and projection matrices are real.
@@ -350,4 +350,16 @@ test('К-70 и К-90 сходятся к выкату, обе трассы со�
       assert.ok(surface && Math.abs(surface.point.y-expected)<.04,'К-'+k+' на '+x+' м')
     }
   }
+})
+
+test('Свободная камера летит по направлению взгляда и меняет высоту отдельно',()=>{
+  const free=new FreeCamera(new Hill(90)),camera=new PerspectiveCamera()
+  free.apply(camera,1.6)
+  const origin=free.eye.clone(),forward=camera.getWorldDirection(new Vector3())
+  free.move(new Set(['KeyW']),.1)
+  assert.ok(free.eye.distanceTo(origin.addScaledVector(forward,.9))<1e-6)
+  free.move(new Set(['KeyE','ShiftLeft']),.1)
+  assert.ok(free.eye.distanceTo(origin.add(new Vector3(0,2.7,0)))<1e-6)
+  free.move(new Set(['KeyA','KeyD','KeyQ','KeyE']),.1)
+  assert.ok(free.eye.distanceTo(origin)<1e-6)
 })
