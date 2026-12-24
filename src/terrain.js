@@ -8,8 +8,8 @@ const training=[
   {x:-25,z:-29,half:5.7,tracks:[[50,0]]}
 ]
 const historic=[
-  {x:-12,z:14,half:9,tracks:[[70,0]]},
-  {x:-30,z:-14,half:11,tracks:[[90,0]]}
+  {k:70,x:-9,z:22,half:9,heading:-.115},
+  {k:90,x:-30,z:-23,half:11,heading:.045}
 ]
 const mix=(a,b,t)=>a+(b-a)*t
 export const channelHalfWidth=.94
@@ -19,9 +19,17 @@ export function channelDepth(h,d){
 }
 
 export function bed(h,x) {
-  if (x >= 0) return h.ground(x)
+  // Only the completed K-90 knoll bridges the natural hillside.
+  if (x >= 0) return h.ground(x)-(h.k===90?10*smooth(1-x/24):0)
   const d=Math.min(-x,h.length)
-  if (h.retro) return -h.drop+.085*d
+  if(h.k===70){
+    // Snow fill meets the shallow part of the track. The crest levels
+    // out under the free span, leaving the rear half in the air.
+    const clearance=.4+(h.drop-.4)*smooth(1-d/3)
+    const cap=Math.max(0,d-18)
+    return h.inrun(-d)-clearance+h.runGrade(-h.length)*(cap<8?cap*cap/16:cap-4)
+  }
+  if(h.k===90)return -h.drop-10+6*smooth(d/6.5)+9.6*smooth((d-6)/19)+2.5*smooth((d-24)/17)
   const crest=h.k===50 ? Math.max(0,d-h.length+5)*.44 : 0
   return h.inrun(-d)-.085-crest
 }
@@ -33,11 +41,41 @@ function hillside(x,z) {
   return smooth((44-x)/28)*(Math.min(49,(35-x)*.55)+undulation+.3*Math.cos(.44*z))
 }
 
+// The historic clearings converge downhill. Transform the scenery once
+// so the active skier and the simulation can keep travelling along +X.
+function historicSite(active){
+  const lanes=historic.map(({k,x,z,half,heading})=>{
+    const h=k===active.k?active:new Hill(k)
+    const c=Math.cos(heading),s=Math.sin(heading)
+    const along=(px,pz)=>(px-x)*c+(pz-z)*s
+    const across=(px,pz)=>(pz-z)*c-(px-x)*s
+    const toWorld=(d,t)=>[x+c*d-s*t,z+s*d+c*t]
+    const width=d=>mix(k===70?3.7:4.6,half,smooth(d/k))
+    return {h,x,z,heading,half,along,across,toWorld,width,y:-h.ground(h.bottomX)}
+  })
+  const [a,b]=lanes
+  function height(x,z){
+    const da=a.along(x,z),db=b.along(x,z)
+    const za=a.across(x,z),zb=b.across(x,z)
+    const ha=a.y+bed(a.h,da),hb=b.y+bed(b.h,db)
+    const ga=-za-a.width(da),gb=zb-b.width(db)
+    if(ga>0 && gb>0){
+      const blend=smooth(ga/(ga+gb))
+      return mix(ha,hb,blend)+smooth(Math.min(ga,gb)/9)*smooth((116-x)/50)*
+        (2.7+.8*Math.cos(x*.23)+.53*Math.sin(z*.45))
+    }
+    const edge=ga<=0?za-a.width(da):-zb-b.width(db)
+    const level=ga<=0?ha:hb
+    return level+smooth(edge/27)*(-level*.25+1.4*Math.cos(x*.24)+.7*Math.sin(z*.28))
+  }
+  return {lanes,slopes:lanes,height,origin:lanes.find(l=>l.h===active),finish:186,apron:null}
+}
+
 export function complex(active) {
-  const layouts=active.retro?historic:training
-  const finish=active.retro?186:128
+  if(active.retro)return historicSite(active)
+  const finish=128
   const lanes=[]
-  const slopes=layouts.map(({x,z,half,tracks})=>{
+  const slopes=training.map(({x,z,half,tracks})=>{
     const local=tracks.map(([k,dz])=>{
       const h=k===active.k?active:new Hill(k)
       return {h,x,y:-h.ground(h.bottomX),z:z+dz}
@@ -45,7 +83,7 @@ export function complex(active) {
     lanes.push(...local)
     const {h,y}=local[0]
     const mouth=h.k===10?2.16:h.k===50?3.35:4.08
-    const width=along=>h.retro?half:h.k===50 && along<0?
+    const width=along=>h.k===50 && along<0?
       mix(mouth,6.6,smooth(-along/4)):mix(mouth,half,smooth(along/h.bottomX))
     function profile(px,pz) {
       const along=px-x
@@ -53,7 +91,7 @@ export function complex(active) {
       function bank(lane) {
         const beyond=-along-lane.h.length-2
         const base=y+bed(lane.h,along)
-        if(h.retro || beyond<=0) return base
+        if(beyond<=0) return base
         const incline=h.k===50?0:.54
         return mix(base+incline*beyond,hillside(px,pz),smooth(beyond/13))
       }
@@ -86,12 +124,12 @@ export function complex(active) {
     const outer=right?slopes.at(-1):slopes[0]
     const dist=Math.abs(z-outer.z)-outer.width(x-outer.x)
     const y=outer.profile(x,z)
-    if(!right && !active.retro) return mix(y,hillside(x,z),smooth(dist/17))
-    const edge=smooth(dist/(right && !active.retro?30:right?13:24))
-    const valley=right && !active.retro ? -6 : 0
+    if(!right) return mix(y,hillside(x,z),smooth(dist/17))
+    const edge=smooth(dist/30)
+    const valley=-6
     return y+edge*(valley-y*.82+1.3*Math.sin(z*.31+x*.1)+.8*Math.sin(.21*x))
   }
-  const apron=active.retro?null:{
+  const apron={
     x:91, z:lanes[0].z, y:height(91,lanes[0].z)
   }
   return {lanes,slopes,height,origin,finish,apron}

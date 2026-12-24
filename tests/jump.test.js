@@ -22,8 +22,13 @@ for(const k of hills) {
     for(const lane of lanes) {
       const t=lane.h
       for(let x=-t.length;x<0;x+=.05) {
-        const clearance=lane.y+t.inrun(x)-height(lane.x+x,lane.z)
-        if(t.retro) assert.ok(clearance>=t.drop)
+        const [px,pz]=t.retro?lane.toWorld(x,0):[lane.x+x,lane.z]
+        const clearance=lane.y+t.inrun(x)-height(px,pz)
+        if(t.k===70){
+          assert.ok(clearance>=.3999)
+          if(x>=-18 && x<=-3)assert.ok(Math.abs(clearance-.4)<1e-6)
+          if(x<=-38)assert.ok(clearance>10)
+        }else if(t.k===90)assert.ok(clearance>4)
         else if(t.k===50 && x<5-t.length) assert.ok(clearance>.085 && clearance<2.3)
         else assert.ok(Math.abs(clearance-.085)<.00001)
       }
@@ -317,6 +322,32 @@ test('К-20 и К-30 используют один комплект метраж
       const x=(points.getX(i)+points.getX(i+1))/2-origin.x
       assert.ok(Math.abs(origin.h.distance(x)-(10+i/8))<.00005)
       assert.ok(points.getZ(i)<-1.85 && points.getZ(i+4)>1.85)
+    }
+  }
+})
+
+test('К-70 и К-90 сходятся к выкату, обе трассы совпадают с профилем прыжка',()=>{
+  for(const k of [70,90]){
+    const h=new Hill(k),scene=course(h)
+    const {lanes:[a,b],origin,height}=scene.userData.site
+    scene.updateMatrixWorld()
+    const gap=d=>a.toWorld(d,0)[1]-b.toWorld(d,0)[1]
+    assert.ok(gap(-40)>gap(0) && gap(0)>gap(100) && gap(100)>a.half+b.half)
+    const active=scene.getObjectByName('K'+k)
+    assert.ok(active.localToWorld(new Vector3(-h.length,0,0)).distanceTo(new Vector3(-h.length,0,0))<1e-6)
+    for(const x of [0,6,14,24,49,h.atDistance(k),h.bottomX]){
+      const grade=height(...origin.toWorld(x,0))-origin.y
+      if(k===90 && x<24){
+        const rise=h.ground(x)-grade
+        assert.ok(x===0?Math.abs(rise-10)<1e-6:rise>0 && rise<10)
+      }else assert.ok(Math.abs(grade-h.ground(x))<1e-6)
+    }
+    const floor=scene.children[0].children.find(obj=>obj.isMesh&&!obj.isInstancedMesh)
+    for(const x of [-h.length+.77,-h.length*.75,-4.5,1.3,8.7,19,24.5,h.atDistance(k)]){
+      const expected=x<0?h.inrun(x):h.ground(x)
+      const ray=new Raycaster(new Vector3(x,expected+2,.17),new Vector3(0,-1,0))
+      const surface=ray.intersectObjects([active,floor])[0]
+      assert.ok(surface && Math.abs(surface.point.y-expected)<.04,'К-'+k+' на '+x+' м')
     }
   }
 })

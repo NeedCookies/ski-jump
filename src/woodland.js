@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {towerSite} from './retro.js'
 
 // One shared crown of uneven, drooping boughs. Rotate and vary the aspect
 // ratio of each instance so the ridge and young pines have distinct profiles.
-function pine(random,tiers,branches){
+function pine(random,tiers,branches,winter=false){
   const vertices=[],colors=[]
   function face(a,b,c,color){
     vertices.push(...a,...b,...c)
@@ -29,7 +30,8 @@ function pine(random,tiers,branches){
         const reach=(1-Math.abs(w)*1.1)*(j%2?.72+random()*.33:.63)
         const next=point(reach,w,-.03+random()*.06-.043*(1-t))
         face(base,last,next,color)
-        face(top,last,next,color)
+        const cap=winter && j>0 && j<6 && (tier+i)%3!==0
+        face(top,last,next,cap?new T.Color(0xb6cadd).multiplyScalar(.69+.26*Math.cos(i+j)):color)
         last=next
       }
       face(base,top,last,color)
@@ -100,6 +102,14 @@ export function woodland(group,ground,random,b,largeZ){
   for(const x of [-47,-44,-33,-28,-23,-19])plant(x,largeZ+8.8,4+random()*4)
   // The K-30 start looks past pines into a broad clearing before K-50.
   for(const x of [-19,-16,-13,-10,-6,3,7,18,22,28])plant(x,-7.2-random()*2,5+random()*4)
+  deciduous(group,ground,random,bare=>{
+    bare(16.1,7.97,7.9)
+    for(const x of [-21,4,19,29,39])bare(x,-7.55,3+random()*3)
+    for(let i=0;i<10;i++)bare(-35+random()*40,21+random()*25,2+random()*4)
+  })
+}
+
+function deciduous(group,ground,random,plant){
   const bark=new T.MeshLambertMaterial({color:0x56493f})
   const stems=[]
   const up=new T.Vector3(0,1,0)
@@ -123,12 +133,80 @@ export function woodland(group,ground,random,b,largeZ){
     const base=new T.Vector3(x,ground(x,z)-.13,z)
     twig(base,new T.Vector3(-.06,.31,.033).multiplyScalar(height),height*.029,4)
   }
-  // Forked tree between the little training track and the shared landing.
-  bare(16.1,7.97,7.9)
-  for(const x of [-21,4,19,29,39])bare(x,-7.55,3+random()*3)
-  for(let i=0;i<10;i++)bare(-35+random()*40,21+random()*25,2+random()*4)
+  plant(bare)
   const trees=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,5,1,true),bark,stems.length)
   stems.forEach((m,i)=>trees.setMatrixAt(i,m))
   trees.castShadow=true
   group.add(trees)
+}
+
+export function historicForest(group,ground,random,site,b){
+  const trees=new T.InstancedMesh(pine(random,6,6,true),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),1600)
+  trees.castShadow=trees.receiveShadow=true
+  trees.count=0
+  group.add(trees)
+  deciduous(group,ground,random,bare=>{
+    for(let i=0;i<1600;i++){
+      const x=-114+random()*315,z=random()*144-72
+      if(Math.hypot(x-towerSite.x,z-towerSite.z)<5)continue
+      let gap=Infinity
+      for(const lane of site.lanes){
+        const d=lane.along(x,z)
+        if(d> -lane.h.length-9 && x<site.finish)gap=Math.min(gap,Math.abs(lane.across(x,z))-lane.width(d))
+      }
+      if(gap<3.6 || (x>105 && x<180 && Math.abs(z)<27))continue
+      const nearSpan=(x< -19 && x> -88 && z> -23 && z< -5) || (x<2 && x> -57 && z>22 && z<48)
+      const size=(6+random()*10)*(nearSpan?.28:gap<7?.56:1)
+      if(i%8===0 && x<48){
+        bare(x,z,size*.88)
+        continue
+      }
+      const y=ground(x,z)
+      const mat=new T.Matrix4().makeRotationY(random()*Math.PI*2)
+      const w=size*(.87+.67*random())
+      mat.scale(new T.Vector3(w,size,w))
+      mat.setPosition(x,y,z)
+      trees.setMatrixAt(trees.count,mat)
+      trees.setColorAt(trees.count++,new T.Color(0xd0e1e9).multiplyScalar(.73+random()*.56))
+      b.box(0x443738,x,y+.17*size,z,size*.024,.57*size,size*.024)
+    }
+  })
+  // One low-detail crown for the distant tree line. Alternate the length
+  // of the boughs and offset the snow caps to break up the silhouette.
+  const crown=[],colors=[]
+  const green=new T.Color(0x263e37),frost=new T.Color(0xabbccc)
+  for(let tier=0;tier<6;tier++){
+    const radius=.17-tier*.026,base=.19+.132*tier
+    const tip=[0,base+.24,0]
+    const ring=Array.from({length:14},(_,i)=>{
+      const r=radius*(i%2?.54:.87+random()*.32)
+      const a=i*Math.PI/7+tier*1.72
+      return [r*Math.cos(a),base+random()*.065+(i%2?.039:0),r*Math.sin(a)]
+    })
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],c=ring[(i+1)%ring.length]
+      crown.push(...tip,...c,...a)
+      colors.push(...green,...green,...green)
+      if((tier+i)%3===0)continue
+      const cap=p=>[.93*p[0],p[1]+.028,.93*p[2]]
+      crown.push(0,base+.185,0,...cap(c),...cap(a))
+      colors.push(...green,...frost,...frost)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(crown,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.computeVertexNormals()
+  const belt=new T.InstancedMesh(geo,trees.material.clone(),3900)
+  for(let i=0;i<belt.count;i++){
+    const x=i<350?site.finish+random()*15:i<1100?-166+random()*73:-131+random()*320
+    const z=i<1100?random()*224-112:(i%2?1:-1)*(51+random()*81)
+    const size=6+random()*13,w=size*(.87+random()*.62)
+    const matrix=new T.Matrix4().makeRotationY(random()*Math.PI*2)
+    matrix.scale(new T.Vector3(w,size,w))
+    const edge=Math.max(Math.abs(z)-76,-115-x)
+    matrix.setPosition(x,ground(x,z)-.23*size-27*T.MathUtils.smoothstep(edge,0,100),z)
+    belt.setMatrixAt(i,matrix)
+  }
+  group.add(belt)
 }
