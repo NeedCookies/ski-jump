@@ -372,6 +372,37 @@ test('Клик в начале зелёной зоны сразу загружа
   }
 })
 
+test('Локти сгибаются в середине разгибания ног и выпрямляются к отрыву вместе с подъёмом плеч',()=>{
+  for(const lead of [.44,.32,.16,.09]){
+    const j=new Jump(new Hill(50))
+    j.start()
+    while(j.remaining>lead)j.tick()
+    j.press('left')
+    j.press('right')
+    let peak=0
+    for(;;j.tick()){
+      athlete.pose(j)
+      for(const leg of athlete.limbs){
+        const shoulder=point(leg.arm),elbow=point(leg.elbow)
+        const bend=elbow.clone().sub(shoulder).angleTo(point(leg.hand).sub(elbow))*180/Math.PI
+        assert.ok(bend<=10.01)
+        if(bend>peak){
+          peak=bend
+          if(peak>9)assert.ok(Math.abs(kneeAngle(leg)-Math.PI/2)<.3)
+        }
+        if(j.phase==='air'){
+          const axis=shoulder.sub(point(athlete.body))
+          const incline=Math.atan2(axis.y,axis.x)-j.skiAngle
+          assert.ok(incline>.49 && incline<.55)
+          assert.ok(bend<1)
+        }
+      }
+      if(j.phase==='air')break
+    }
+    assert.ok(peak>9)
+  }
+})
+
 test('После отрыва носки лыж поднимаются, а корпус продолжает ложиться вперёд без второго толчка',()=>{
   const angle=(a,b)=>Math.atan2(a.y-b.y,a.x-b.x)*180/Math.PI
   for(const k of hills)for(const lead of [.16,.32]){

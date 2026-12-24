@@ -34,7 +34,9 @@ export function posture(j) {
   const left=j.leg(j.left).extension,right=j.leg(j.right).extension
   const drive=running ? (left+right)*.5 : j.releaseDrive
   const load=Math.max(0,-drive)*(1-smooth(t/.05))
-  const push=releaseFrame*Math.sqrt(clamp(drive/.78))
+  // Ease out of knee loading without skipping the first part of the clip.
+  const progress=clamp(drive/.78)
+  const push=releaseFrame*mix(progress,Math.sqrt(progress),smooth(progress/.22))
   const frame=Math.min(flightFrame,mix(push,releaseFrame,smooth(t/.18))+t*60)
   const flight=smooth((frame-24)/(flightFrame-24))
   const roll=clamp(j.balance*.63,-.39,.39)*smooth(t/.12)*(1-landing)
@@ -51,8 +53,12 @@ export function posture(j) {
   const ski=boot+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
   // Keep the chest low through the last part of extension. The authored
   // spine briefly opens at sample 20, after the knees are already straight.
-  const hinge=-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
+  const stroke=clamp(frame/releaseFrame)
+  const shoulders=.073*smooth(stroke)*(1-smooth((frame-releaseFrame)/15))
+  const hinge=shoulders-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
+  const sweep=(1-seat)*(1-smooth((frame-16)/16))
+  const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,releasePitch,pitch,boot,ski,hinge,spread,roll,lean,load,seat,landing,stand,telemark,flex,
+  return {frame,flight,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }

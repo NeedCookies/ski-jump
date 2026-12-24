@@ -145,10 +145,24 @@ export class Athlete extends T.Group {
     }
   }
 
+  swing(leg,p){
+    // The clip bends the elbows outwards. Guide the two segments into
+    // the same plane and let the hands trail the upper arms slightly.
+    const reach=point(leg.hand).sub(point(leg.arm)).normalize()
+    const guide=(joint,end,angle)=>{
+      const direction=point(end).sub(point(joint)).normalize()
+      const target=reach.clone().applyAxisAngle(Z,angle)
+      rotate(joint,Q().slerp(Q().setFromUnitVectors(direction,target),p.sweep))
+    }
+    guide(leg.arm,leg.elbow,-.16*p.elbow)
+    guide(leg.elbow,leg.hand,.84*p.elbow)
+  }
+
   fly(p){
     rotate(this.spine,turn(Z,p.hinge+.06*p.flight))
     if(p.hinge)rotate(this.neck,turn(Z,-p.hinge))
     for(const leg of this.limbs){
+      if(p.sweep)this.swing(leg,p)
       // Fan out from the hip, leaving the straight knee and toe pin intact.
       const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight*leg.s
       rotate(leg.thigh,turn(Y,extra))
@@ -218,7 +232,7 @@ export class Athlete extends T.Group {
     this.sample(p)
     if(p.seat||p.load)this.crouch(p)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
-    if(p.hinge || p.boot!==p.pitch || p.flight)this.fly(p)
+    if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p)
     let offset
     if(j.phase==='air' && p.frame>=releaseFrame){
       // The Blender clip pivots about fixed bindings. In the air the legs
