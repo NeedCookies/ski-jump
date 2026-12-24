@@ -224,7 +224,7 @@ export class Athlete extends T.Group {
       // The Blender clip pivots about fixed bindings. In the air the legs
       // swing behind the jumper, not the jumper around stationary boots.
       // Transfer the reference from release to glide in the same clip time.
-      const start=this.clips.frames[releaseFrame].hip.clone().applyAxisAngle(Z,Math.atan(j.h.runGrade(0)))
+      const start=this.clips.frames[releaseFrame].hip.clone().applyAxisAngle(Z,p.releasePitch)
       const end=this.clips.frames[flightFrame].hip.clone().applyAxisAngle(Z,p.pitch)
       const glide=V(mix(end.x,.16,.76),mix(end.y,.72,.72),0)
       const progress=smooth((p.frame-releaseFrame)/(flightFrame-releaseFrame))
@@ -239,7 +239,13 @@ export class Athlete extends T.Group {
     if(offset)this.position.addScaledVector(offset,1-p.landing)
     if(j.phase==='air'){
       const tail=this.position.x-.96*Math.cos(p.ski)
-      if(tail<0)this.position.y=Math.max(this.position.y,j.h.inrun(tail)+.96*Math.sin(p.ski)+.015)
+      // Fade the last bit of tail support as the ski clears the lip.
+      // Dropping it in a single frame makes an early jump snap down.
+      const support=1-smooth(tail/(.14*j.vx))
+      if(support){
+        const floor=j.h.inrun(tail)+.96*Math.sin(p.ski)+.015
+        this.position.y+=support*Math.max(0,floor-this.position.y)
+      }
     }
   }
 }

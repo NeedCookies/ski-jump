@@ -4,7 +4,7 @@ export const step = 1 / 120
 const g = 9.81
 export const smooth = t => clamp(t)**2*(3-2*clamp(t))
 // Seconds to the lip. The HUD, audio cue and leg drive use the same window.
-const pushWindow={early:.44,late:.08,cue:.5,drive:.16}
+const pushWindow={early:.44,late:.08,cue:.5,drive:.20}
 // Approximate counter-slope from the club footage. Ease into the climb
 // and back onto the concrete apron over the first and last three metres.
 const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
@@ -114,7 +114,17 @@ export class Jump {
     if (this.phase === 'ready') this.phase = 'run'
   }
   press(side) {
-    if (this.phase === 'run') this[side] ??= this.time
+    if (this.phase === 'run') {
+      if(this[side]!==null)return
+      this[side]=this.time
+      const {cue,drive}=this.h.pushWindow
+      // Start loading immediately. The second leg can finish its own
+      // stroke if the buttons were pressed a few ticks apart.
+      if(this.remaining<=cue){
+        const end=this.time+drive
+        this.takeoffAt=Math.min(end,(this.takeoffAt??end)+.05)
+      }
+    }
     else if (this.phase === 'air' && this.air > .22 && this.landing === null && this.untilLand<.62) {
       this.landing=this.air
       // Height relative to this hill's approach speed. A click close to
@@ -133,47 +143,48 @@ export class Jump {
     this.balance = clamp(this.balance + right, -1, 1)
   }
   // The leg drive generates momentum only while the skis are in contact.
-  // A press on the very edge has no time to develop force. Early extension
-  // is absorbed by the knees before the jumper reaches the end of the table.
+  // Only shorten the stroke for late presses. The clip reaches its
+  // release pose at 160 ms on its internal clock.
   leg(t) {
     if(t===null) return {extension:0,power:0}
-    // Hold early input in the tuck. A later press shortens the drive,
-    // but only the time spent on the table can contribute to the impulse.
-    const {early,late,drive}=this.h.pushWindow
+    const {late,drive}=this.h.pushWindow
     const elapsed=this.time-t
-    const lead=elapsed+(this.phase==='run'?Math.max(0,this.remaining):-this.air)
-    const delay=.92*clamp(lead-drive,0,early-drive)
-    const age=Math.max(0,elapsed-delay)*drive/clamp(lead,late,drive)
+    const lead=elapsed+(this.phase==='run'?Math.max(0,this.remaining):(this.releaseRemaining??0)-this.air)
+    const age=.16*elapsed/clamp(lead,late,drive)
     // At first the jumper loads the knees. Most of the travel is
     // concentrated in the last tenth of a second before release.
     const extension=age<.032 ? -.063*age/.032 :
       (-.063+1.063*clamp((age-.032)/.15)**1.39)*(1-smooth((age-.245)/.19))
-    const power=clamp((age-.032)/.126)**1.35*Math.exp(-(Math.max(0,age-.16)**2)/.009)
+    const power=clamp((age-.032)/.126)**1.35*Math.exp(-(Math.max(0,age-.21)**2)/.009)
     return {extension,power}
   }
   launch() {
     const {left:l, right:r, speed:v} = this
-    const a=this.leg(l).power,b=this.leg(r).power
+    const left=this.leg(l),right=this.leg(r)
+    const a=left.power,b=right.power
     const both=l!==null && r!==null
     const sync=both ? Math.exp(-((l-r)**2)/.01) : 0
     this.quality=(a+b)*(.29+.21*sync)
     this.balance=.58*(a-b)+(both ? clamp((r-l)*2,-.25,.25) : 0)
-    const table=Math.atan(this.h.runGrade(0))
-    this.pushLead=l===null||r===null ? null : this.time-(l+r)*.5
+    this.x=Math.min(0,this.x)
+    this.y=this.h.inrun(this.x)
+    this.releaseRemaining=this.remaining
+    this.releaseX=this.x
+    const table=Math.atan(this.h.runGrade(this.x))
+    this.skiAngle=table
     const forward=v+.32*this.quality
     // One impulse normal to the table. At full extension it cancels the
     // downhill velocity with only a small upward component left at release.
     const impulse=(-forward*Math.tan(table)+.35)*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
-    this.releaseDrive=(this.leg(l).extension+this.leg(r).extension)*.5
+    this.releaseDrive=(left.extension+right.extension)*.5
     this.pitchRate=2.7*this.quality-.82
     this.target=.12*this.quality-.09
     this.pushLeft=a
     this.pushRight=b
     this.phase = 'air'
-    this.x = this.y = 0
-    this.clearance = this.h.drop
+    this.clearance = this.y+this.h.drop
   }
   tick(dt = step) {
     const h = this.h
@@ -185,7 +196,7 @@ export class Jump {
       this.speed += (g*(-m-.025)*c - .0028*this.speed**2)*dt
       this.x += this.speed*c*dt
       this.y = h.inrun(this.x)
-      if (this.x >= 0) this.launch()
+      if (this.x >= 0 || (this.takeoffAt!==undefined && this.time+1e-9>=this.takeoffAt)) this.launch()
     } else if (this.phase === 'air') {
       this.air += dt
       // Airflow torques the skis separately from the torso. An impulse
@@ -196,7 +207,7 @@ export class Jump {
       this.gust=(.16+.075*Math.abs(this.wind))*Math.sin(8*this.air+.6*this.wind)
       const path=Math.atan2(this.vy,this.vx+this.wind)
       const freeTrim=clamp(path+.235+.177*this.support+.034*this.pitch+.055*this.gust,-.47,.205)
-      const trim=this.skiAngle+(freeTrim-this.skiAngle)*clamp((this.x-.48)/.69)
+      const trim=this.skiAngle+(freeTrim-this.skiAngle)*clamp((this.x-this.releaseX-.48)/.69)
       this.skiRate+=((trim-this.skiAngle)*(215+60*pressure)-this.skiRate*23)*dt
       this.skiAngle+=this.skiRate*dt
       const open=this.air>.068 ? .8+.2*this.quality : 0
@@ -222,8 +233,14 @@ export class Jump {
       const gap = this.clearance
       this.x += this.vx*dt
       this.y += this.vy*dt
+      if(this.x<0 && this.y<h.inrun(this.x)){
+        // A weak early push can skim the track again. It cannot deliver
+        // another impulse at the lip or score a landing on the inrun.
+        this.y=h.inrun(this.x)
+        this.vy=this.vx*h.runGrade(this.x)
+      }
       this.speed = Math.hypot(this.vx,this.vy)
-      this.clearance = this.y-h.ground(this.x)
+      this.clearance = this.y-h.ground(Math.max(0,this.x))
       if (this.clearance <= 0) {
         this.x += this.vx*dt*this.clearance / (gap-this.clearance)
         this.y = h.ground(this.x)
@@ -247,7 +264,7 @@ export class Jump {
         const landingScore=this.unstable ? 0 : (this.telemark ? 7 : 3)-1.5*this.crossing
         this.style=Math.round(10*(5*this.quality+8*this.average+landingScore))/10
         this.phase = 'out'
-      } else this.distance = h.distance(this.x)
+      } else if(this.x>=0)this.distance = h.distance(this.x)
     } else {
       this.runout += dt
       const m=h.grade(this.x)

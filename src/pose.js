@@ -2,7 +2,7 @@ import {clamp,smooth} from './physics.js'
 
 const mix = (a,b,t)=>a+(b-a)*t
 
-// Blender PushOff has 49 samples at 60 Hz. Frame 14 is the lip, not
+// Blender PushOff has 49 samples at 60 Hz. Frame 14 is release, not
 // the end of the clip. Sample by jump time so a replay can seek directly.
 export const releaseFrame=14, flightFrame=48
 export function posture(j) {
@@ -41,18 +41,18 @@ export function posture(j) {
   const lean=(left-right)*.24*(1-smooth(t/.12))
   // PushOff already rolls the straightening legs forwards. Keep its basis
   // on the tangent at release while the skis independently pick up air.
-  const lip=Math.atan(j.h.runGrade(0))
+  const releasePitch=Math.atan(j.h.runGrade(j.releaseX??0))
   const trim=-.085-.25*clamp(j.error,-1,1)
   // Let the legs finish extending before the last part of the forward
   // lean. This comes from the takeoff sequence, independent of ski lift.
   const extension=.075*smooth((frame-releaseFrame)/14)*(1-smooth((frame-28)/20))
-  const pitch=running?table:mix(mix(lip,trim,flight)+extension,slope,landing)
+  const pitch=running?table:mix(mix(releasePitch,trim,flight)+extension,slope,landing)
   const boot=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
   const ski=boot+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
   // Keep the chest low through the last part of extension. The authored
   // spine briefly opens at sample 20, after the knees are already straight.
   const hinge=-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,pitch,boot,ski,hinge,spread,roll,lean,load,seat,landing,stand,telemark,flex,
+  return {frame,flight,releasePitch,pitch,boot,ski,hinge,spread,roll,lean,load,seat,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }

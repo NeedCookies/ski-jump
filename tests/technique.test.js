@@ -331,7 +331,7 @@ test('Повтор воспроизводит ту же позу после по
 })
 
 for(const k of hills)test('К-'+k+' — сильный толчок по всей зелёной зоне без замедления и автотолчка',()=>{
-  const {early,late,cue}=new Hill(k).pushWindow
+  const {early,late,cue,drive}=new Hill(k).pushWindow
   assert.ok(early-late>=.35 && cue>early)
   const clean=takeoff(k)
   assert.ok(clean.vy>0 && clean.vy<=.35)
@@ -339,7 +339,9 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
   for(let i=0;i<=36;i++){
     const lead=late+(early-late)*i/36
     const j=takeoff(k,1.2,1,lead)
-    assert.equal(j.time,clean.time)
+    assert.ok(Math.abs(j.time-Math.min(clean.time,j.left+drive))<1e-8)
+    assert.equal(j.y,j.h.inrun(j.x))
+    if(lead>drive+.02)assert.ok(j.x<0)
     assert.ok(j.quality>.8,lead+' с до края, сила '+j.quality)
     assert.ok(posture(j).frame>=13)
     assert.ok(j.vy<=.35 && j.vx>0)
@@ -347,10 +349,34 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
   for(const lead of [0,.04,.56])assert.ok(takeoff(k,1.2,1,lead).quality<.4)
 })
 
+test('Клик в начале зелёной зоны сразу загружает ноги и сдвигает отрыв вверх по разгону',()=>{
+  for(const k of hills){
+    const j=new Jump(new Hill(k))
+    j.start()
+    while(j.remaining>j.h.pushWindow.early)j.tick()
+    j.press('left')
+    j.press('right')
+    for(let i=0;i<4;i++)j.tick()
+    assert.ok(posture(j).load>0)
+    while(j.time-j.left<.12)j.tick()
+    assert.ok(posture(j).frame>6)
+    while(j.phase==='run')j.tick()
+    const middle=takeoff(k,1.2,1,.32)
+    assert.ok(j.x<middle.x && middle.x<0 && takeoff(k).x===0)
+    while(j.x<0){
+      assert.equal(j.distance,0)
+      assert.ok(j.y>=j.h.inrun(j.x))
+      j.tick()
+    }
+    assert.ok(j.vy<0)
+  }
+})
+
 test('После отрыва носки лыж поднимаются, а корпус продолжает ложиться вперёд без второго толчка',()=>{
   const angle=(a,b)=>Math.atan2(a.y-b.y,a.x-b.x)*180/Math.PI
   for(const k of hills)for(const lead of [.16,.32]){
     const j=takeoff(k,1.2,1,lead)
+    const releaseHeight=j.y
     const leg=athlete.limbs[0]
     let initial,previous,peakSki=-Infinity
     while(j.air<=.35){
@@ -362,11 +388,11 @@ test('После отрыва носки лыж поднимаются, а ко�
       const at='К-'+k+' через '+Math.round(j.air*1000)+' мс'
       if(!previous)initial=torso
       else{
-        assert.ok(j.vy<previous.vy && j.y<.01,at)
+        assert.ok(j.vy<previous.vy && j.y<releaseHeight+.01,at)
         assert.ok(hip.x>previous.hip.x && body<previous.body,at)
         assert.ok(torso<=initial+.2,at)
         if(j.air>.05){
-          assert.ok(shoulder.y<previous.shoulder.y,at)
+          assert.ok(shoulder.y<previous.shoulder.y && previous.shoulder.y-shoulder.y<.06,at)
           assert.ok(kneeAngle(leg)>175*Math.PI/180,at)
         }
       }
@@ -377,7 +403,7 @@ test('После отрыва носки лыж поднимаются, а ко�
   }
 })
 
-test('На К-30 две кнопки с небольшим разбросом дают пологий выход с края стола',()=>{
+test('На К-30 две кнопки с небольшим разбросом дают пологий выход со стола',()=>{
   const j=new Jump(new Hill(30))
   j.start()
   while(j.remaining>.33)j.tick()
@@ -386,11 +412,12 @@ test('На К-30 две кнопки с небольшим разбросом д
   j.press('right')
   while(j.phase==='run')j.tick()
   assert.ok(j.quality>.85)
+  const releaseHeight=j.y
   let peak=0
   while(j.phase==='air'){
     j.steer(j.optimal-j.target,0)
     peak=Math.max(peak,j.clearance)
-    assert.ok(j.y<.01)
+    assert.ok(j.y<releaseHeight+.01)
     j.tick()
   }
   assert.ok(peak<3.2 && j.distance>=27)
