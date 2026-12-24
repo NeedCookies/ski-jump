@@ -8,8 +8,8 @@ const training=[
   {x:-25,z:-29,half:5.7,tracks:[[50,0]]}
 ]
 const historic=[
-  {k:70,x:-9,z:22,half:9,heading:-.115},
-  {k:90,x:-30,z:-23,half:11,heading:.045}
+  {k:70,x:-9,z:28,half:9,heading:-.135},
+  {k:90,x:-30,z:-29,half:11,heading:.060}
 ]
 const mix=(a,b,t)=>a+(b-a)*t
 export const channelHalfWidth=.94

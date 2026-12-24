@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {bed,stairEnd,stairLevel,trussDepth} from './terrain.js'
-import {startDeck,flight,fittingEnd} from './retroStart.js'
+import {startDeck,flight,fittingEnd,runHalfWidth} from './retroStart.js'
 import {smooth} from './physics.js'
 import {numbers} from './metres.js'
 
@@ -181,7 +181,7 @@ function knoll(b,tube,group,h,width,low){
 export function historicHill(b,tube,group,lane){
   const {h,width}=lane
   const depth=h.k===90?trussDepth:1.23
-  const half=h.k===90?2.1:1.8
+  const half=runHalfWidth(h)
   tower(b,tube,h,half)
   startDeck(b,tube,group,h,half,depth)
   middle(b,tube,h,depth,half)

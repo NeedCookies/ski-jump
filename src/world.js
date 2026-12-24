@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Athlete} from './athlete.js'
 import {course} from './course.js'
+import {aisle,runHalfWidth} from './retroStart.js'
 import {clamp} from './physics.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
@@ -153,7 +154,7 @@ export class FreeCamera {
         this.eye.set(-9.45,.35,0)
         target.set(top,h.inrun(top)-.83,0)
       }else{
-        const z=h.k===70?-2.54:-1.3
+        const z=h.k===70?-runHalfWidth(h)-aisle/2:-1.3
         this.eye.set(1.35,.17,z)
         target.set(-h.length*.43,h.inrun(-h.length*.43)+1.2,z)
       }

@@ -3,7 +3,9 @@ import * as T from 'three'
 // Looking downhill (+X), the stair and the ski fitting platforms are on -Z.
 const steel=0x455b67, light=0x829aa1, dark=0x263e49, snow=0xeff8ff
 const oak=0xaa7147, plank=0x946241, tread=0x79523c
-const aisle=1.48, terrace=2.84, apron=.38
+export const runHalfWidth=h=>h.k===90?1.89:1.62
+export const aisle=1.33
+const terrace=2.56, apron=.34
 const positions=10
 const spacing=h=>1/Math.hypot(1,h.runGrade(-h.length))
 export const fittingEnd=h=>-h.length+(positions-.5)*spacing(h)
@@ -75,7 +77,7 @@ function fittingArea(b,tube,group,h,w,depth){
     b.box(steel,c,y-drop/2-.06,(outside+inside)/2,.046,drop+.08,terrace)
     // Skis point directly onto the track. Only the active gate has a bar.
     if(i===2)for(const d of [-.16,.16]){
-      const z=outside+1.34
+      const z=outside+terrace/2
       b.box(0x9c3426,x+d,y+.038,z,.116,.039,2.52)
       b.box(dark,x+d,y+.093,z-.15,.092,.085,.29)
       b.box(0xebe4ce,x+d,y+.06,z+.95,.116,.01,.15)
@@ -106,7 +108,7 @@ function fittingArea(b,tube,group,h,w,depth){
   for(let i=1;i<stations.length;i++){
     const a=stations[i-1],c=stations[i],y=i===1?low:h.inrun(a)
     flight(b,tube,a,c,side+.06,-w-.08,y,h.inrun(c),i===1?[side+.06,-w-.08]:[side+.06])
-    b.box(steel,a,y-.27,-w-.6,.145,.16,1.82)
+    b.box(steel,a,y-.27,-w-aisle/2,.145,.16,aisle+.16)
     if(a< -19)b.rail(steel,a,y-.26,side+.07,a,h.inrun(a)-depth,-w+.1,.112)
   }
   flight(b,tube,-1.2,1.9,side+.06,-w-.08,h.inrun(-1.2),h.ground(1.9),[side+.06])
@@ -152,7 +154,7 @@ function wings(b,tube,top,y,left,right){
 
 export function startDeck(b,tube,group,h,w,depth){
   const top=-h.length,y=h.inrun(top),large=h.k===90
-  const rear=top-(large?6.86:3.85),left=-w-aisle-terrace-apron,right=w+.38
+  const rear=top-(large?6.86:3.85),left=-w-aisle-terrace-apron,right=w+.34
   if(large){
     // U-shaped deck around the upper stairwell, including its rear landing.
     platform(b,rear,top-5.28,left,right,y)

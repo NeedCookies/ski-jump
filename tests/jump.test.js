@@ -334,6 +334,8 @@ test('К-70 и К-90 сходятся к выкату, обе трассы со�
     const {lanes:[a,b],origin,height}=scene.userData.site
     scene.updateMatrixWorld()
     const gap=d=>a.toWorld(d,0)[1]-b.toWorld(d,0)[1]
+    assert.equal(gap(0),57)
+    assert.ok(Math.abs((b.heading-a.heading)-.195)<1e-6)
     assert.ok(gap(-40)>gap(0) && gap(0)>gap(100) && gap(100)>a.half+b.half)
     const active=scene.getObjectByName('K'+k)
     assert.ok(active.localToWorld(new Vector3(-h.length,0,0)).distanceTo(new Vector3(-h.length,0,0))<1e-6)
@@ -368,22 +370,27 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
       assert.ok(hit && Math.abs(hit.point.y-y)<tolerance,
         'К-'+k+' x='+x+' z='+z+' ожидалось '+y+', получено '+hit?.point.y)
     }
-    const w=k===70?1.8:2.1,side=-w-.74,bay=1/Math.hypot(1,h.runGrade(top))
-    for(const z of [-w+.22,w-.22])path(-16,h.inrun(-16),z)
+    const w=k===70?1.62:1.89,side=-w-.665,bay=1/Math.hypot(1,h.runGrade(top))
+    for(const s of [-1,1]){
+      path(-16,h.inrun(-16),s*(w-.12))
+      const rail=new Raycaster(new Vector3(-16,h.inrun(-16)+.09,0),new Vector3(0,0,s))
+      const hit=rail.intersectObject(ramp)[0]
+      assert.ok(Math.abs(hit.distance-w)<.05)
+    }
     for(let i=0;i<10;i++){
       const x=top+i*bay,y=h.inrun(x)
       // Check the whole ski length, the snow junction, the former rail
       // and the line to the middle of the grooves.
-      for(const z of [-w-3.1,-w-2.6,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
+      for(const z of [-w-2.86,-w-2.6,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
         path(x,y,z,.025)
       }
-      path(x+.12,h.inrun(x+.12),-w-3.96)
+      path(x+.12,h.inrun(x+.12),-w-3.565)
     }
     // The top bay continues across the head of the K90 stairwell.
-    for(const z of [-w-3,-w-1.5,side,-w-.1])path(top-.45,h.inrun(top),z,.025)
+    for(const z of [-w-2.86,-w-1.5,side,-w-.1])path(top-.45,h.inrun(top),z,.025)
     if(k===70){
       const end=top+9.5*bay
-      for(const z of [side,-w-2,-w-3.96])path(end+.6,h.inrun(end),z)
+      for(const z of [side,-w-2,-w-3.565])path(end+.6,h.inrun(end),z)
       const turn=end+1.17
       for(let x=turn+.1;x< -24;x+=.73){
         const t=(x-turn)/(-24-turn)
