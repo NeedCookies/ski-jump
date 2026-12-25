@@ -15,6 +15,8 @@ const mix=(a,b,t)=>a+(b-a)*t
 export const channelHalfWidth=.94
 export const stairEnd=-10.75
 export const trussDepth=2.44
+// Estimated height of the landing deck above the natural slope at the lip.
+const knollHeight=3.2
 
 // The central stair keeps the initial incline as the track curves away.
 export function stairLevel(h,x){
@@ -27,7 +29,7 @@ export function channelDepth(h,d){
 
 export function bed(h,x) {
   // Only the completed K-90 knoll bridges the natural hillside.
-  if (x >= 0) return h.ground(x)-(h.k===90?10*smooth(1-x/24):0)
+  if (x >= 0) return h.ground(x)-(h.k===90?knollHeight*smooth(1-x/24):0)
   const d=Math.min(-x,h.length)
   if(h.k===70){
     // Snow fill meets the shallow part of the track. The crest levels
@@ -38,7 +40,11 @@ export function bed(h,x) {
   }
   if(h.k===90){
     const landing=stairLevel(h,stairEnd)-.07
-    if(d< -stairEnd)return mix(-h.drop-10,landing,smooth(d/-stairEnd))
+    if(x>stairEnd){
+      // Join the level stair exit to the downhill tangent under the lip.
+      const t=1-x/stairEnd
+      return mix(landing,h.ground(0)-knollHeight,smooth(t))+h.grade(0)*x*t*t
+    }
     return mix(landing,3.87,smooth((d+stairEnd)/(25+stairEnd)))+2.5*smooth((d-24)/17)
   }
   const crest=h.k===50 ? Math.max(0,d-h.length+5)*.44 : 0

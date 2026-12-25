@@ -30,7 +30,7 @@ for(const k of hills) {
           if(x<=-38)assert.ok(clearance>10)
         }else if(t.k===90){
           if(x<=stairEnd)assert.ok(lane.y+stairLevel(t,x)>height(px,pz)+.05)
-          assert.ok(clearance>3.6)
+          assert.ok(clearance>(x<=stairEnd?3.6:3.2))
         }else if(t.k===50 && x<5-t.length) assert.ok(clearance>.085 && clearance<2.3)
         else assert.ok(Math.abs(clearance-.085)<.00001)
       }
@@ -365,7 +365,7 @@ test('К-70 и К-90 сходятся к выкату, обе трассы со�
       const grade=height(...origin.toWorld(x,0))-origin.y
       if(k===90 && x<24){
         const rise=h.ground(x)-grade
-        assert.ok(x===0?Math.abs(rise-10)<1e-6:rise>0 && rise<10)
+        assert.ok(x===0?Math.abs(rise-3.2)<1e-6:rise>0 && rise<3.2)
       }else assert.ok(Math.abs(grade-h.ground(x))<1e-6)
     }
     const floor=scene.children[0].children.find(obj=>obj.isMesh&&!obj.isInstancedMesh)
@@ -375,6 +375,19 @@ test('К-70 и К-90 сходятся к выкату, обе трассы со�
       const surface=ray.intersectObjects([active,floor])[0]
       assert.ok(surface && Math.abs(surface.point.y-expected)<.04,'К-'+k+' на '+x+' м')
     }
+  }
+})
+
+test('Под лбом К-90 земля плавно спускается от лестницы до склона без ямы',()=>{
+  const {origin,height}=complex(new Hill(90))
+  const level=x=>height(...origin.toWorld(x,0))-origin.y
+  for(let x=stairEnd;x<24;x+=.125){
+    const grade=(level(x+.125)-level(x))/.125
+    assert.ok(grade<=0 && grade>-.55,'Уклон '+grade+' на '+x+' м')
+  }
+  for(const x of [stairEnd,0,24]){
+    const bend=(level(x+.01)-2*level(x)+level(x-.01))/.01
+    assert.ok(Math.abs(bend)<.01)
   }
 })
 

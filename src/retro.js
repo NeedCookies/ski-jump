@@ -141,7 +141,6 @@ function deck(b,tube,h,depth,half){
 function knoll(b,tube,group,h,width,low){
   // Continue under the table to a level landing at the foot of the stairs.
   const surfaceY=x=>x>=0?h.ground(x):x<=-3?low:low+(h.ground(0)-low)*((x+3)/3)**2
-  // The missing first section of K90 is raised about ten metres at the lip.
   const points=[],indices=[]
   for(let x=stairEnd;x<=24;x+=.25){
     const y=surfaceY(x),i=points.length/3
@@ -168,12 +167,14 @@ function knoll(b,tube,group,h,width,low){
   }
   for(const x of [-7,-3.5,0,4,8,12,16,20]){
     const y=surfaceY(x)-.54
+    const base=bed(h,x)
+    if(base>=y)continue
     b.box(steel,x,y,0,.22,.27,width(x)*2)
     for(const s of sides){
       const z=s*(width(x)-.5)
-      tube.beam(steel,x,bed(h,x)-.22,x,y,z,.24)
-      if(x>=0 && x<16)b.rail(light,x,bed(h,x),z,x+4,h.ground(x+4)-.54,s*(width(x+4)-.5),.13)
-      if(x<16)b.rail(steel,x,bed(h,x),z,x,y,-z,.136)
+      tube.beam(steel,x,base-.22,x,y,z,.24)
+      if(x>=0 && x<16)b.rail(light,x,base,z,x+4,h.ground(x+4)-.54,s*(width(x+4)-.5),.13)
+      if(x<16)b.rail(steel,x,base,z,x,y,-z,.136)
     }
   }
 }
