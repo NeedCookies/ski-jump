@@ -299,7 +299,7 @@ test('Учебные трамплины вписаны в один склон с
   assert.ok(height(-25,29)>height(-25,12)-5)
 })
 
-test('Fly 2 и Fly 3 — в зелёной зоне корпус остаётся горизонтальным до подготовки к посадке',()=>{
+test('Fly 2 и Fly 3 — при ровном управлении голова остаётся чуть выше таза до подготовки к посадке',()=>{
   for(const [k,wind] of [[70,-1.3],[50,1.2],[50,-2.5],[90,2.5]]){
     const j=takeoff(k,wind)
     // Set the mouse once. Chasing the optimum every tick would hide a
@@ -310,7 +310,8 @@ test('Fly 2 и Fly 3 — в зелёной зоне корпус остаётс�
       j.tick()
       if(j.air<.58)continue
       assert.ok(Math.abs(j.error)<.05)
-      assert.ok(Math.abs(torsoAngle(j))<Math.PI/90)
+      const angle=torsoAngle(j)*180/Math.PI
+      assert.ok(angle>3 && angle<7)
       early ||= j.distance<k*.4
       late ||= j.distance>k*.7
     }

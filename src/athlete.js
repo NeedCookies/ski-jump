@@ -167,7 +167,9 @@ export class Athlete extends T.Group {
   }
 
   fly(p){
-    rotate(this.spine,turn(Z,p.hinge+.06*p.flight))
+    // Keep the head above the hips across the full trim band. Lift the
+    // chest as the jumper settles into flight, leaving the skis alone.
+    rotate(this.spine,turn(Z,p.hinge+.16*p.flight))
     if(p.hinge)rotate(this.neck,turn(Z,-p.hinge))
     for(const leg of this.limbs){
       if(p.sweep)this.swing(leg,p)

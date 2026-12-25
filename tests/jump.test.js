@@ -205,6 +205,28 @@ test('В полёте обе ноги прямые и корпус близко 
   }
 })
 
+test('Fly 4 — на К-70 голова выше таза и на краях зелёной зоны в боковой камере',()=>{
+  const j=attempt(70,.16,0,0,1.2,1)
+  const camera=new PerspectiveCamera()
+  let samples=0
+  while(j.phase==='air' && j.untilLand>.44){
+    if(j.distance>=48.8){
+      followCamera(camera,j,1,825/496)
+      camera.updateMatrixWorld()
+      for(const error of [-.19,0,.19]){
+        const frame=Object.assign(Object.create(Jump.prototype),j,{pitch:j.optimal+error})
+        a.pose(frame)
+        const head=point(a.head),hip=point(a.body)
+        assert.ok(head.y>hip.y && head.project(camera).y>hip.project(camera).y)
+      }
+      samples++
+    }
+    j.steer(j.optimal-j.target,0)
+    j.tick()
+  }
+  assert.ok(samples>20)
+})
+
 test('Потеря равновесия и пропуск посадки — опора на две лыжи и выкат до равнины',()=>{
   for(const k of hills)for(const [dx,dy,click] of [[0,0,false],[220,-190,false],[-210,90,true]]){
     const j=attempt(k,.16,dx,dy,1.2,1)
