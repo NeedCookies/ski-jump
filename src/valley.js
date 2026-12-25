@@ -6,6 +6,7 @@ export const maidan={x:83,z:-86,y:-.45,radius:44,straight:60}
 export const race={x:106,z:-311,y:-10,radius:78,straight:(1200-2*Math.PI*78)/2}
 export const roadZ=-191
 export const ice=-13.6
+export const stairZ=x=>-56-(x+52)*74/86
 
 // A gently irregular lake shore wrapping around the outside of the oval.
 export function shore(x,z){

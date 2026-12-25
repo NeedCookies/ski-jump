@@ -280,7 +280,7 @@ test('При раннем заходе присед глубже и дольше
   }
 })
 
-test('Учебные трамплины вписаны в один склон с обрывом за К-50',()=>{
+test('Учебные трамплины вписаны в один склон с расширением к Майдану за К-50',()=>{
   const {height,slopes}=complex(new Hill(10))
   for(const slope of slopes){
     const {x,z,h,width}=slope
@@ -295,7 +295,12 @@ test('Учебные трамплины вписаны в один склон с
   const ridge=[12,1.85,-1.85,outer.z].map(z=>height(-70,z))
   assert.ok(Math.max(...ridge)-Math.min(...ridge)<5)
   assert.ok(slopes[1].lanes[1].z-outer.z>25)
-  assert.ok(height(-25,outer.z)-height(-25,outer.z-23)>15)
+  assert.ok(slopes[1].lanes[1].z-outer.z<26)
+  assert.ok(Math.abs(height(-25,outer.z)-height(-25,outer.z-23))<5)
+  assert.ok(height(-50,-100)<height(-50,-55)-12)
+  assert.ok(height(10,-129)>10 && height(35,-129)<1)
+  assert.ok(height(20,-14)>height(20,-6)+1)
+  assert.ok(height(91,0)>3)
   assert.ok(height(-25,29)>height(-25,12)-5)
 })
 

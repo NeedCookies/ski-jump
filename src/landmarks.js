@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {maidan,race,roadZ,ice,valleyHeight} from './valley.js'
+import {maidan,race,roadZ,ice,valleyHeight,stairZ} from './valley.js'
 
 const white=0xeff4f9, steel=0x8295a1, asphalt=0x525e70, paving=0x98a5ac
 const gold=0xf5ae25,blue=0x3577ba,red=0xc44434,green=0x2d9c82
@@ -191,12 +191,12 @@ function races(g,b){
   }
 }
 
-export function buildValley(group,b){
+export function buildValley(group,b,terrain){
   const g=new Panels()
   stands(g,b)
   races(g,b)
   approaches(g,b)
-  district(g,b)
+  district(g,b,terrain)
   g.finish(group)
 }
 
@@ -265,12 +265,12 @@ function approaches(g,b){
 
 // Buildings share a small set of window bands and pitched snowy roofs.
 // Far groves have a much simpler silhouette than the pines at the gates.
-function district(g,b){
+function district(g,b,terrain){
   let seed=1057
   const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647}
   const pick=list=>list[Math.floor(rand()*list.length)]
-  const tree=(x,z,h)=>{
-    const y=valleyHeight(x,z)
+  const tree=(x,z,h,onSlope=false)=>{
+    const y=onSlope?terrain(x,z):valleyHeight(x,z)
     const color=pick([0x283e3b,0x223337,0x354c40,0x46534c])
     const r=h*(.15+.085*rand()),rotation=rand()*tau
     const close=z> -260 && x> -225 && x<320
@@ -300,12 +300,17 @@ function district(g,b){
       }
     }
   }
-  for(const [x,z,w,d,n] of [[-460,-350,125,290,450],[528,-350,130,260,420],
+  for(const [x,z,w,d,n,onSlope] of [[-460,-350,125,290,450],[528,-350,130,260,420],
     [345,-107,170,40,330],[255,-10,79,26,186],[-155,-117,74,45,157],
-    [12,-116,13,35,53],[165,-115,8,44,55],[170,53,60,21,160],
-    [340,-24,24,7,100],[-47,-134,23,26,40],[-225,-403,16,63,18],
+    [12,-116,13,35,53,true],[165,-115,8,44,55],[170,53,60,21,160],
+    [340,-24,24,7,100],[-47,-134,23,26,40,true],[-225,-403,16,63,18],
     [645,-214,120,204,700],[-249,-457,13,38,34],[-164,-442,41,8,35]]){
-    for(let i=0;i<n;i++)tree(x+(rand()*2-1)*w,z+(rand()*2-1)*d,4+rand()*13)
+    for(let i=0;i<n;i++){
+      const px=x+(rand()*2-1)*w,pz=z+(rand()*2-1)*d,size=4+rand()*13
+      // Keep the diagonal stairs clear of the young pines.
+      const offset=onSlope && Math.abs(pz-stairZ(px))<3?6:0
+      tree(px,pz+offset,onSlope?size*.17:size,onSlope)
+    }
   }
   for(let i=0;i<145;i++){
     const x=-171+rand()*590

@@ -6,7 +6,7 @@ import {valleyHeight} from './valley.js'
 const training=[
   {x:18,z:12,half:3.3,tracks:[[10,0]]},
   {x:3,z:0,half:6,tracks:[[20,1.85],[30,-1.85]]},
-  {x:-25,z:-29,half:5.7,tracks:[[50,0]]}
+  {x:-25,z:-27.5,half:5.7,tracks:[[50,0]]}
 ]
 const historic=[
   {k:70,x:-9,z:28,half:9,heading:-.135},
@@ -96,7 +96,9 @@ export function complex(active) {
   const slopes=training.map(({x,z,half,tracks})=>{
     const local=tracks.map(([k,dz])=>{
       const h=k===active.k?active:new Hill(k)
-      return {h,x,y:-h.ground(h.bottomX),z:z+dz}
+      // Raise the shared apron and its approaches together, keeping the
+      // five-degree counter-slope and a level connection to the cabin.
+      return {h,x,y:(k<=30?.65:0)-h.ground(h.bottomX),z:z+dz}
     })
     lanes.push(...local)
     const {h,y}=local[0]
@@ -135,7 +137,8 @@ export function complex(active) {
       const b=slopes[i+1]
       if(b && z<a.z-edge && z>b.z+b.width(x-b.x)) {
         const f=smooth((a.z-edge-z)/(a.z-edge-b.z-b.width(x-b.x)))
-        return mix(a.profile(x,a.z-edge),b.profile(x,b.z+b.width(x-b.x)),f)
+        const ridge=b.h.k===50?1.55*4*f*(1-f)*smooth((59-x)/34)*smooth((x+55)/32):0
+        return mix(a.profile(x,a.z-edge),b.profile(x,b.z+b.width(x-b.x)),f)+ridge
       }
     }
     const right=z<0
@@ -143,12 +146,15 @@ export function complex(active) {
     const dist=Math.abs(z-outer.z)-outer.width(x-outer.x)
     const y=outer.profile(x,z)
     if(!right) return mix(y,hillside(x,z),smooth(dist/17))
-    const open=smooth(dist/30)
-    const bank=y+open*(-6-y*.82+1.3*Math.sin(z*.31+x*.1)+.8*Math.sin(.21*x))
-    // Drop off past the outside of the K50 track. The flat forecourt
-    // meets the outrun at its lower end, leaving the chute intact.
-    const blend=smooth(dist/6)*smooth((x-23)/13)
-    return mix(bank,valleyHeight(x,z),Math.max(blend,smooth((dist-20)/32)))
+    // Two rounded faces meet along the diagonal from the K50 start
+    // to the open end of the stands. The high shoulder is much narrower.
+    const floor=valleyHeight(x,z)
+    const front=Math.max(0,35-x)*.54
+    const flank=Math.max(0,z+164)*.45
+    const corner=Math.max(0,14-Math.abs(front-flank))
+    const rise=Math.max(0,Math.min(49,front,flank)-corner*corner/56)
+    const shoulder=floor+rise*smooth(rise/4)
+    return mix(y,shoulder,smooth(dist/18))
   }
   const apron={
     x:91, z:lanes[0].z, y:height(91,lanes[0].z)

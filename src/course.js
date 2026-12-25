@@ -4,7 +4,7 @@ import * as T from 'three'
 import {smallHill,snowTrack,trainingLanding,halfTrack,clubhouse} from './training.js'
 import {historicHill,ridgeTower} from './retro.js'
 import {complex,channelDepth} from './terrain.js'
-import {valleyHeight} from './valley.js'
+import {valleyHeight,stairZ} from './valley.js'
 import {buildValley} from './landmarks.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
@@ -105,7 +105,7 @@ export function course(h) {
   for(const x of rows) for(const z of zs) {
     const i=vertices.length/3
     const beyond=Math.max(x-finish-40,start-x)
-    const valley=!h.retro && (z<=-88 || beyond>=84)
+    const valley=!h.retro && (z<=-164 || beyond>=84)
     let y=valley?valleyHeight(x,z):terrain(x,z)
     let shade=0
     if(!h.retro && !valley){
@@ -228,13 +228,32 @@ export function course(h) {
     if(slope.h.k===50)landing50(b,group,slope,terrain)
     else trainingLanding(b,group,slope,terrain)
   }
+  hillsideSteps(b,terrain)
   finishArea(b,group,site)
   woodland(group,terrain,random,b,lanes.at(-1).z)
   b.finish(group)
   const valley=new Beams()
-  buildValley(group,valley)
+  buildValley(group,valley,terrain)
   valley.finish(group,new T.BoxGeometry(),false)
   return group
+}
+
+// A narrow flight along the outer corner above Maidan.
+function hillsideSteps(b,height){
+  const count=280
+  const point=i=>{
+    const t=i/count,x=-52+86*t,z=stairZ(x)
+    return [x,height(x,z)+.12,z]
+  }
+  for(let i=0;i<count;i++){
+    const [x,y,z]=point(i),[u,,v]=point(i+1)
+    b.rail(0x877967,x,y-.16,z,u,y-.16,v,.32,1.22)
+    if(i%5===0){
+      const [a,c,d]=point(i+5)
+      b.box(steel,x-.37,y+.41,z-.43,.052,.96,.052)
+      b.rail(0x65717a,x-.37,y+.89,z-.43,a-.37,c+.89,d-.43,.058)
+    }
+  }
 }
 
 function finishArea(b,group,{apron,height}) {
