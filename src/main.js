@@ -93,6 +93,7 @@ function help() {
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. На К-70 и К-90 можно вращать вид левой кнопкой мыши, менять масштаб колёсиком и посмотреть обе горы сверху.</p>
     <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
     <p><b>Свободная камера.</b> До старта или в повторе нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость камеры. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну. Камера работает и на паузе повтора.</p>
+    <p><b>Панорама учебного комплекса.</b> В свободной камере нажмите 6 для вида налево со своего старта, 7 для вида на Майдан со склона, 8 для вида сверху. Клавиши 9 и 0 переносят на К-50, откуда можно посмотреть назад и влево или разглядеть город вблизи.</p>
     <p>R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
 }
@@ -163,13 +164,17 @@ function resetReplay(){
   overview=false
   $('replayControls').hidden=exitReplay.hidden=true
 }
+function freeHint(){
+  const views=jump.h.retro?'1–5 — ракурсы':'1–5 — трамплин · 6–9, 0 — панорама'
+  return 'WASD · Q/E — высота · ЛКМ — поворот · '+views
+}
 function replayGuide(){
   if(!replay)return
   const free=Boolean(overview.free)
   $('fly').hidden=false
   $('fly').setAttribute('aria-pressed',String(free))
   $('fly').textContent=free?'К спортсмену · F2':'Свободная камера · F2'
-  $('hint').textContent=free?'WASD · Q/E — высота · ЛКМ — поворот · 1–5 — ракурсы':
+  $('hint').textContent=free?freeHint():
     'Пробел — пауза · F1 — камера · Esc — к результату'
   const button=$('toggleReplay')
   button.innerHTML=icon(replay.paused?'play':'pause')
@@ -435,7 +440,11 @@ document.onkeydown=e=>{
   if(overview.free){
     if(e.code==='Escape'){e.preventDefault();fly();return}
     if(e.code==='Space'){e.preventDefault();return}
-    if(/^Digit[1-5]$/.test(e.code)){overview.go(Number(e.code.at(-1)));return}
+    if(/^Digit[0-9]$/.test(e.code)){
+      const spot=Number(e.code.at(-1))||10
+      if(!jump.h.retro || spot<=5)overview.go(spot)
+      return
+    }
     if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight'].includes(e.code)){
       keys.add(e.code)
       return
@@ -482,7 +491,7 @@ function feedback() {
     case 'ready':
       if(flying){
         title='Камера · '+decimal(overview.speed)+' м/с'
-        hint='WASD — полёт · Q/E — высота · ЛКМ — поворот · 1–5 — ракурсы'
+        hint=freeHint()
         break
       }
       title=overview?(overview.both?'К-70 и К-90':'Альметьевск · К-'+j.h.k):'Нажмите для старта'

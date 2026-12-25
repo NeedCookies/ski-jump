@@ -3,6 +3,8 @@ import {Athlete} from './athlete.js'
 import {course} from './course.js'
 import {aisle,runHalfWidth} from './retroStart.js'
 import {clamp} from './physics.js'
+import {complex} from './terrain.js'
+import {maidan} from './valley.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
 const mix=T.MathUtils.lerp
@@ -134,12 +136,14 @@ export class FreeCamera {
   free=true
   speed=9
   eye=V(0,0,0)
-  constructor(h){
+  constructor(h,site=complex(h)){
     this.h=h
+    this.site=site
     this.go(1)
   }
   go(spot){
     const h=this.h,top=-h.length
+    this.fov=59
     const target=V(top+3.2,h.inrun(top)-2.4,-2.25)
     this.eye.set(top+11,h.inrun(top)+8.4,-14)
     if(spot===2){
@@ -161,6 +165,30 @@ export class FreeCamera {
     }else if(spot===5){
       this.eye.set(top-7.9,h.inrun(top)+6.8,-5.3)
       target.set(top-1.6,h.inrun(top)-.4,-2.72)
+    }else if(!h.retro && spot>=6){
+      const {x,y,z}=this.site.origin
+      const offset=V(x,y,z)
+      // The K50 bank hides the road and town from the lower gates.
+      const gate=spot>=9?this.site.lanes.at(-1):this.site.origin
+      const start=-gate.h.length
+      this.eye.set(gate.x+start,gate.y+gate.h.inrun(start)+2.4,gate.z-(gate.h.k===50?5:1.6)).sub(offset)
+      target.set(h.k===50?5:48,-6,-230).sub(offset)
+      this.fov=h.k===50?50:59
+      if(spot===7){
+        this.eye.set(-16,39,-42).sub(offset)
+        target.set(maidan.x,6,maidan.z-20).sub(offset)
+        this.fov=48
+      }else if(spot===8){
+        this.eye.set(220,136,-177).sub(offset)
+        target.set(76,0,-103).sub(offset)
+        this.fov=46
+      }else if(spot===9){
+        target.set(-311,-3,-482).sub(offset)
+        this.fov=29
+      }else if(spot===10){
+        target.set(-435,7,-795).sub(offset)
+        this.fov=12
+      }
     }
     const dir=target.sub(this.eye).normalize()
     this.yaw=Math.atan2(-dir.x,-dir.z)
@@ -179,8 +207,8 @@ export class FreeCamera {
     camera.position.copy(this.eye)
     camera.rotation.set(this.elevation,this.yaw,0,'YXZ')
     camera.aspect=aspect
-    camera.fov=aspect<1?79:59
-    camera.near=.04
+    camera.fov=aspect<1?this.fov+20:this.fov
+    camera.near=this.h.retro?.04:.28
     camera.updateProjectionMatrix()
   }
 }
@@ -211,7 +239,7 @@ export class World {
     this.scene.add(this.sky,this.athlete,this.fill,this.sun,this.sun.target)
   }
   freeCamera(replay,orbit){
-    const free=new FreeCamera(this.h)
+    const free=new FreeCamera(this.h,this.track.userData.site)
     if(replay?.snapshot){
       // A seek or camera change may still be waiting for the next draw.
       const {camera}=this
@@ -244,6 +272,8 @@ export class World {
     this.fill.color.set(h.retro?0xb6cff1:0xc9ddff)
     this.scene.background.set(h.retro?0xc7d8e6:0xaccfe8)
     this.sky.material.color.set(h.retro?0xffeee0:0xffffff)
+    this.sky.scale.setScalar(h.retro?1:6)
+    this.camera.far=h.retro?500:2400
     this.scene.fog=new T.FogExp2(h.retro?0xc8d7e6:0xd9e8f6,.008)
     this.sky.rotation.y=h.retro?.1:0
   }
@@ -258,12 +288,12 @@ export class World {
       this.renderer.setSize(width,height,false)
     }
     this.athlete.pose(j,!overview && mode===2)
-    this.camera.near=overview && j.h.retro?1:.04
+    this.camera.near=j.h.retro?(overview?1:.04):.14
     if(overview instanceof FreeCamera)overview.apply(this.camera,width/height)
     else if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
     else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
     else followCamera(this.camera,j,mode,width/height)
-    this.scene.fog.density=j.h.retro?(overview?.0025:.0041):overview?.0038:.007
+    this.scene.fog.density=j.h.retro?(overview?.0025:.0041):.00095
     this.sky.position.copy(this.camera.position)
     if(overview instanceof FreeCamera){
       this.camera.getWorldDirection(this.sun.target.position).multiplyScalar(14).add(this.camera.position)

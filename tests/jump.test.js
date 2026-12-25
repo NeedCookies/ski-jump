@@ -474,6 +474,30 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
   }
 })
 
+test('Вид влево открывается со своего старта, общие ракурсы долины совпадают на всех трамплинах',()=>{
+  const views=new Map()
+  for(const k of [50,30,20,10]){
+    const h=new Hill(k),site=complex(h),{x,y,z}=site.origin
+    const free=new FreeCamera(h,site),camera=new PerspectiveCamera()
+    for(const spot of [6,7,8,9,10]){
+      free.go(spot)
+      free.apply(camera,16/9)
+      const eye=camera.position.clone().add(new Vector3(x,y,z))
+      const dir=camera.getWorldDirection(new Vector3())
+      if(spot===6){
+        assert.ok(Math.abs(eye.x-(x-h.length))<1e-6)
+        assert.ok(dir.z<-.9)
+      }else if(k===50){
+        views.set(spot,{eye,dir})
+      }else{
+        const base=views.get(spot)
+        assert.ok(eye.distanceTo(base.eye)<1e-6)
+        assert.ok(dir.distanceTo(base.dir)<1e-6)
+      }
+    }
+  }
+})
+
 test('Свободная камера летит по направлению взгляда и меняет высоту отдельно',()=>{
   const free=new FreeCamera(new Hill(90)),camera=new PerspectiveCamera()
   free.apply(camera,1.6)

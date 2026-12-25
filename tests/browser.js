@@ -33,6 +33,16 @@ try {
     await page.waitForSelector('#game:visible')
     await advance(800)
     await snap('ready')
+    await key('F2')
+    for(const spot of ['6','7','8','9','0']){
+      await key(spot)
+      await advance(50)
+      assert.match(await page.textContent('#cue'),/Камера/)
+      await snap('valley-'+spot)
+    }
+    await key('F2')
+    await advance(50)
+    assert.equal(await page.textContent('#cue'),'Нажмите для старта')
     await key('v')
     await advance(50)
     await snap('overview')
