@@ -393,6 +393,7 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
         'К-'+k+' x='+x+' z='+z+' ожидалось '+y+', получено '+hit?.point.y)
     }
     const w=k===70?1.62:1.89,side=-w-.665,bay=1/Math.hypot(1,h.runGrade(top))
+    const outer=-w-2.65,stair=outer-.665
     for(const s of [-1,1]){
       path(-16,h.inrun(-16),s*(w-.12))
       const rail=new Raycaster(new Vector3(-16,h.inrun(-16)+.09,0),new Vector3(0,0,s))
@@ -403,16 +404,18 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
       const x=top+i*bay,y=h.inrun(x)
       // Check the whole ski length, the snow junction, the former rail
       // and the line to the middle of the grooves.
-      for(const z of [-w-2.86,-w-2.6,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
+      for(const z of [outer+.03,-w-2.4,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
         path(x,y,z,.025)
       }
-      path(x+.12,h.inrun(x+.12),-w-3.565)
+      path(x+.12,h.inrun(x+.12),stair)
     }
     // The top bay continues across the head of the K90 stairwell.
-    for(const z of [-w-2.86,-w-1.5,side,-w-.1])path(top-.45,h.inrun(top),z,.025)
+    for(const z of [outer+.03,-w-1.5,side,-w-.1])path(top-.45,h.inrun(top),z,.025)
+    const edge=new Raycaster(new Vector3(top+4*bay,h.inrun(top+4*bay)+.45,stair),new Vector3(0,0,-1))
+    assert.ok(Math.abs(edge.intersectObject(ramp)[0].distance-.57)<.05)
     if(k===70){
       const end=top+9.5*bay
-      for(const z of [side,-w-2,-w-3.565])path(end+.6,h.inrun(end),z)
+      for(const z of [side,-w-2,stair])path(end+.6,h.inrun(end),z)
       const turn=end+1.17
       for(let x=turn+.1;x< -24;x+=.73){
         const t=(x-turn)/(-24-turn)

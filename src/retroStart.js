@@ -5,7 +5,7 @@ const steel=0x455b67, light=0x829aa1, dark=0x263e49, snow=0xeff8ff
 const oak=0xaa7147, plank=0x946241, tread=0x79523c
 export const runHalfWidth=h=>h.k===90?1.89:1.62
 export const aisle=1.33
-const terrace=2.56, apron=.34
+const terrace=2.34, apron=.31
 const positions=10
 const spacing=h=>1/Math.hypot(1,h.runGrade(-h.length))
 export const fittingEnd=h=>-h.length+(positions-.5)*spacing(h)
@@ -77,7 +77,8 @@ function fittingArea(b,tube,group,h,w,depth){
     b.box(steel,c,y-drop/2-.06,(outside+inside)/2,.046,drop+.08,terrace)
     // Skis point directly onto the track. Only the active gate has a bar.
     if(i===2)for(const d of [-.16,.16]){
-      const z=outside+terrace/2
+      // Keep the tails inside the deck and the tips over the snow joint.
+      const z=outside+1.29
       b.box(0x9c3426,x+d,y+.038,z,.116,.039,2.52)
       b.box(dark,x+d,y+.093,z-.15,.092,.085,.29)
       b.box(0xebe4ce,x+d,y+.06,z+.95,.116,.01,.15)
