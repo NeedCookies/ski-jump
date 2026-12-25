@@ -10,6 +10,7 @@ const turn=(axis,a)=>Q().setFromAxisAngle(axis,a)
 const point=b=>b.getWorldPosition(V())
 const orientation=b=>b.getWorldQuaternion(Q())
 const mix=T.MathUtils.lerp
+const seatedShin=T.MathUtils.degToRad(85)
 
 // Work in the model's metre coordinate system, before placing it on the hill.
 function orient(b,q){
@@ -136,7 +137,14 @@ export class Athlete extends T.Group {
     move(this.body,hips)
     rotate(this.body,turn(Z,(-p.pitch-.27)*p.seat))
     for(const leg of this.limbs){
-      this.plant(leg,V(-.14*p.seat,.12,leg.s*.145),Q(),Q())
+      // Solve in the ski plane so the shin leans forward even on steep gates.
+      const ankle=V(0,.12,leg.s*.145)
+      if(p.seat){
+        const kneeY=ankle.y+leg.b*Math.sin(seatedShin)
+        const kneeX=centre.x+Math.sqrt(leg.a**2-(kneeY-centre.y)**2)
+        ankle.x=(kneeX-leg.b*Math.cos(seatedShin))*p.seat
+      }
+      this.plant(leg,ankle,Q(),Q())
       if(!p.seat)continue
       // The palms leave the beam as the shoulders come forward.
       const reach=V(-.33,.68,leg.s*.33).applyAxisAngle(Z,-p.pitch).sub(point(leg.arm)).normalize()

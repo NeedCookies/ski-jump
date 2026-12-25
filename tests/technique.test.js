@@ -146,16 +146,20 @@ test('В плуге руки ближе к телу, при снижении с�
   assert.ok(Math.abs(sample().foot-upright.foot)<.001)
 })
 
-test('На лавке К-50 ботинки под коленями, при старте обе лыжи скользят по колее',()=>{
-  const j=new Jump(new Hill(50))
+for(const k of hills)test('К-'+k+' — на лавке голени наклонены к носкам лыж, при старте лыжи скользят по колее',()=>{
+  const j=new Jump(new Hill(k))
   j.start()
   let last=-Infinity
   while(j.time<.45){
     athlete.pose(j)
     for(const leg of athlete.limbs){
       const foot=point(leg.foot)
+      const ski=tip(leg).sub(point(leg.ski))
+      const ankleAngle=point(leg.knee).sub(foot).angleTo(ski)*180/Math.PI
+      assert.ok(ankleAngle<90)
       if(!j.time){
-        assert.ok(foot.x-point(athlete.body).x<.3 && foot.x<point(leg.knee).x)
+        assert.ok(Math.abs(ankleAngle-85)<1)
+        assert.ok(foot.x-point(athlete.body).x<.24 && foot.x<point(leg.knee).x)
         assert.ok(Math.abs(point(leg.hand).x-j.x+.33)<.02)
       }
       const pin=point(leg.ski).sub(athlete.position)
