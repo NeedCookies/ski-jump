@@ -1,4 +1,5 @@
 import {Hill,smooth} from './physics.js'
+import {valleyHeight} from './valley.js'
 
 // Site coordinates in metres. Looking uphill, -Z is to the spectator's right.
 // Lip positions and widths are visual estimates from the club photos.
@@ -142,9 +143,12 @@ export function complex(active) {
     const dist=Math.abs(z-outer.z)-outer.width(x-outer.x)
     const y=outer.profile(x,z)
     if(!right) return mix(y,hillside(x,z),smooth(dist/17))
-    const edge=smooth(dist/30)
-    const valley=-6
-    return y+edge*(valley-y*.82+1.3*Math.sin(z*.31+x*.1)+.8*Math.sin(.21*x))
+    const open=smooth(dist/30)
+    const bank=y+open*(-6-y*.82+1.3*Math.sin(z*.31+x*.1)+.8*Math.sin(.21*x))
+    // Drop off past the outside of the K50 track. The flat forecourt
+    // meets the outrun at its lower end, leaving the chute intact.
+    const blend=smooth(dist/6)*smooth((x-23)/13)
+    return mix(bank,valleyHeight(x,z),Math.max(blend,smooth((dist-20)/32)))
   }
   const apron={
     x:91, z:lanes[0].z, y:height(91,lanes[0].z)

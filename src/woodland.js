@@ -56,6 +56,13 @@ export function woodland(group,ground,random,b,largeZ){
   }
   const near=grove(11,8,280),far=grove(6,5,1050)
   function plant(x,z,size){
+    // Keep the outside of the K50 inrun open towards the lake. Pines
+    // frame the stands from the hillside, not from inside the venue.
+    if(z<largeZ-5){
+      if(x>26 || x>-76 && z<largeZ-17)return
+      if(x> -65 && x< -23)size*=.12
+      else if(x>=-23 && x<21)size*=.45
+    }
     // Keep a sightline from the gates to the judge between the two hills.
     if(x>-31 && x<-9 && z>largeZ+5 && z<largeZ+10)size=Math.min(size,3.8)
     const y=ground(x,z), width=(.84+random()*.64)*size
@@ -92,16 +99,10 @@ export function woodland(group,ground,random,b,largeZ){
     plant(x,(i%2?29:largeZ-9)+(i%2?1:-1)*random()*46,6+random()*12)
   }
 
-  // Dense pine fringe along the outside of K-50. Leave the judge's
-  // platform and the approach to the starting steps unobstructed.
-  for(let i=0;i<67;i++){
-    const x=-52+random()*91
-    const z=largeZ-8-random()*4.6
-    plant(x,z,7+random()*8)
-  }
+  // The K50 side of the clearing has scattered young trees.
   for(const x of [-47,-44,-33,-28,-23,-19])plant(x,largeZ+8.8,4+random()*4)
   // The K-30 start looks past pines into a broad clearing before K-50.
-  for(const x of [-19,-16,-13,-10,-6,3,7,18,22,28])plant(x,-7.2-random()*2,5+random()*4)
+  for(const x of [-19,-16,-13,-10,-6,3,7,18,22,28])plant(x,-7.2-random()*2,x<5?2.2:5+random()*4)
   deciduous(group,ground,random,bare=>{
     bare(16.1,7.97,7.9)
     for(const x of [-21,4,19,29,39])bare(x,-7.55,3+random()*3)

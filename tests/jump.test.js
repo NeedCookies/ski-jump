@@ -5,6 +5,7 @@ import {complex,stairEnd,stairLevel} from '../src/terrain.js'
 import {posture} from '../src/pose.js'
 import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
+import {maidan,race,roadZ,ice} from '../src/valley.js'
 import {gates,judge} from '../src/k50.js'
 import {metreMarks} from '../src/metres.js'
 import {followCamera,orbitCamera,FreeCamera} from '../src/world.js'
@@ -101,6 +102,31 @@ for(const k of hills) {
     console.log('К-'+k, j.distance+' м, колено на отрыве',Math.round(atLip)+'°')
   })
 }
+
+test('От выката К-50 влево идут Майдан, дорога, обе прямые ипподрома и берег',()=>{
+  const scene=course(new Hill(50))
+  scene.updateMatrixWorld()
+  const {origin,slopes}=scene.userData.site
+  const edge=origin.z-slopes.at(-1).width(maidan.x-origin.x)
+  const gap=edge-(maidan.z+maidan.radius)
+  assert.ok(gap>0 && gap<10)
+  assert.ok(Math.abs(2*race.straight+2*Math.PI*race.radius-1200)<.01)
+  const height=z=>{
+    const eye=new Vector3(maidan.x-origin.x,80-origin.y,z-origin.z)
+    const ray=new Raycaster(eye,new Vector3(0,-1,0))
+    return ray.intersectObject(scene)[0].point.y+origin.y
+  }
+  assert.ok(height(maidan.z+maidan.radius-2)>9)
+  assert.ok(Math.abs(height(maidan.z-20)-maidan.y)<.2)
+  assert.ok(height(maidan.z-maidan.straight-5)>12)
+  const road=height(roadZ+1)
+  assert.ok(road<maidan.y && road>race.y)
+  for(const s of [-1,1]){
+    const track=height(race.z+s*race.radius)
+    assert.ok(track>race.y && track<race.y+.2)
+  }
+  assert.ok(Math.abs(height(-540)-ice)<.01)
+})
 
 test('К-50 — три лавки над лыжнёй, снежные края ложбины и судейская справа',()=>{
   const h=new Hill(50), scene=course(h)

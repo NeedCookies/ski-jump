@@ -4,6 +4,8 @@ import * as T from 'three'
 import {smallHill,snowTrack,trainingLanding,halfTrack,clubhouse} from './training.js'
 import {historicHill,ridgeTower} from './retro.js'
 import {complex,channelDepth} from './terrain.js'
+import {valleyHeight} from './valley.js'
+import {buildValley} from './landmarks.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
 const steel=0x94a9bb
@@ -30,10 +32,11 @@ class Beams {
     matrix.setPosition((x+x2)/2+this.offset.x,(y+y2)/2+this.offset.y,(z+z2)/2+this.offset.z)
     this.parts.push([matrix,new T.Color(color)])
   }
-  finish(group,geometry=new T.BoxGeometry()) {
+  finish(group,geometry=new T.BoxGeometry(),shadows=true) {
     const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),this.parts.length)
     this.parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
-    mesh.castShadow=mesh.receiveShadow=true
+    mesh.castShadow=shadows
+    mesh.receiveShadow=true
     group.add(mesh)
   }
 }
@@ -87,13 +90,25 @@ export function course(h) {
     xs.add(start-d)
     xs.add(finish+40+d)
   }
+  if(!h.retro){
+    // Keep metre resolution around the ski tracks, coarser rings out
+    // towards the town. Sample both verges where the grade changes.
+    for(let d=108;d<1200;d+=d<400?8:24){
+      lateral.add(-76-d)
+      xs.add(start-d)
+      xs.add(finish+40+d)
+    }
+    for(let z=-216;z<=-163;z++)lateral.add(z)
+  }
   const rows=[...xs].sort((a,b)=>a-b),zs=[...lateral].sort((a,b)=>a-b)
   const cols=zs.length
   for(const x of rows) for(const z of zs) {
     const i=vertices.length/3
-    let y=terrain(x,z)
+    const beyond=Math.max(x-finish-40,start-x)
+    const valley=!h.retro && (z<=-88 || beyond>=84)
+    let y=valley?valleyHeight(x,z):terrain(x,z)
     let shade=0
-    if(!h.retro){
+    if(!h.retro && !valley){
       let rough=1
       for(const lane of lanes){
         const d=lane.x-x
@@ -120,9 +135,11 @@ export function course(h) {
       }
       // Keep loose snow off the level clearing and the cut steps.
       rough*=1-T.MathUtils.smoothstep(x,37,48)
+      rough*=1-T.MathUtils.smoothstep(-z,36,41)
       y+=rough*(.14*Math.sin(z*.79+x*.42)+.09*Math.sin(x*1.37-z*.84)+.042*(random()-.5))
       shade+=rough*(.04+random()*.06)
-    }else{
+      y=T.MathUtils.lerp(y,valleyHeight(x,z),T.MathUtils.smoothstep(beyond,0,84))
+    }else if(h.retro){
       for(const lane of lanes){
         const along=lane.along(x,z)
         const across=Math.abs(lane.across(x,z))
@@ -132,23 +149,29 @@ export function course(h) {
       }
     }
     // Fall away softly beyond the forest instead of an exposed rectangular rim.
-    y-=27*T.MathUtils.smoothstep(Math.max(Math.abs(z)-76,x-finish-40,start-x),0,100)
+    const border=h.retro?Math.max(Math.abs(z)-76,beyond):Math.max(z-76,beyond-1080,-z-1160)
+    y-=27*T.MathUtils.smoothstep(border,0,100)
     vertices.push(x,y,z)
+    if(valley)shade+=.04+.026*Math.sin(x*.17+z*.08)+.013*Math.sin(x*.36-z*.39)
     const lum=1-random()*(h.retro?.048:.017)-shade
     colors.push(.82*lum,.913*lum,lum)
     if(h.retro){
       // Dissolve the distant rim into the panorama behind the tree line.
       const border=Math.max(Math.abs(z)-62,x-finish, start-x)
       colors.push(1-T.MathUtils.smoothstep(border,0,47))
+    }else{
+      const end=T.MathUtils.lerp(200,900,T.MathUtils.smoothstep(-z,0,110))
+      const rim=Math.max(z-55,(beyond-end)*.4,(-z-930)*.4)
+      colors.push(1-T.MathUtils.smoothstep(rim,0,100))
     }
     if(z<zs.at(-1) && x<rows.at(-1)) indices.push(i,i+1,i+cols,i+cols,i+1,i+cols+1)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,h.retro?4:3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,4))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  const material=new T.MeshLambertMaterial({vertexColors:true,transparent:h.retro})
+  const material=new T.MeshLambertMaterial({vertexColors:true,transparent:true})
   {
     // Grain of the packed snow. Mipmaps keep distant landings stable.
     const side=256, pixels=new Uint8Array(side*side*4)
@@ -168,7 +191,7 @@ export function course(h) {
     geo.setAttribute('uv',uv)
   }
   const floor=new T.Mesh(geo,material)
-  if(h.retro)floor.renderOrder=-1
+  floor.renderOrder=-1
   floor.receiveShadow=true
   group.add(floor)
   if(h.retro){
@@ -208,6 +231,9 @@ export function course(h) {
   finishArea(b,group,site)
   woodland(group,terrain,random,b,lanes.at(-1).z)
   b.finish(group)
+  const valley=new Beams()
+  buildValley(group,valley)
+  valley.finish(group,new T.BoxGeometry(),false)
   return group
 }
 
