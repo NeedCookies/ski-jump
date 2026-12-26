@@ -152,7 +152,10 @@ test('Во всех позах голова приподнята над осно
       if (clip.name !== 'Telemark') {
         offset.sub(new Vector3(-.020,.025,0))
         const look = scene.getObjectByName('Head').localToWorld(new Vector3(0,1,0)).sub(point('Head'))
-        assert.ok(look.y < -.05 && look.y > -.23, clip.name)
+        const pitch = -Math.asin(look.y) * 180 / Math.PI
+        if (clip.name === 'Flight') assert.ok(Math.abs(pitch-15) < .01)
+        else if (clip.name === 'Inrun') assert.ok(Math.abs(pitch-4) < .01)
+        else assert.ok(pitch > 3 && pitch < 15.1, clip.name)
       }
       assert.ok(neck.y > .10 && offset.length() < .0001, clip.name)
     }
