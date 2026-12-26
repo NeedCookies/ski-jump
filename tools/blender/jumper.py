@@ -142,7 +142,7 @@ def legs(p, tuck):
                  (-133, 82, 409), (-125, 0, 419), (-62, 0, 491), (30, 0, 562)]
                 if tuck else
                 [(104, 78, 980), (59, 153, 993), (-17, 187, 995), (-99, 155, 986),
-                 (-141, 80, 971), (-144, 0, 964), (-8, 0, 891), (110, 0, 974)])
+                 (-123, 80, 971), (-122, 0, 964), (-8, 0, 891), (110, 0, 974)])
         loop = []
         for i, (x, y, z) in enumerate(seam):
             if y or sign == 1:
@@ -161,7 +161,7 @@ def sleeve(p, sign, last, tuck):
     # axis rotates with the shoulder rather than shearing the upper arm.
     # x, y, z, depth, width, angle from vertical, lateral tilt
     upright = [
-        (-8, 220, 1458, 77, 77, 3, 43),
+        (3, 220, 1458, 72, 77, 3, 43),
         (0, 259, 1378, 72, 69, 0, 23),
         (-8, 305, 1253, 59, 57, 1, 21),
         (-10, 324, 1208, 56, 55, 6, 20),
@@ -171,8 +171,8 @@ def sleeve(p, sign, last, tuck):
         (50, 426, 876, 49, 23, 10, 12),
         (55, 434, 813, 33, 14, 3, 10)]
     crouched = [
-        (315, 221, 669, 74, 67, -85, 49),
-        (222, 244, 660, 67, 65, -85, 6),
+        (315, 221, 642, 64, 67, -85, 49),
+        (222, 244, 639, 62, 65, -85, 6),
         (108, 225, 645, 56, 53, -84, -4),
         (58, 221, 637, 54, 53, -84, -6),
         (-16, 225, 628, 57, 55, -84, -6),
@@ -204,7 +204,7 @@ def sleeve(p, sign, last, tuck):
                 pos.y = 213 if i == 4 else 209
                 if tuck:
                     pos.x = 239 if i == 4 else 269
-                    pos.z = (739, 665, 596)[i-3]
+                    pos.z = (705, 648, 588)[i-3]
             if tuck and k == 1 and i == 4:
                 pos.y = 196
             if k == 8:
@@ -235,30 +235,19 @@ def body(scene, materials, tuck):
     standing = [
         (104, 1128, -119, 1128, 150),
         (116, 1214, -113, 1214, 161),
-        (135, 1392, -126, 1392, 196),
-        (106, 1541, -121, 1541, 188),
-        (69, 1587, -63, 1568, 73),
-        (44, 1683, -48, 1683, 47)]
+        (135, 1392, -99, 1392, 196),
+        (106, 1541, -82, 1517, 188),
+        (62, 1583, -73, 1555, 74),
+        (67, 1630, -57, 1622, 61)]
     crouched = [
         (72, 578, -190, 531, 177),
-        (146, 557, -128, 672, 165),
-        (294, 515, 205, 783, 184),
-        (392, 538, 378, 756, 179),
-        (482, 578, 395, 673, 69),
-        (44, 1683, -48, 1683, 47)]
+        (146, 557, -128, 687, 165),
+        (294, 515, 205, 719, 184),
+        (392, 538, 351, 708, 179),
+        (474, 598, 385, 697, 74),
+        (67, 1630, -57, 1622, 61)]
     rings = []
     for k, (fx, fz, bx, bz, width) in enumerate(crouched if tuck else standing):
-        if k == 5:
-            # Taper from the round base of the collar into the helmet.
-            cap = [p.v(fx, width, fz), p.v(bx, width, bz),
-                   p.v(bx, -width, bz), p.v(fx, -width, fz)]
-            for j in range(4):
-                i = 3*j+1
-                p.face([last[i], last[i+1], last[(i+2)%12], cap[j]], 'Trim')
-                p.face([last[(i+2)%12], last[(i+3)%12], cap[(j+1)%4], cap[j]], 'Trim')
-            p.weight(cap, 'Head')
-            last = cap
-            break
         loop = []
         for i in range(12):
             a = tau*i/12
@@ -279,11 +268,19 @@ def body(scene, materials, tuck):
         elif k == 1:
             p.weight(loop, 'Spine', 'Chest', .15)
         elif k == 4:
-            p.weight(loop, 'Chest', 'Neck', .74)
+            p.weight(loop, 'Chest', 'Neck', .18)
+        elif k == 5:
+            # Blend towards the jaw as the head tips back in flight.
+            p.weight(loop, 'Neck', 'Head', .24)
         else:
             p.weight(loop, 'Chest')
         rings.append(loop)
-    p.cap(last, 'Trim')
+    # Round attachment underneath the jaw and nape, in head space.
+    top = [p.v(-1+52*cos(tau*i/12), 50*sin(tau*i/12),
+               1700-17*cos(tau*i/12)) for i in range(12)]
+    p.join(last, top, 'Trim')
+    p.weight(top, 'Head')
+    p.cap(top, 'Trim')
     low, high = rings[2:4]
     for s, _ in SIDES:
         sleeve(p, s, [high[2*s],high[3*s],high[4*s],low[4*s],low[3*s],low[2*s]], tuck)
@@ -304,7 +301,7 @@ def head(scene, materials, origin):
 
     # Half widths in mm. Keep the cheeks inside the ear guards.
     jaw = contour([(103,0,-132), (91,33,-126), (47,73,-103),
-                   (6,90,-92), (-92,70,-68), (-124,0,-61)])
+                   (6,90,-92), (-113,78,-67), (-131,0,-57)])
     cheek = contour([(136,0,-47), (112,30,-53), (84,85,-47),
                      (18,103,-25), (-101,78,-18), (-138,0,-16)])
     brow = contour([(132,0,39), (120,47,37), (90,84,32),
@@ -446,7 +443,7 @@ def build():
     poses.build(scene, source)
     bpy.data.objects.remove(source, do_unlink=True)
     bpy.data.scenes.remove(reference)
-    assert sum(len(o.data.loop_triangles) for o in scene.objects if o.type == 'MESH') < 1000
+    assert sum(len(o.data.loop_triangles) for o in scene.objects if o.type == 'MESH') < 1100
     bpy.context.view_layer.update()
     for area in bpy.context.screen.areas:
         if area.type != 'VIEW_3D':

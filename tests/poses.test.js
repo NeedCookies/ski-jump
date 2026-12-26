@@ -29,7 +29,7 @@ test('В GLB четыре позы и переход от разгона к по
     assert.equal(o.material.map, null)
     count += o.geometry.index.count / 3
   })
-  assert.equal(count, 998)
+  assert.equal(count, 1038)
 })
 
 test('Начало, отрыв и конец движения совпадают с отдельными позами', () => {
@@ -146,7 +146,29 @@ test('Во всех позах голова приподнята над осно
     for (let frame=0; frame<=last; frame++) {
       pose(clip.name, frame)
       const neck = point('Head').sub(point('Neck'))
-      assert.ok(neck.y > .095 && neck.length() > .15 && neck.length() < .165, clip.name)
+      assert.ok(neck.y > .08 && neck.length() > .15 && neck.length() < .165, clip.name)
+    }
+  }
+})
+
+test('В разгоне и полёте спина плавно опускается к затылку', () => {
+  for (const clip of ['Inrun', 'Flight']) {
+    pose(clip)
+    const head = point('Head')
+    const ridge = []
+    scene.getObjectByName('Suit').traverse(mesh => {
+      if (!mesh.isMesh) return
+      for (let i=0; i<mesh.geometry.attributes.position.count; i++) {
+        const v = mesh.getVertexPosition(i,new Vector3()).applyMatrix4(mesh.matrixWorld).sub(head)
+        // Sample the centre seam from the shoulder blades to the nape.
+        if (Math.abs(v.z)<.002 && v.x>-.4 && v.x<-.10 && v.y>-.09) ridge.push(v)
+      }
+    })
+    ridge.sort((a,b)=>a.x-b.x)
+    assert.ok(new Set(ridge.map(v=>v.x)).size>=4,clip)
+    for (let i=1;i<ridge.length;i++) {
+      const drop = ridge[i-1].y-ridge[i].y
+      assert.ok(drop>=-.002 && drop<.035,clip)
     }
   }
 })

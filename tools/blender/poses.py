@@ -140,7 +140,7 @@ TORSO = [
     (RELEASE, 30, 65, 77, 37, 0),
     (20, 40, 62, 70, 36, 0),
     (30, 58, 68, 76, 39, 2),
-    (END, 80, 96.5, 103.5, 44, 4),
+    (END, 90, 96, 95, 50, 4),
 ]
 
 # Upper arm, forearm and glove directions (lateral, vertical per metre
@@ -228,7 +228,7 @@ def correct_inrun(suit, source, transforms):
     suit.shape_key_add(name='Basis')
     key = suit.shape_key_add(name='Inrun fit')
     for v, goal in zip(suit.data.vertices, source.data.vertices, strict=True):
-        if any(suit.vertex_groups[g.group].name == 'Head' for g in v.groups):
+        if all(suit.vertex_groups[g.group].name in ('Neck', 'Head') for g in v.groups):
             continue  # Keep the collar anchored to the underside of the head.
         skin = sum((transforms[suit.vertex_groups[g.group].name] * g.weight for g in v.groups),
                    Matrix.Identity(4)*0)
