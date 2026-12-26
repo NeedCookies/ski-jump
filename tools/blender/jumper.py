@@ -237,26 +237,26 @@ def body(scene, materials, tuck):
         (116, 1214, -113, 1214, 161),
         (135, 1392, -126, 1392, 196),
         (106, 1541, -121, 1541, 188),
-        (69, 1587, -68, 1587, 73),
-        (54, 1723, -48, 1723, 71)]
+        (69, 1587, -63, 1568, 73),
+        (44, 1683, -48, 1683, 47)]
     crouched = [
         (72, 578, -190, 531, 177),
         (146, 557, -128, 672, 165),
         (294, 515, 205, 783, 184),
-        (392, 559, 378, 777, 179),
-        (449, 592, 422, 740, 74),
-        (633, 697, 572, 794, 65)]
+        (392, 538, 378, 756, 179),
+        (482, 578, 395, 673, 69),
+        (44, 1683, -48, 1683, 47)]
     rings = []
     for k, (fx, fz, bx, bz, width) in enumerate(crouched if tuck else standing):
         if k == 5:
             # Taper from the round base of the collar into the helmet.
-            cap = [p.v(fx, 47, fz), p.v(bx, 47, bz),
-                   p.v(bx, -47, bz), p.v(fx, -47, fz)]
+            cap = [p.v(fx, width, fz), p.v(bx, width, bz),
+                   p.v(bx, -width, bz), p.v(fx, -width, fz)]
             for j in range(4):
                 i = 3*j+1
                 p.face([last[i], last[i+1], last[(i+2)%12], cap[j]], 'Trim')
                 p.face([last[(i+2)%12], last[(i+3)%12], cap[(j+1)%4], cap[j]], 'Trim')
-            p.weight(cap, 'Neck')
+            p.weight(cap, 'Head')
             last = cap
             break
         loop = []
@@ -279,7 +279,7 @@ def body(scene, materials, tuck):
         elif k == 1:
             p.weight(loop, 'Spine', 'Chest', .15)
         elif k == 4:
-            p.weight(loop, 'Chest', 'Neck', .3)
+            p.weight(loop, 'Chest', 'Neck', .74)
         else:
             p.weight(loop, 'Chest')
         rings.append(loop)

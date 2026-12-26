@@ -142,9 +142,12 @@ test('Стойка остаётся на лыже, конец тяги след�
 
 test('Во всех позах голова приподнята над основанием шеи', () => {
   for (const clip of animations) {
-    pose(clip.name)
-    const neck = point('Head').sub(point('Neck'))
-    assert.ok(neck.y > .035 && neck.length() > .17, clip.name)
+    const last = clip.name === 'PushOff' ? 48 : 0
+    for (let frame=0; frame<=last; frame++) {
+      pose(clip.name, frame)
+      const neck = point('Head').sub(point('Neck'))
+      assert.ok(neck.y > .095 && neck.length() > .15 && neck.length() < .165, clip.name)
+    }
   }
 })
 

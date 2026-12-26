@@ -13,7 +13,7 @@ BASE = 0
 SIDES = (('L', 1), ('R', -1))
 HIP = Vector((0, 0, .984))
 SHOULDER = Vector((-.01, .196, 1.475))
-HEAD = Vector((.018, 0, 1.775))
+HEAD = Vector((.018, 0, 1.745))
 ANKLE = Vector((0, .145, .120))
 PIN = Vector((.199, .145, .032))
 
@@ -134,13 +134,13 @@ LEGS = [
 
 # Pelvis, spine, chest, neck and head pitch. The legs open first.
 TORSO = [
-    (0, 47, 70, 85, 60, -4),
-    (6, 39, 73, 84, 60, -3),
-    (10, 31, 70, 80, 57, -1),
-    (RELEASE, 30, 65, 77, 56, 0),
-    (20, 40, 62, 70, 52, 0),
-    (30, 58, 68, 76, 57, 2),
-    (END, 80, 90, 97, 71, 4),
+    (0, 47, 75, 89, 41, -4),
+    (6, 39, 76, 86, 40, -3),
+    (10, 31, 70, 80, 38, -1),
+    (RELEASE, 30, 65, 77, 37, 0),
+    (20, 40, 62, 70, 36, 0),
+    (30, 58, 68, 76, 39, 2),
+    (END, 80, 96.5, 103.5, 44, 4),
 ]
 
 # Upper arm, forearm and glove directions (lateral, vertical per metre
@@ -228,6 +228,8 @@ def correct_inrun(suit, source, transforms):
     suit.shape_key_add(name='Basis')
     key = suit.shape_key_add(name='Inrun fit')
     for v, goal in zip(suit.data.vertices, source.data.vertices, strict=True):
+        if any(suit.vertex_groups[g.group].name == 'Head' for g in v.groups):
+            continue  # Keep the collar anchored to the underside of the head.
         skin = sum((transforms[suit.vertex_groups[g.group].name] * g.weight for g in v.groups),
                    Matrix.Identity(4)*0)
         key.data[v.index].co = skin.inverted() @ goal.co
