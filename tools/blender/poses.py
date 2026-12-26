@@ -202,9 +202,9 @@ def stance(rig, frame):
     rotate('Spine', turn(spine))
     rotate('Chest', turn(chest))
     rotate('Neck', turn(neck))
-    rotate('Head', turn(head-4))
+    rotate('Head', turn(head-4 + (12 if frame is not None else 0)))
     if frame is not None:
-        t['Head'].translation.x -= .020
+        t['Head'].translation += Vector((-.020, 0, .025))
     for s, d in SIDES:
         if frame is None:
             # Right foot forward. The rear heel comes up over the binding.

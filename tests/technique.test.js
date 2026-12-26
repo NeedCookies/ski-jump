@@ -316,7 +316,7 @@ test('Fly 2 и Fly 3 — при ровном управлении голова �
       if(j.air<.58)continue
       assert.ok(Math.abs(j.error)<.05)
       const angle=torsoAngle(j)*180/Math.PI
-      assert.ok(angle>3 && angle<7)
+      assert.ok(angle>6 && angle<10)
       early ||= j.distance<k*.4
       late ||= j.distance>k*.7
     }

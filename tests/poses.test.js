@@ -146,9 +146,15 @@ test('Во всех позах голова приподнята над осно
     for (let frame=0; frame<=last; frame++) {
       pose(clip.name, frame)
       const neck = point('Head').sub(point('Neck'))
-      // Undo the 20 mm setback to measure the original neck link.
-      if (clip.name !== 'Telemark') neck.x += .020
-      assert.ok(neck.y > .08 && Math.abs(neck.length()-Math.hypot(.018,.160)) < .0001, clip.name)
+      const rest = new Vector3(0, Math.hypot(.018,.160), 0)
+      scene.getObjectByName('Neck').localToWorld(rest)
+      const offset = point('Head').sub(rest)
+      if (clip.name !== 'Telemark') {
+        offset.sub(new Vector3(-.020,.025,0))
+        const look = scene.getObjectByName('Head').localToWorld(new Vector3(0,1,0)).sub(point('Head'))
+        assert.ok(look.y < -.05 && look.y > -.23, clip.name)
+      }
+      assert.ok(neck.y > .10 && offset.length() < .0001, clip.name)
     }
   }
 })
