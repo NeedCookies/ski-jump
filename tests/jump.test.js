@@ -432,7 +432,7 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
         'К-'+k+' x='+x+' z='+z+' ожидалось '+y+', получено '+hit?.point.y)
     }
     const w=k===70?1.21:1.45,side=-w-.665,bay=1/Math.hypot(1,h.runGrade(top))
-    const outer=-w-2.65,stair=outer-.665
+    const outer=-w-2.15,stair=outer-.665
     for(const s of [-1,1]){
       path(-16,h.inrun(-16),s*(w-.12))
       const rail=new Raycaster(new Vector3(-16,h.inrun(-16)+.09,0),new Vector3(0,0,s))
@@ -443,7 +443,7 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
       const x=top+i*bay,y=h.inrun(x)
       // Check the whole ski length, the snow junction, the former rail
       // and the line to the middle of the grooves.
-      for(const z of [outer+.03,-w-2.4,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
+      for(const z of [outer+.03,-w-1.95,-w-1.6,side,-w-.32,-w-.1,-w,-w+.25,-.17]){
         path(x,y,z,.025)
       }
       path(x+.12,h.inrun(x+.12),stair)

@@ -5,7 +5,7 @@ const steel=0x455b67, light=0x829aa1, dark=0x263e49, snow=0xeff8ff
 const oak=0xaa7147, plank=0x946241, tread=0x79523c
 export const runHalfWidth=h=>h.k===90?1.45:1.21
 export const aisle=1.33
-const terrace=2.34, apron=.31
+const terrace=1.84, apron=.31
 const positions=10
 const spacing=h=>1/Math.hypot(1,h.runGrade(-h.length))
 export const fittingEnd=h=>-h.length+(positions-.5)*spacing(h)
@@ -77,12 +77,14 @@ function fittingArea(b,tube,group,h,w,depth){
     b.box(steel,c,y-drop/2-.06,(outside+inside)/2,.046,drop+.08,terrace)
     // Skis point directly onto the track. Only the active gate has a bar.
     if(i===2)for(const d of [-.16,.16]){
-      // Keep the tails inside the deck and the tips over the snow joint.
+      // The uphill ski rests on the raised snow edge, clear of the grooves.
       const z=outside+1.29
-      b.box(0x9c3426,x+d,y+.038,z,.116,.039,2.52)
-      b.box(dark,x+d,y+.093,z-.15,.092,.085,.29)
-      b.box(0xebe4ce,x+d,y+.06,z+.95,.116,.01,.15)
-      b.rail(0x9c3426,x+d,y+.038,z+1.25,x+d,y+.091,z+1.39,.041,.115)
+      const rise=Math.max(0,h.inrun(x+d-.058)-y)/(terrace-.03)
+      const level=t=>y+.038+rise*(1.26+t)
+      b.rail(0x9c3426,x+d,level(-1.26),z-1.26,x+d,level(1.26),z+1.26,.039,.116)
+      b.box(dark,x+d,level(-.15)+.055,z-.15,.092,.085,.29)
+      b.box(0xebe4ce,x+d,level(.95)+.022,z+.95,.116,.01,.15)
+      b.rail(0x9c3426,x+d,level(1.25),z+1.25,x+d,level(1.39)+.053,z+1.39,.041,.115)
     }
     // Carry both the bay and the outside stair on the same cantilever.
     const level=y-.39
