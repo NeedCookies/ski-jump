@@ -253,6 +253,39 @@ test('Fly 4 — на К-70 голова выше таза и на краях з�
   assert.ok(samples>20)
 })
 
+test('Fly 5 — на К-90 после 60 м обе лыжи выше горизонта, плечи выше таза',()=>{
+  const camera=new PerspectiveCamera()
+  for(const wind of [-2.5,0,.8,2.5])for(const spread of [.76,1,1.25]){
+    const j=attempt(90,.16,0,0,wind,spread)
+    let at69=false
+    while(j.phase==='air' && j.untilLand>.44){
+      if(j.distance>=60){
+        if(Math.abs(j.distance-69.3)<1)at69=true
+        followCamera(camera,j,1,825/496)
+        camera.updateMatrixWorld()
+        for(const error of [-.19,0,.07,.19])for(const balance of [-.249,0,.249]){
+          const frame=Object.assign(Object.create(Jump.prototype),j,{pitch:j.optimal+error,balance})
+          a.pose(frame)
+          const where=[j.distance,wind,spread,error,balance].join(' / ')
+          const shoulders=point(a.limbs[0].arm).lerp(point(a.limbs[1].arm),.5)
+          const hip=point(a.body),axis=shoulders.clone().sub(hip)
+          assert.ok(shoulders.y>hip.y && shoulders.project(camera).y>hip.project(camera).y,where)
+          for(const leg of a.limbs){
+            const base=point(leg.ski),nose=tip(leg),ski=nose.clone().sub(base)
+            assert.ok(ski.y>=0 && nose.project(camera).y>=base.project(camera).y,where)
+            assert.ok(Math.atan2(axis.y,axis.x)>Math.atan2(ski.y,ski.x),where)
+          }
+        }
+      }
+      for(let i=0;i<5 && j.phase==='air';i++){
+        j.steer(j.optimal-j.target,0)
+        j.tick()
+      }
+    }
+    assert.ok(at69)
+  }
+})
+
 test('Потеря равновесия и пропуск посадки — опора на две лыжи и выкат до равнины',()=>{
   for(const k of hills)for(const [dx,dy,click] of [[0,0,false],[220,-190,false],[-210,90,true]]){
     const j=attempt(k,.16,dx,dy,1.2,1)

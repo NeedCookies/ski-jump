@@ -5,6 +5,8 @@ const mix = (a,b,t)=>a+(b-a)*t
 // Blender PushOff has 49 samples at 60 Hz. Frame 14 is release, not
 // the end of the clip. Sample by jump time so a replay can seek directly.
 export const releaseFrame=14, flightFrame=48
+// Raise the flight pose about the bindings, keeping the previous sight line.
+export const glideLift=.121
 export function posture(j) {
   const running=j.phase==='ready'||j.phase==='run'
   const out=j.phase==='out'||j.phase==='result'
@@ -44,13 +46,17 @@ export function posture(j) {
   // PushOff already rolls the straightening legs forwards. Keep its basis
   // on the tangent at release while the skis independently pick up air.
   const releasePitch=Math.atan(j.h.runGrade(j.releaseX??0))
-  const trim=-.085-.25*clamp(j.error,-1,1)
+  const trim=glideLift-.085-.25*clamp(j.error,-1,.30)
   // Let the legs finish extending before the last part of the forward
   // lean. This comes from the takeoff sequence, independent of ski lift.
   const extension=.075*smooth((frame-releaseFrame)/14)*(1-smooth((frame-28)/20))
   const pitch=running?table:mix(mix(releasePitch,trim,flight)+extension,slope,landing)
   const boot=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
-  const ski=boot+flight*(1-landing)*clamp(.24*(j.skiAngle-trim)-.09*(1-j.support),-.16,.055)
+  // Airflow follows the descent. Reference the settled skis to the horizon
+  // instead, limiting ankle travel when the player leaves the control band.
+  const lift=.014+.05*j.support+.03*j.skiAngle-.14*j.error
+  const glide=Math.max(.028,clamp(lift,trim-.11,trim+.04))
+  const ski=running?table:mix(mix(j.skiAngle,glide,flight),slope,landing)
   // Keep the chest low through the last part of extension. The authored
   // spine briefly opens at sample 20, after the knees are already straight.
   const stroke=clamp(frame/releaseFrame)

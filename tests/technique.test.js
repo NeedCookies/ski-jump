@@ -329,8 +329,12 @@ test('Fly 2 и Fly 3 — при ровном управлении голова �
       j.tick()
       if(j.air<.58)continue
       assert.ok(Math.abs(j.error)<.05)
-      const angle=torsoAngle(j)*180/Math.PI
-      assert.ok(angle>6 && angle<10)
+      athlete.pose(j)
+      const shoulders=point(athlete.limbs[0].arm).lerp(point(athlete.limbs[1].arm),.5)
+      const axis=shoulders.sub(point(athlete.body))
+      const angle=Math.atan2(axis.y,axis.x)*180/Math.PI
+      assert.ok(angle>4 && angle<8)
+      assert.ok(point(athlete.head).y>point(athlete.body).y)
       early ||= j.distance<k*.4
       late ||= j.distance>k*.7
     }

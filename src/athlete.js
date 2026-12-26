@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {smooth} from './physics.js'
-import {posture,releaseFrame,flightFrame} from './pose.js'
+import {smooth,clamp} from './physics.js'
+import {posture,releaseFrame,flightFrame,glideLift} from './pose.js'
 
 const V=(...v)=>new T.Vector3(...v)
 const Q=()=>new T.Quaternion()
@@ -179,7 +179,10 @@ export class Athlete extends T.Group {
       const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight*leg.s
       rotate(leg.thigh,turn(Y,extra))
       rotate(leg.foot,turn(Z,p.boot-p.pitch))
-      rotate(leg.ski,turn(Z,p.ski-p.boot))
+      // Rolling a V would otherwise pitch one tip down and the other up.
+      const axis=Y.clone().applyQuaternion(orientation(leg.ski))
+      const bank=Math.asin(clamp(Math.tan(p.roll)*axis.z/Math.hypot(axis.x,axis.y),-1,1))*p.flight
+      rotate(leg.ski,turn(Z,p.ski-p.boot-bank))
       rotate(leg.ski,turn(Y,leg.s*p.close*.21))
     }
   }
@@ -249,7 +252,7 @@ export class Athlete extends T.Group {
       // Adjust the authored gaze by up to one degree as the descent steepens.
       const descent=T.MathUtils.radToDeg(Math.atan2(-j.vy,j.vx))
       const nod=2*smooth((descent-20)/20)-1
-      rotate(this.head,turn(Z,-T.MathUtils.degToRad(nod)*p.flight*(1-p.landing)))
+      rotate(this.head,turn(Z,-(glideLift+T.MathUtils.degToRad(nod))*p.flight*(1-p.landing)))
     }
     let offset
     if(j.phase==='air' && p.frame>=releaseFrame){

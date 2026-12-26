@@ -44,7 +44,9 @@ export function followCamera(camera,j,mode,aspect) {
     camera.fov=portrait?76:65
   } else if(mode===1) {
     const scale=portrait && h.k!==50?1/aspect:1
-    eye=V(x+.78,y+1.01,3.42*scale)
+    // Reduce perspective tilt of the near ski in the side view.
+    const glide=flight*(1-T.MathUtils.smoothstep(j.runout,0,.65))
+    eye=V(x+.78,y+1.01-.60*glide,3.42*scale)
     aim=V(x+.56,y+.28+.34*stop,0)
     // On narrow screens widen the lens instead of backing into the bank.
     camera.fov=portrait && h.k===50?2*Math.atan(Math.tan(27*Math.PI/180)/aspect)*180/Math.PI:
