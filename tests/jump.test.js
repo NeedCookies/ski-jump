@@ -431,7 +431,7 @@ test('К-70 и К-90 — с каждой площадки можно выйти 
       assert.ok(hit && Math.abs(hit.point.y-y)<tolerance,
         'К-'+k+' x='+x+' z='+z+' ожидалось '+y+', получено '+hit?.point.y)
     }
-    const w=k===70?1.46:1.70,side=-w-.665,bay=1/Math.hypot(1,h.runGrade(top))
+    const w=k===70?1.21:1.45,side=-w-.665,bay=1/Math.hypot(1,h.runGrade(top))
     const outer=-w-2.65,stair=outer-.665
     for(const s of [-1,1]){
       path(-16,h.inrun(-16),s*(w-.12))
