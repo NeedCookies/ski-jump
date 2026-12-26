@@ -3,7 +3,7 @@ import * as T from 'three'
 // Looking downhill (+X), the stair and the ski fitting platforms are on -Z.
 const steel=0x455b67, light=0x829aa1, dark=0x263e49, snow=0xeff8ff
 const oak=0xaa7147, plank=0x946241, tread=0x79523c
-export const runHalfWidth=h=>h.k===90?1.89:1.62
+export const runHalfWidth=h=>h.k===90?1.70:1.46
 export const aisle=1.33
 const terrace=2.34, apron=.31
 const positions=10
