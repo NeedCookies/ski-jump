@@ -146,7 +146,9 @@ test('Во всех позах голова приподнята над осно
     for (let frame=0; frame<=last; frame++) {
       pose(clip.name, frame)
       const neck = point('Head').sub(point('Neck'))
-      assert.ok(neck.y > .08 && neck.length() > .15 && neck.length() < .165, clip.name)
+      // Undo the 20 mm setback to measure the original neck link.
+      if (clip.name !== 'Telemark') neck.x += .020
+      assert.ok(neck.y > .08 && Math.abs(neck.length()-Math.hypot(.018,.160)) < .0001, clip.name)
     }
   }
 })

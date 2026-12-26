@@ -28,11 +28,12 @@ function move(b,p){
 // playback direction or frame rate. No second skinned character is needed.
 function samples(model,animations,bones,suit){
   const mixer=new T.AnimationMixer(model)
-  const pelvis=model.getObjectByName('Pelvis')
+  const pelvis=model.getObjectByName('Pelvis'),head=model.getObjectByName('Head')
   function sample(){
     return {
       rotation:bones.map(b=>b.quaternion.clone()),
       centre:pelvis.position.clone(),
+      head:head.position.clone(),
       hip:point(pelvis),
       fit:suit.morphTargetInfluences[0]
     }
@@ -102,6 +103,7 @@ export class Athlete extends T.Group {
     const n=Math.floor(p.frame),a=frames[n],b=frames[Math.ceil(p.frame)]
     const t=p.frame-n
     this.body.position.lerpVectors(a.centre,b.centre,t)
+    this.head.position.lerpVectors(a.head,b.head,t).lerp(telemark.head,p.landing).lerp(rest.head,p.seat)
     for(const mesh of this.fit)mesh.morphTargetInfluences[0]=mix(a.fit,b.fit,t)*(1-p.seat)*(1-p.landing)
     this.bones.forEach((bone,i)=>{
       const arm=/^(UpperArm|Forearm|Hand)/.test(bone.name)

@@ -48,7 +48,7 @@ def skeleton(scene):
         b.head, b.tail = start, end
         if parent:
             b.parent = data.edit_bones[parent]
-            b.use_connect = (b.parent.tail - b.head).length < .00001
+            b.use_connect = name != 'Head' and (b.parent.tail - b.head).length < .00001
 
     bone('Root', (0, 0, 0), (.22, 0, 0))
     bone('Pelvis', HIP, (0, 0, 1.10), 'Root')
@@ -203,6 +203,8 @@ def stance(rig, frame):
     rotate('Chest', turn(chest))
     rotate('Neck', turn(neck))
     rotate('Head', turn(head-4))
+    if frame is not None:
+        t['Head'].translation.x -= .020
     for s, d in SIDES:
         if frame is None:
             # Right foot forward. The rear heel comes up over the binding.
@@ -259,7 +261,7 @@ def key_pose(rig, fit, frame, time):
         parent = transforms[b.parent.name] if b.parent else Matrix.Identity(4)
         b.matrix_basis = rest.inverted() @ parent.inverted() @ transforms[b.name] @ rest
         b.keyframe_insert('rotation_quaternion', frame=time)
-        if b.name == 'Pelvis':
+        if b.name in ('Pelvis', 'Head'):
             b.keyframe_insert('location', frame=time)
     fit.value = 0 if frame is None else sample([(0, 1), (6, .6), (12, 0)], min(frame, 12))[0]
     fit.keyframe_insert('value', frame=time)
