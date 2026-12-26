@@ -17,7 +17,8 @@ def palette():
         ('Trim', (.015, .023, .034), .5, 0),
         ('Lens', (.96, .29, .015), .15, .55),
         ('Frame', (.006, .013, .023), .25, .15),
-        ('Hood', (.038, .054, .083), .86, 0),
+        ('Lip', (.32, .097, .067), .72, 0),
+        ('Skin', (.63, .316, .195), .78, 0),
         ('Ski', (.22, .31, .40), .37, .22),
     ):
         m = bpy.data.materials.new(name)
@@ -290,7 +291,7 @@ def body(scene, materials, tuck):
 
 
 def head(scene, materials, origin):
-    """12-sided shell with an inset wraparound goggle rim, 68 quads."""
+    """Rounded shell, recessed face and wraparound goggles, 68 quads."""
     p = Mesh()
     angle = radians(4)
 
@@ -301,36 +302,43 @@ def head(scene, materials, origin):
     def contour(half):
         return [point(*v) for v in half] + [point(x, -y, z) for x, y, z in half[-2:0:-1]]
 
-    # Centre front to centre back. The lower edge follows the jaw,
-    # ear covers and nape. The next two contours carry the goggle strap.
-    jaw = contour([(97, 0, -118), (87, 30, -115), (64, 50, -106),
-                   (27, 73, -89), (-26, 91, -94), (-90, 68, -62), (-117, 0, -58)])
-    cheek = contour([(126, 0, -25), (117, 29, -59), (94, 76, -53),
-                     (40, 104, -29), (-28, 111, -21), (-106, 79, -19), (-134, 0, -18)])
-    brow = contour([(141, 0, 37), (134, 43, 36), (105, 84, 31),
-                    (44, 113, 19), (-29, 115, 15), (-108, 81, 13), (-136, 0, 14)])
-    dome = contour([(115, 0, 91), (104, 49, 90), (68, 86, 88),
-                    (12, 104, 84), (-54, 100, 79), (-112, 62, 70), (-129, 0, 68)])
-    crown = contour([(62, 0, 128), (39, 49, 129), (-13, 61, 130),
-                     (-67, 47, 123), (-89, 0, 116)])
+    # Half widths in mm. Keep the cheeks inside the ear guards.
+    jaw = contour([(103,0,-132), (91,33,-126), (47,73,-103),
+                   (6,90,-92), (-92,70,-68), (-124,0,-61)])
+    cheek = contour([(136,0,-47), (112,30,-53), (84,85,-47),
+                     (18,103,-25), (-101,78,-18), (-138,0,-16)])
+    brow = contour([(132,0,39), (120,47,37), (90,84,32),
+                    (15,107,24), (-104,81,18), (-139,0,17)])
+    dome = contour([(109,0,104), (89,55,95), (40,89,87),
+                    (-35,91,84), (-97,60,86), (-119,0,90)])
+    # Run strips over the top, avoiding the long diagonals of a fan.
+    crown = contour([(25,0,145), (25,38,136), (18,63,117),
+                     (-47,62,114), (-52,38,132), (-53,0,141)])
     p.cap(jaw, 'Trim')
-    p.join(jaw, cheek, lambda i: ('Hood', 'Hood', 'Trim', 'Hood', 'Trim', 'Hood')[min(i, 11-i)])
-    p.join(cheek, brow, 'Trim', (0, 1, 2, 9, 10, 11))
+    p.join(jaw, cheek, lambda i: ('Skin' if i in (1,8) else 'Trim' if i in (2,7) else 'Shell'),
+           (0,9))
+    # Nose, upper lip and chin inside the two central cheek panels.
+    rim = [cheek[-1],cheek[0],cheek[1],jaw[1],jaw[0],jaw[-1]]
+    centre = [point(x,y,z) for x,y,z in [
+        (105,-23,-87),(115,0,-83),(105,23,-87),
+        (105,23,-89),(114,0,-90),(105,-23,-89)]]
+    p.join(rim, centre, 'Skin')
+    for i in range(2):
+        p.face([centre[i],centre[i+1],centre[4-i],centre[5-i]], 'Lip')
+    p.join(cheek, brow, 'Trim', (0,1,2,7,8,9))
     p.join(brow, dome, 'Shell')
-    # Reduce from twelve to eight at the crown, away from the face.
-    for i, j in ((0, 0), (6, 4)):
-        p.face([dome[i-1], dome[i], dome[i+1], crown[j]], 'Shell')
-        for k in range(4):
-            p.face([dome[i+1+k], dome[i+2+k], crown[(j+k+1)%8], crown[j+k]], 'Shell')
-    p.cap(crown, 'Shell')
+    p.join(dome, crown, 'Shell')
+    for side in (-1, 1):
+        for i in range(2):
+            p.face([crown[side*j] for j in (i,i+1,4-i,5-i)], 'Shell')
 
     # Forward offset of the mirrored lens relative to its frame.
     # A narrow cutout over the bridge rises between the cheekbones.
     def lens(half):
         return [point(x, -y, z) for x,y,z in half[:0:-1]] + [point(*v) for v in half]
 
-    lower = lens([(141, 0, -13), (134, 26, -48), (110, 69, -43), (59, 99, -22)])
-    upper = lens([(148, 0, 27), (141, 40, 26), (115, 77, 20), (59, 102, 12)])
+    lower = lens([(149, 0, -33), (126, 28, -45), (97, 73, -39), (33, 102, -19)])
+    upper = lens([(144, 0, 30), (132, 43, 29), (102, 78, 24), (33, 105, 17)])
     frame = [cheek[i] for i in range(-3,4)] + [brow[i] for i in range(3,-4,-1)]
     p.join(frame, lower + upper[::-1], 'Frame')
     p.join(lower, upper, 'Lens', (6,))
