@@ -10,6 +10,17 @@ const turn=(axis,a)=>Q().setFromAxisAngle(axis,a)
 const point=b=>b.getWorldPosition(V())
 const orientation=b=>b.getWorldQuaternion(Q())
 const mix=T.MathUtils.lerp
+// Interpolate independent, irregular targets in simulation time. Never use
+// render time or random samples here: replay seeks must reproduce each hand.
+function drift(t,seed){
+  const n=Math.floor(t)
+  const sample=i=>{
+    const v=Math.sin(i*127.1+seed*311.7)*43758.5453
+    return 2*(v-Math.floor(v))-1
+  }
+  return mix(sample(n),sample(n+1),smooth(t-n))
+}
+
 const seatedShin=T.MathUtils.degToRad(85)
 
 // Work in the model's metre coordinate system, before placing it on the hill.
@@ -168,13 +179,29 @@ export class Athlete extends T.Group {
     guide(leg.elbow,leg.hand,.84*p.elbow)
   }
 
-  fly(p){
+  balanceArm(leg,p,j){
+    const t=j.air,side=leg.s,seed=(j.motionSeed??0)+side*17+j.wind+3*j.quality
+    const bank=j.shoulderBank??j.balance
+    const reach=clamp(side*bank*1.65)
+    const burst=smooth(.42+.8*drift(t*3.6,seed+1))
+    const flutter=(.008+.024*burst+.025*reach)*drift(t*14,seed+2)
+    const out=.30*reach+.055*drift(t*2.7,seed)+flutter+side*.045*j.gust
+    const lift=.059*drift(t*3.2,seed+3)+.018*drift(t*8,seed+4)
+    rotate(leg.arm,turn(Y,side*out*p.correction))
+    rotate(leg.arm,turn(Z,-lift*p.correction))
+    rotate(leg.elbow,turn(Y,side*(.04*drift(t*5,seed+5)+flutter)*p.correction))
+    rotate(leg.elbow,turn(Z,.05*drift(t*4.2,seed+6)*p.correction))
+  }
+
+  fly(p,j){
     // Keep the head above the hips across the full trim band. Lift the
     // chest as the jumper settles into flight, leaving the skis alone.
-    rotate(this.spine,turn(Z,p.hinge+.16*p.flight))
+    rotate(this.spine,turn(Z,p.hinge+.16*p.flight+p.flexion))
+    if(p.twist)rotate(this.spine,turn(X,p.twist))
     if(p.hinge)rotate(this.neck,turn(Z,-p.hinge))
     for(const leg of this.limbs){
       if(p.sweep)this.swing(leg,p)
+      if(p.correction)this.balanceArm(leg,p,j)
       // Fan out from the hip, leaving the straight knee and toe pin intact.
       const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight*leg.s
       rotate(leg.thigh,turn(Y,extra))
@@ -182,7 +209,7 @@ export class Athlete extends T.Group {
       // Rolling a V would otherwise pitch one tip down and the other up.
       const axis=Y.clone().applyQuaternion(orientation(leg.ski))
       const bank=Math.asin(clamp(Math.tan(p.roll)*axis.z/Math.hypot(axis.x,axis.y),-1,1))*p.flight
-      rotate(leg.ski,turn(Z,p.ski-p.boot-bank))
+      rotate(leg.ski,turn(Z,p.ski-p.boot+bank))
       rotate(leg.ski,turn(Y,leg.s*p.close*.21))
     }
   }
@@ -247,7 +274,7 @@ export class Athlete extends T.Group {
     this.sample(p)
     if(p.seat||p.load)this.crouch(p)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
-    if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p)
+    if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p,j)
     if(j.phase==='air' && p.flight){
       // Adjust the authored gaze by up to one degree as the descent steepens.
       const descent=T.MathUtils.radToDeg(Math.atan2(-j.vy,j.vx))
@@ -268,7 +295,7 @@ export class Athlete extends T.Group {
     if(p.landing)this.land(j,p)
     this.helmet.visible=this.suit.visible=!firstPerson
     // Bank around the longitudinal ski axis even when the boots pitch up.
-    this.rotation.set(-p.roll,0,p.boot,'ZXY')
+    this.rotation.set(p.roll,0,p.boot,'ZXY')
     this.rotateZ(p.pitch-p.boot)
     this.position.set(j.x,j.y+.015,0)
     if(offset)this.position.addScaledVector(offset,1-p.landing)

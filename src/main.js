@@ -267,6 +267,7 @@ async function play(restored=null) {
     }else{
       if(jump?.phase==='out'||jump?.phase==='result'||(settings.windMode!=='auto' && wind!==Number(settings.windMode)))nextWind()
       jump=new Jump(h,wind,settings.spread)
+      jump.motionSeed=100*Math.random()
       historyFrames=[]
     }
     $('finish').hidden=true

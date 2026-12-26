@@ -264,7 +264,7 @@ test('Fly 5 — на К-90 после 60 м обе лыжи выше гориз�
         followCamera(camera,j,1,825/496)
         camera.updateMatrixWorld()
         for(const error of [-.19,0,.07,.19])for(const balance of [-.249,0,.249]){
-          const frame=Object.assign(Object.create(Jump.prototype),j,{pitch:j.optimal+error,balance})
+          const frame=Object.assign(Object.create(Jump.prototype),j,{pitch:j.optimal+error,balance,shoulderBank:balance,skiBank:balance,skiTrim:error})
           a.pose(frame)
           const where=[j.distance,wind,spread,error,balance].join(' / ')
           const shoulders=point(a.limbs[0].arm).lerp(point(a.limbs[1].arm),.5)

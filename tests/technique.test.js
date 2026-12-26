@@ -342,6 +342,52 @@ test('Fly 2 и Fly 3 — при ровном управлении голова �
   }
 })
 
+test('Корпус реагирует на мышь быстрее лыж и меняет угол сильнее',()=>{
+  const j=takeoff(90)
+  while(j.air<.85){j.steer(j.optimal-j.target,0);j.tick()}
+  const level=Object.assign(Object.create(Jump.prototype),j)
+  const difference=()=>{
+    const torso=torsoAngle(j)-torsoAngle(level)
+    const ski=posture(j).ski-posture(level).ski
+    return {torso,ski}
+  }
+  j.pointer(0,-25)
+  for(let i=0;i<8;i++){j.tick();level.tick()}
+  const early=difference()
+  for(let i=0;i<28;i++){j.tick();level.tick()}
+  const late=difference()
+  assert.ok(early.torso>.01 && early.ski<early.torso*.3)
+  assert.ok(late.ski>early.ski+.005 && late.torso>late.ski*1.5)
+})
+
+test('В полёте руки двигаются независимо, при крене отводится рука с той же стороны',()=>{
+  const j=takeoff(90,0)
+  const width=frame=>{
+    athlete.pose(frame)
+    const across=point(athlete.limbs[1].arm).sub(point(athlete.limbs[0].arm)).normalize()
+    return athlete.limbs.map(leg=>leg.s*point(leg.hand).sub(point(leg.arm)).dot(across))
+  }
+  const samples=[]
+  while(j.air<1.6){
+    j.steer(j.optimal-j.target,-j.balance)
+    j.tick()
+    if(j.air>.7)samples.push(width(j))
+  }
+  for(const side of [0,1]){
+    const values=samples.map(pair=>pair[side])
+    const range=Math.max(...values)-Math.min(...values)
+    assert.ok(range>.015 && range<.13)
+    const frame=Object.assign(Object.create(Jump.prototype),j)
+    frame.pointer(side?85:-85,0)
+    for(let i=0;i<20;i++)frame.tick()
+    const spread=width(frame)
+    assert.ok(point(athlete.limbs[side].arm).y<point(athlete.limbs[1-side].arm).y)
+    assert.ok(spread[side]>spread[1-side]+.03)
+    assert.ok(Math.abs(frame.shoulderBank)>Math.abs(frame.skiBank))
+  }
+  assert.ok(samples.some(([l,r])=>Math.abs(l-r)>.015))
+})
+
 test('Повтор воспроизводит ту же позу после посадки и смены камеры',()=>{
   const j=takeoff(50)
   j.pointer(23,51)

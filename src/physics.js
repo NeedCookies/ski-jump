@@ -69,6 +69,7 @@ export class Jump {
     this.spread = spread
     this.frontFoot = 1
     this.skiAngle=Math.atan(hill.runGrade(0))
+    this.skiTrim=this.skiBank=this.shoulderBank=0
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.flatTime = this.stopped = this.hardness = this.crossing = 0
     this.highLanding = 0
@@ -183,6 +184,8 @@ export class Jump {
     this.target=.12*this.quality-.09
     this.pushLeft=a
     this.pushRight=b
+    this.skiTrim=this.error
+    this.skiBank=this.shoulderBank=this.balance
     this.phase = 'air'
     this.clearance = this.y+this.h.drop
   }
@@ -216,6 +219,11 @@ export class Jump {
       this.pitchRate+=((this.target-this.pitch)*434-this.pitchRate*28+pressure*(3*this.gust-5*this.error))*dt
       this.pitch+=this.pitchRate*dt
       this.balance+=dt*(.24*this.gust+.16*(this.pushLeft-this.pushRight)*Math.exp(-this.air*3)-.19*this.balance)
+      // Fixed-step pose state travels with each replay snapshot. The shoulders
+      // respond first and the skis follow with a longer settling time.
+      this.shoulderBank+=(this.balance-this.shoulderBank)*(1-Math.exp(-dt/.045))
+      this.skiBank+=(this.shoulderBank-this.skiBank)*(1-Math.exp(-dt/.135))
+      this.skiTrim+=(this.error-this.skiTrim)*(1-Math.exp(-dt/.12))
       const form = this.efficiency
       this.average += (form-this.average)*dt/this.air
       const dx = this.vx + this.wind, dy = this.vy, v = Math.hypot(dx,dy)

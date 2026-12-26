@@ -41,21 +41,29 @@ export function posture(j) {
   const push=releaseFrame*mix(progress,Math.sqrt(progress),smooth(progress/.22))
   const frame=Math.min(flightFrame,mix(push,releaseFrame,smooth(t/.18))+t*60)
   const flight=smooth((frame-24)/(flightFrame-24))
-  const roll=clamp(j.balance*.63,-.39,.39)*smooth(t/.12)*(1-landing)
+  const bank=j.shoulderBank??j.balance
+  const lowerBank=j.skiBank??bank
+  const roll=mix(clamp(j.balance*.63,-.39,.39)*smooth(t/.12),
+    clamp(lowerBank*.38,-.24,.24),flight)*(1-landing)
+  const correction=flight*(1-arms)
+  const twist=clamp(.63*bank-.38*lowerBank,-.22,.22)*correction
   const lean=(left-right)*.24*(1-smooth(t/.12))
   // PushOff already rolls the straightening legs forwards. Keep its basis
   // on the tangent at release while the skis independently pick up air.
   const releasePitch=Math.atan(j.h.runGrade(j.releaseX??0))
+  const delayed=j.skiTrim??j.error
   const trim=glideLift-.085-.25*clamp(j.error,-1,.30)
+  const follow=clamp(delayed-j.error,-.25,.25)
+  const flexion=.11*follow*flight*(1-landing)
   // Let the legs finish extending before the last part of the forward
   // lean. This comes from the takeoff sequence, independent of ski lift.
   const extension=.075*smooth((frame-releaseFrame)/14)*(1-smooth((frame-28)/20))
-  const pitch=running?table:mix(mix(releasePitch,trim,flight)+extension,slope,landing)
-  const boot=running?table:mix(mix(j.skiAngle,trim,flight),slope,landing)
+  const pitch=running?table:mix(mix(releasePitch,trim-.11*follow,flight)+extension,slope,landing)
+  const boot=running?table:mix(mix(j.skiAngle,trim-.18*follow,flight),slope,landing)
   // Airflow follows the descent. Reference the settled skis to the horizon
   // instead, limiting ankle travel when the player leaves the control band.
-  const lift=.014+.05*j.support+.03*j.skiAngle-.14*j.error
-  const glide=Math.max(.028,clamp(lift,trim-.11,trim+.04))
+  const lift=.022+.054*j.support+.02*j.skiAngle-.12*delayed
+  const glide=Math.max(.028,clamp(lift,trim-.11,trim+.055))
   const ski=running?table:mix(mix(j.skiAngle,glide,flight),slope,landing)
   // Keep the chest low through the last part of extension. The authored
   // spine briefly opens at sample 20, after the knees are already straight.
@@ -65,6 +73,6 @@ export function posture(j) {
   const sweep=(1-seat)*(1-smooth((frame-16)/16))
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,landing,stand,telemark,flex,
+  return {frame,flight,correction,twist,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }
