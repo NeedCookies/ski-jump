@@ -246,7 +246,7 @@ export class Athlete extends T.Group {
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
     if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p)
     if(j.phase==='air' && p.flight){
-      // The clip adds six degrees. Ease from five to seven as the descent steepens.
+      // Adjust the authored gaze by up to one degree as the descent steepens.
       const descent=T.MathUtils.radToDeg(Math.atan2(-j.vy,j.vx))
       const nod=2*smooth((descent-20)/20)-1
       rotate(this.head,turn(Z,-T.MathUtils.degToRad(nod)*p.flight*(1-p.landing)))

@@ -140,7 +140,7 @@ TORSO = [
     (RELEASE, 30, 65, 77, 37, 0),
     (20, 40, 62, 70, 36, 0),
     (30, 58, 68, 76, 39, 2),
-    (END, 90, 96, 95, 50, 13),
+    (END, 90, 96, 95, 50, 20),
 ]
 
 # Upper arm, forearm and glove directions (lateral, vertical per metre
