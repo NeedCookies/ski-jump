@@ -245,6 +245,12 @@ export class Athlete extends T.Group {
     if(p.seat||p.load)this.crouch(p)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
     if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p)
+    if(j.phase==='air' && p.flight){
+      // The clip adds six degrees. Ease from five to seven as the descent steepens.
+      const descent=T.MathUtils.radToDeg(Math.atan2(-j.vy,j.vx))
+      const nod=2*smooth((descent-20)/20)-1
+      rotate(this.head,turn(Z,-T.MathUtils.degToRad(nod)*p.flight*(1-p.landing)))
+    }
     let offset
     if(j.phase==='air' && p.frame>=releaseFrame){
       // The Blender clip pivots about fixed bindings. In the air the legs

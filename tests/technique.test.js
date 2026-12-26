@@ -304,6 +304,20 @@ test('Учебные трамплины вписаны в один склон с
   assert.ok(height(-25,29)>height(-25,12)-5)
 })
 
+test('При более крутом снижении взгляд опускается на два градуса без смещения головы',()=>{
+  const j=takeoff(50)
+  while(j.air<.85)j.tick()
+  const sample=degrees=>{
+    j.vy=-j.vx*Math.tan(degrees*Math.PI/180)
+    athlete.pose(j)
+    return {head:point(athlete.head),rotation:athlete.head.quaternion.clone().normalize()}
+  }
+  const level=sample(20),middle=sample(30),steep=sample(40)
+  assert.ok(level.head.distanceTo(steep.head)<1e-6)
+  assert.ok(Math.abs(level.rotation.angleTo(middle.rotation)-Math.PI/180)<1e-6)
+  assert.ok(Math.abs(level.rotation.angleTo(steep.rotation)-2*Math.PI/180)<1e-6)
+})
+
 test('Fly 2 и Fly 3 — при ровном управлении голова остаётся чуть выше таза до подготовки к посадке',()=>{
   for(const [k,wind] of [[70,-1.3],[50,1.2],[50,-2.5],[90,2.5]]){
     const j=takeoff(k,wind)
