@@ -70,6 +70,7 @@ export class Jump {
     this.frontFoot = 1
     this.skiAngle=Math.atan(hill.runGrade(0))
     this.skiTrim=this.skiBank=this.shoulderBank=0
+    this.mouseTravel=this.wristShake=0
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.flatTime = this.stopped = this.hardness = this.crossing = 0
     this.highLanding = 0
@@ -136,6 +137,10 @@ export class Jump {
   }
   pointer(dx,dy,sensitivity=100) {
     // Screen y grows downward. Positive pitch lowers the chest towards the skis.
+    // Integrate short mouse bursts even when the browser splits a flick
+    // across several events. This only affects the visible hand motion.
+    if(this.phase==='air' && !this.preparation)
+      this.mouseTravel=Math.min(80,this.mouseTravel+Math.hypot(dx,dy)*sensitivity/100)
     this.steer(dy*.006*sensitivity/100,dx*.004*sensitivity/100)
   }
   steer(forward, right) {
@@ -221,6 +226,9 @@ export class Jump {
       this.balance+=dt*(.24*this.gust+.16*(this.pushLeft-this.pushRight)*Math.exp(-this.air*3)-.19*this.balance)
       // Fixed-step pose state travels with each replay snapshot. The shoulders
       // respond first and the skis follow with a longer settling time.
+      const flick=smooth((this.mouseTravel-9)/36)
+      this.wristShake+=(flick-this.wristShake)*(1-Math.exp(-dt/(flick>this.wristShake?.022:.12)))
+      this.mouseTravel*=Math.exp(-dt/.045)
       this.shoulderBank+=(this.balance-this.shoulderBank)*(1-Math.exp(-dt/.045))
       this.skiBank+=(this.shoulderBank-this.skiBank)*(1-Math.exp(-dt/.135))
       this.skiTrim+=(this.error-this.skiTrim)*(1-Math.exp(-dt/.12))

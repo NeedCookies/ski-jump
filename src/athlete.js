@@ -186,11 +186,21 @@ export class Athlete extends T.Group {
     const burst=smooth(.42+.8*drift(t*3.6,seed+1))
     const flutter=(.008+.024*burst+.025*reach)*drift(t*14,seed+2)
     const out=.30*reach+.055*drift(t*2.7,seed)+flutter+side*.045*j.gust
-    const lift=.059*drift(t*3.2,seed+3)+.018*drift(t*8,seed+4)
-    rotate(leg.arm,turn(Y,side*out*p.correction))
-    rotate(leg.arm,turn(Z,-lift*p.correction))
-    rotate(leg.elbow,turn(Y,side*(.04*drift(t*5,seed+5)+flutter)*p.correction))
-    rotate(leg.elbow,turn(Z,.05*drift(t*4.2,seed+6)*p.correction))
+    const lift=.27+.059*drift(t*3.2,seed+3)+.018*drift(t*8,seed+4)
+    // Lift along the rolled torso so a raised arm still reaches outwards.
+    const across=Z.clone().applyAxisAngle(X,p.twist)
+    const up=Y.clone().applyAxisAngle(X,p.twist)
+    rotate(leg.arm,turn(up,side*out*p.correction))
+    rotate(leg.arm,turn(across,-lift*p.correction))
+    rotate(leg.elbow,turn(up,side*(.04*drift(t*5,seed+5)+flutter)*p.correction))
+    rotate(leg.elbow,turn(across,.05*drift(t*4.2,seed+6)*p.correction))
+
+    // Small independent wrist bends, with a faster tremor after a flick.
+    const tremor=.035+.035*burst+.20*(j.wristShake??0)
+    const bend=.09*drift(t*4.8,seed+7)+tremor*drift(t*21,seed+8)
+    const sway=.075*drift(t*6.2,seed+9)+.72*tremor*drift(t*17,seed+10)
+    rotate(leg.hand,turn(across,bend*p.correction))
+    rotate(leg.hand,turn(up,side*sway*p.correction))
   }
 
   fly(p,j){

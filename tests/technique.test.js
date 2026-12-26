@@ -388,20 +388,61 @@ test('В полёте руки двигаются независимо, при �
   assert.ok(samples.some(([l,r])=>Math.abs(l-r)>.015))
 })
 
+test('Кисти остаются у линии тела и ненадолго вздрагивают при рывке мыши',()=>{
+  const j=takeoff(90,0)
+  const level=()=>{
+    j.steer(j.optimal-j.target,-j.balance)
+    j.tick()
+  }
+  while(j.air<.85)level()
+  const wrists=frame=>{
+    athlete.pose(frame)
+    return athlete.limbs.map(l=>l.hand.quaternion.clone().normalize())
+  }
+  const start=wrists(j), heights=[0,0]
+  for(let i=0;i<60;i++){
+    level()
+    athlete.pose(j)
+    athlete.limbs.forEach((l,k)=>{heights[k]+=point(l.hand).y-point(athlete.body).y})
+  }
+  wrists(j).forEach((q,k)=>{
+    assert.ok(heights[k]/60>0 && heights[k]/60<.08)
+    assert.ok(q.angleTo(start[k])>.005)
+  })
+  const slow=Object.assign(Object.create(Jump.prototype),j)
+  j.pointer(60,0)
+  let peak=0
+  for(let i=0;i<30;i++){
+    slow.pointer(2,0)
+    slow.tick()
+    j.tick()
+    const calm=wrists(Object.assign(Object.create(Jump.prototype),j,{wristShake:0}))
+    wrists(j).forEach((q,k)=>{peak=Math.max(peak,q.angleTo(calm[k]))})
+    assert.ok(slow.wristShake<.1)
+  }
+  assert.ok(peak>.05)
+  for(let i=0;i<30;i++)j.tick()
+  assert.ok(j.wristShake<.05)
+})
+
 test('Повтор воспроизводит ту же позу после посадки и смены камеры',()=>{
   const j=takeoff(50)
   j.pointer(23,51)
   while(j.air<.73)j.tick()
+  j.pointer(45,0)
+  for(let i=0;i<4;i++)j.tick()
   const snapshot=Object.assign(Object.create(Jump.prototype),j)
   const joints=()=>[athlete.head,athlete.body,...athlete.limbs.flatMap(l=>[l.knee,l.hand,l.ski])].map(point)
   athlete.pose(j)
   const before=joints()
+  const wrists=athlete.limbs.map(l=>l.hand.quaternion.clone().normalize())
   land(j)
   athlete.pose(j,true)
   assert.ok(!athlete.suit.visible && !athlete.helmet.visible)
   athlete.pose(snapshot)
   assert.ok(athlete.suit.visible && athlete.helmet.visible)
   joints().forEach((v,i)=>assert.ok(v.distanceTo(before[i])<1e-6))
+  athlete.limbs.forEach((l,i)=>assert.ok(l.hand.quaternion.clone().normalize().angleTo(wrists[i])<1e-6))
 })
 
 for(const k of hills)test('К-'+k+' — сильный толчок по всей зелёной зоне без замедления и автотолчка',()=>{
