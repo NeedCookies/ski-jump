@@ -102,14 +102,14 @@ for(const k of hills) test('К-'+k+' — телемарк до равнины, �
   }
 })
 
-test('Длина торможения зависит от скорости на равнине, при одинаковой скорости плуг работает одинаково',()=>{
+test('Длина торможения зависит от скорости и уклона выката',()=>{
   function stoppingDistance(k,speed){
     const j=land(takeoff(k))
-    while(!j.flatTime)j.tick()
+    while(!j.brakeTime)j.tick()
     if(speed!==undefined){
       j.speed=speed
       j.bottomTime=1
-      j.flatTime=0
+      j.brakeTime=0
     }
     while(!j.plough)j.tick()
     const start=j.x
@@ -121,9 +121,9 @@ test('Длина торможения зависит от скорости на 
     return j.x-start
   }
   const short=stoppingDistance(10),long=stoppingDistance(50)
-  assert.ok(short>5 && short<11)
-  assert.ok(long>4*short && long<55)
-  assert.ok(Math.abs(stoppingDistance(10,12)-stoppingDistance(50,12))<.001)
+  assert.ok(short>9 && short<14)
+  assert.ok(long>3*short && long<55)
+  assert.ok(stoppingDistance(10,12)<stoppingDistance(50,12))
 })
 
 test('В плуге руки ближе к телу, при снижении скорости колени разгибаются и лыжи сходятся',()=>{
@@ -595,7 +595,7 @@ test('На малых трамплинах выкат поднимается к 
     assert.ok(Math.abs(origin.y+h.ground(h.flatX)-apron.y)<1e-6)
     while(j.x<h.bottomX)j.tick()
     const speed=j.speed
-    while(j.x<h.flatX){
+    while(j.x<h.brakeX){
       assert.equal(j.plough,0)
       assert.ok(j.speed>0)
       j.tick()
@@ -604,7 +604,7 @@ test('На малых трамплинах выкат поднимается к 
     if(k===10){
       while(j.phase==='out')j.tick()
       assert.equal(apron.z,origin.z)
-      assert.ok(origin.x+j.x+1.68<apron.x-9.51)
+      assert.ok(origin.x+j.x+1.68<apron.x)
     }
   }
 })

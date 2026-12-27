@@ -304,7 +304,7 @@ test('Потеря равновесия и пропуск посадки — о�
       assert.ok(point(a.head).y-a.position.y>hips.y+.46)
       for(const limb of a.limbs){
         assert.ok(point(limb.knee).y-a.position.y<hips.y)
-        if(j.runout>.28 && !j.flatTime){
+        if(j.runout>.28 && !j.brakeTime){
           const pin=point(limb.ski).sub(a.position).applyAxisAngle(new Vector3(0,0,1),-posture(j).pitch)
           assert.ok(Math.abs(pin.x-.199)<.001)
           assert.ok(Math.abs(pin.z)<.19)
@@ -313,7 +313,7 @@ test('Потеря равновесия и пропуск посадки — о�
       if(j.plough>.9)plough=true
       for(let i=0;i<4;i++)j.tick()
     }
-    assert.ok(plough && j.speed===0 && j.x>j.h.flatX)
+    assert.ok(plough && j.speed===0 && j.x>j.h.brakeX)
   }
 })
 
@@ -566,4 +566,25 @@ test('От старта К-10 лестница идёт прямо и по ди�
     }
   }
   assert.ok(Math.abs(previous+origin.y-shared.y)<.06)
+})
+
+test('На контруклоне нет разделителя, за К-10 стоит плита с двумя вагончиками',()=>{
+  const scene=course(new Hill(10))
+  const {origin,apron,slopes}=scene.userData.site
+  scene.updateMatrixWorld()
+  const beams=scene.children.filter(o=>o.isInstancedMesh)
+  function top(x,z){
+    const ray=new Raycaster(new Vector3(x-origin.x,20,z-origin.z),new Vector3(0,-1,0))
+    return ray.intersectObjects(beams)[0]?.point.y+origin.y-apron.y
+  }
+  for(const [slope,sign] of [[slopes[0],1],[slopes[1],-1]]){
+    const x=slope.x+slope.h.bottomX+12
+    assert.ok(Number.isNaN(top(x,slope.z-sign*slope.half)))
+    assert.ok(Number.isFinite(top(x,slope.z+sign*slope.half)))
+  }
+  assert.equal(apron.x,origin.x+origin.h.flatX)
+  for(const dz of [-3,0,3])assert.ok(Math.abs(top(apron.x+.2,apron.z+dz)-.60)<.001)
+  const cabinZ=apron.z+apron.half+1.65
+  for(const dx of [7,26])assert.ok(top(apron.x+dx,cabinZ)>3.6)
+  for(const dx of [13.3,16.5,19.7])assert.ok(top(apron.x+dx,cabinZ)<=.601)
 })

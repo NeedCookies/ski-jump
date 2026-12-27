@@ -259,7 +259,7 @@ function hillsideSteps(b,height){
 
 function finishArea(b,group,{apron,height}) {
   b.offset.set(apron.x,apron.y,apron.z)
-  clubhouse(b,0,0)
+  clubhouse(b,apron)
   b.offset.set(0,0,0)
   const x=53
   for(const z of [16.5,-8.5]) {

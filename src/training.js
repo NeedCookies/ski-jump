@@ -214,22 +214,25 @@ export function trainingLanding(b,group,slope,height){
     numbers(group,slope,30)
   }
   for(const s of [-1,1]){
-    for(let d=0;d<end;d+=.6){
-      const a=surface(d),c=surface(d+.6)
-      const edge=z+width(d)*s, next=z+width(d+.6)*s
+    const outer=small?s>0:s<0
+    const limit=outer?end:h.bottomX
+    for(let d=0;d<limit;d+=.6){
+      const nextD=Math.min(d+.6,limit)
+      const a=surface(d),c=surface(nextD)
+      const edge=z+width(d)*s, next=z+width(nextD)*s
       const x=lip+d
-      b.rail(sideColor,x,a+high*.44,edge,x+.6,c+high*.44,next,high+.07,.093)
-      b.rail(white,x,a+high,edge,x+.6,c+high,next,.035,.114)
+      b.rail(sideColor,x,a+high*.44,edge,lip+nextD,c+high*.44,next,high+.07,.093)
+      b.rail(white,x,a+high,edge,lip+nextD,c+high,next,.035,.114)
       if(Math.round(d/.6)%4===0)b.box(aged,x,a+high/2,edge+.064*s,.076,high+.13,.066)
     }
-    // The white sideboards follow the uphill runout. Keep the two small
-    // lanes open to each other at the assembly area.
-    if(!small || s>0){
+    // The counter-slope is open between K-10 and K-20.
+    if(outer){
       const edge=z+width(end)*s
-      for(let d=Math.ceil(end/.6)*.6;d<h.flatX+1;d+=1.2){
-        const x=lip+d,a=surface(d),c=surface(d+1.2)
-        b.beam(white,x,a+.40,x+1.2,c+.40,edge,.82,.084)
-        b.beam(0xe4b84b,x,a+.052,x+1.2,c+.052,edge,.10,.095)
+      for(let d=end;d<h.flatX;d+=1.2){
+        const nextD=Math.min(d+1.2,h.flatX)
+        const x=lip+d,a=surface(d),c=surface(nextD)
+        b.beam(white,x,a+.40,lip+nextD,c+.40,edge,.82,.084)
+        b.beam(0xe4b84b,x,a+.052,lip+nextD,c+.052,edge,.10,.095)
         b.box(aged,x,a+.35,edge+s*.072,.066,.84,.075)
       }
     }
@@ -288,17 +291,31 @@ export function trainingLanding(b,group,slope,height){
   }
 }
 
-// Long green changing trailer facing the assembly area opposite K-10.
-export function clubhouse(b,x,z){
+// The front edge of the slab meets the end of the K-10 counter-slope.
+// Keep the full lane clear, with the cabins along its outside edge.
+export function clubhouse(b,{half,rise}){
+  const cabin=12,gap=7,margin=1
+  const length=2*(margin+cabin)+gap,width=2*half+3.6
+  const centre=width/2-half
+  const joint=.024
+  b.box(0x899597,length/2,(rise-.04)/2,centre,length,rise-.04,width)
+  const dx=length/11,dz=width/4
+  for(let i=0;i<11;i++)for(let j=0;j<4;j++){
+    b.box((i+j)%3?0xbac4c8:0xb1bdc3,(i+.5)*dx,rise-.02,(j+.5)*dz-half,dx-joint,.04,dz-joint)
+  }
+  // The hillside falls away under the outer edge.
+  b.box(0x899597,length/2,-.20,half+1.8,length,.42,3.6)
+  b.offset.y+=rise
+  trailer(b,margin+cabin/2,half+1.65,true)
+  trailer(b,margin+cabin*1.5+gap,half+1.65,false)
+  b.offset.y-=rise
+}
+
+function trailer(b,x,z,hoop){
   const green=0x16554b, light=0x27695d, deep=0x103e38
   const side=z-1.6
-  // Concrete pads end before the shared K-20/K-30 braking lane.
-  b.box(0x899597,x,.034,z-1.08,19,.085,8.35)
-  for(let i=0;i<6;i++)for(let j=0;j<3;j++)
-    b.box((i+j)%3?0xbac4c8:0xb1bdc3,x+(i-2.5)*3.16,.085,z-1.08+(j-1)*2.77,3.13,.027,2.74)
-  for(const s of [-1,1]){
-    b.box(white,x+s*9.51,.086,z-1.08,.22,.21,8.45)
-    for(const d of [-5,0,5])b.box(timber,x+d,.16,z+s*1.27,.28,.35,.29)
+  for(const s of [-1,1])for(const d of [-5,0,5]){
+    b.box(timber,x+d,.11,z+s*1.27,.28,.22,.29)
   }
   b.box(green,x,1.61,z,11.8,2.77,3.2)
   b.box(deep,x,.295,z,12,.17,3.26)
@@ -329,6 +346,7 @@ export function clubhouse(b,x,z){
     b.rail(colors[Math.floor(i/2)],px,.11,side-.9,px,top,side-.31,.127,.039)
     b.box(0x302d28,px,.96,side-.69,.091,.204,.085)
   }
+  if(!hoop)return
   b.box(timber,x+4.4,2.9,side-.49,.11,.13,1.05)
   b.box(white,x+4.4,3.09,side-1,1.36,.87,.084)
   const rim=0xba5538

@@ -20,6 +20,8 @@ export class Hill {
     this.landingScale = k===20 || k===30 ? 25 : k
     this.bottomX = 1.45*this.landingScale
     this.flatX = this.bottomX + (k<=30?uphillLength:0)
+    // On K-10 the raised concrete apron starts at the end of the climb.
+    this.brakeX=this.flatX-(k===10?15:0)
     this.drop = .38 + .015 * this.landingScale
     this.width = 3.2 + k * .083
     this.transition = this.landingScale * .46
@@ -72,7 +74,7 @@ export class Jump {
     this.skiTrim=this.skiBank=this.shoulderBank=0
     this.mouseTravel=this.wristShake=0
     this.skiRate=this.opening=this.openRate=this.gust=0
-    this.bottomTime = this.flatTime = this.stopped = this.hardness = this.crossing = 0
+    this.bottomTime = this.brakeTime = this.stopped = this.hardness = this.crossing = 0
     this.highLanding = 0
     this.phase = 'ready'
     this.x = -hill.length
@@ -99,9 +101,9 @@ export class Jump {
     return base*this.spread*(.81+.22*this.quality+.09*this.support)
   }
   get plough() {
-    // On a counter-slope the jumper has already stood up by the time
+    // On the counter-slope the jumper has already stood up by the time
     // the snow levels out. A fast entry needs longer to open the tails.
-    const opening=smooth(Math.min(this.flatTime,this.bottomTime-.48)/(.40+.011*this.speed))
+    const opening=smooth(Math.min(this.brakeTime,this.bottomTime-.48)/(.40+.011*this.speed))
     return opening*(.48+.52*smooth(this.speed/2.8))*(1-smooth(this.stopped/.38))
   }
   get edging() { return this.plough*(.72+.28*clamp(this.speed/27)) }
@@ -300,7 +302,7 @@ export class Jump {
       this.runout += dt
       const m=h.grade(this.x)
       if (this.x>=h.bottomX) this.bottomTime+=dt
-      if (this.x>=h.flatX) this.flatTime+=dt
+      if (this.x>=h.brakeX) this.brakeTime+=dt
       const brake=.32+g*.66*this.edging
       this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))
       this.x += this.speed*dt / Math.hypot(1,h.grade(this.x))

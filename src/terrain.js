@@ -156,8 +156,9 @@ export function complex(active) {
     const shoulder=floor+rise*smooth(rise/4)
     return mix(y,shoulder,smooth(dist/18))
   }
+  const small=lanes[0],start=small.x+small.h.flatX
   const apron={
-    x:91, z:lanes[0].z, y:height(91,lanes[0].z)
+    x:start,z:small.z,y:height(start,small.z),half:slopes[0].width(small.h.flatX),rise:.60
   }
   return {lanes,slopes,height,origin,finish,apron}
 }
