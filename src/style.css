@@ -230,3 +230,12 @@ input[type=range]{width:40%}
   #meter {grid-row:2;grid-column:1/-1;margin:7px 0}
   #cue {font-size:clamp(17px,1.4vw,25px)}
 }
+
+#players {width:100%;border-collapse:collapse;font-size:clamp(12px,3vw,15px);font-variant-numeric:tabular-nums}
+#players th,#players td {text-align:right;padding:10px 0;border-bottom:var(--line)}
+#players th:first-child {text-align:left}
+#players thead {color:#b6cadd;font-size:.86em}
+#players tbody tr:first-child {background:#ffffff0b;font-weight:800}
+#players td:nth-child(2) {color:#73f8b8}
+#stats-status {color:white}
+@media(max-width:345px){#menu .brand b{display:none}}

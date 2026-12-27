@@ -31,10 +31,11 @@ await writeFile('dist/SkiJump.html',html)
 console.log('dist/SkiJump.html · '+(Buffer.byteLength(html)/1048576).toFixed(1)+' MiB')
 
 if(process.argv[2]==='--pages'){
-  const id=process.argv[3] || process.env.GA_MEASUREMENT_ID
-  if(id && !/^G-[A-Z0-9]+$/.test(id))throw new Error('Нужен идентификатор Google Analytics вида G-XXXXXXXXXX')
-  const page=id?html.replace('<head>', '<head><meta name="ga-id" content="'+id+'">'):html
+  const origin=process.env.STATS_ORIGIN
+  if(origin && (!origin.startsWith('https://') || new URL(origin).origin!==origin))
+    throw new Error('STATS_ORIGIN должен быть HTTPS-адресом без пути')
+  const page=origin?html.replace('<head>', '<head><meta name="stats-api" content="'+origin+'/stats">'):html
   await mkdir('dist/pages',{recursive:true})
   await writeFile('dist/pages/index.html',page)
-  console.log('dist/pages/index.html · '+(id?'Google Analytics '+id:'без статистики'))
+  console.log('dist/pages/index.html · '+(origin || 'без сервера статистики'))
 }

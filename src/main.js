@@ -1,12 +1,12 @@
+import {countStart,showStats} from './stats.js'
 import jumperUrl from '../models/jumper.glb?url&inline'
 import {Hill, Jump, step, hills, clamp} from './physics.js'
-import {gameStats} from './analytics.js'
 import {Replay} from './replay.js'
 import {icon} from './icons.js'
 import {audioOn, windSound, beep, snowContact} from './audio.js'
 
 const $ = id => document.getElementById(id)
-const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}, analytics:null}
+const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}}
 const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди','Вокруг спортсмена']
 const orbitMode=cameraNames.length-1
 const orbit={yaw:.5,elevation:.22,distance:4.1}
@@ -14,13 +14,6 @@ try {
   const saved=JSON.parse(localStorage.getItem('ski-jump-1'))
   for (const key of Object.keys(settings)) if (saved?.[key] != null) settings[key]=saved[key]
 } catch {}
-const stats=gameStats(document.querySelector('meta[name="ga-id"]')?.content,window)
-stats?.consent(settings.analytics)
-function setAnalytics(value){
-  settings.analytics=value
-  stats?.consent(value)
-  save()
-}
 function save() {
   try { localStorage.setItem('ski-jump-1',JSON.stringify(settings)) } catch {}
 }
@@ -118,14 +111,9 @@ function preferences() {
       <option value="0.76">Узкий</option><option value="1">Средний</option><option value="1.25">Широкий</option>
     </select></label>
     <label class="row">Чувствительность мыши<input id="sensitivity" type="range" min="40" max="200" value="${settings.sensitivity}"></label>
-    ${stats?'<label class="row">Статистика прыжков в Google Analytics<input id="analytics" type="checkbox"></label>':''}
     <label class="row">Звуки игры<input id="sound" type="checkbox" ${settings.sound?'checked':''}></label>
     ${jump && jump.phase!=='ready'?'<p>Изменения ветра и развода лыж применятся со следующего старта.</p>':''}
     ${button('close','Готово',true)}`)
-  if(stats){
-    $('analytics').checked=settings.analytics===true
-    $('analytics').onchange=e=>setAnalytics(e.target.checked)
-  }
   $('windMode').value=settings.windMode
   $('spread').value=String(settings.spread)
   $('windMode').onchange=e=>{
@@ -258,13 +246,6 @@ function menu() {
 }
 async function play(restored=null) {
   if (busy) return
-  if(stats && settings.analytics===null && !restored){
-    modal('Статистика игры',`
-      <p>Разрешить Google Analytics учитывать ваши старты, выбранные трамплины и дальность прыжков? Сервис использует cookie, чтобы различать игроков.</p>
-      <p>Можно играть без статистики. Выбор меняется в настройках.</p>
-      ${button('allowStats','Разрешить')}${button('skipStats','Играть без статистики')}`,'skipStats')
-    return
-  }
   busy=true
   if(!restored)clearFinish()
   if(settings.sound && !restored) audioOn()
@@ -331,10 +312,7 @@ function toggleOverview(){
   if(jump?.phase!=='ready')return
   overview=overview?false:jump.h.retro?retroView(false):true
 }
-const actions={
-  allowStats(){setAnalytics(true);play()},
-  skipStats(){setAnalytics(false);play()},
-  fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
+const actions={stats(){showStats(modal)},fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
   toggleReplay,endReplay:finishReplay,
   sound(){settings.sound=!settings.sound; updateSound(); save()},
   full(){return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}
@@ -355,7 +333,7 @@ function press(side) {
   if(!$('finish').hidden)return play()
   advance(performance.now())
   if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
-  if(jump.phase==='ready') { overview=false; jump.start(); stats?.start(jump) }
+  if(jump.phase==='ready') { overview=false; jump.start(); countStart(jump.h.k) }
   else if(side==='both') { jump.press('left'); jump.press('right') }
   else jump.press(side)
 }
@@ -598,10 +576,7 @@ window.addEventListener('resize',()=>{
 function recordStep(j){
   const phase=j.phase
   j.tick()
-  if(phase==='air' && j.phase==='out'){
-    saveLanding(j)
-    stats?.finish(j)
-  }
+  if(phase==='air' && j.phase==='out')saveLanding(j)
   if(phase!=='ready')historyFrames.push(Object.assign(Object.create(Jump.prototype),j))
 }
 

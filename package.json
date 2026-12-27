@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/offline.mjs && npm run build:poses",
+    "stats": "node scripts/offline.mjs && node scripts/stats-server.mjs",
     "build:pages": "node scripts/offline.mjs --pages",
     "build:poses": "node scripts/poses.mjs",
     "preview": "vite preview",
