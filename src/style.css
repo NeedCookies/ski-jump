@@ -239,3 +239,12 @@ input[type=range]{width:40%}
 #players td:nth-child(2) {color:#73f8b8}
 #stats-status {color:white}
 @media(max-width:345px){#menu .brand b{display:none}}
+
+#angleTouch {float:left;margin:12px 0 0 8px;padding:9px 16px;font-size:14px;min-height:44px}
+#angleTouch[aria-pressed=true] {margin-left:0;background:#126058;border-color:#73f8b8}
+@media(any-pointer:coarse) {
+  #scene {-webkit-touch-callout:none}
+  #hud {padding-top:max(3vh,env(safe-area-inset-top));padding-inline:max(4vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+  #overview {min-height:44px}
+  .dashboard {bottom:max(2vh,env(safe-area-inset-bottom))}
+}

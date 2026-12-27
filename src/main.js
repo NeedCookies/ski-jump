@@ -26,6 +26,9 @@ function save() {
 }
 const decimal = x => x.toFixed(1).replace('.',',')
 let overview=false
+const touchScreen=navigator.maxTouchPoints>0
+let adjusting=false
+let contacts=[]
 let jump, view, last, accumulator, timer, busy = false
 // Store fixed-step poses, including the actual mouse corrections. A replay
 // reads snapshots without running a second scoring or physics pass.
@@ -90,13 +93,14 @@ const button = (action,text,main=false)=>`<button data-do="${action}" class="${m
 const row = (a,b) => `<div class="row">${a}<b>${b}</b></div>`
 function help() {
   modal('Управление',`
+    <p><b>На телефоне.</b> Коснитесь экрана для старта. В зелёной зоне нажмите ещё раз и держите палец. Ведите вверх или вниз для наклона корпуса, в стороны для поправки крена. Перед касанием снега добавьте второй палец или коснитесь экрана двумя пальцами сразу.</p>
+    <p><b>Ракурс.</b> Перед стартом нажмите «Ракурс». Поворачивайте камеру одним пальцем, двумя меняйте расстояние. Нажмите «Готово», затем коснитесь склона для старта.</p>
     <p><b>1. Старт.</b> На старте нажмите левую кнопку мыши или пробел. Дождитесь зелёного участка шкалы.</p>
     <p><b>2. Толчок.</b> Нажмите левую и правую кнопки одновременно и отпустите. Каждая отвечает за одну ногу. На разгибание уходит до 0,2 секунды. Чем раньше нажмёте в зелёной зоне, тем дальше от края оторвутся лыжи. С клавиатуры используйте A и D.</p>
     <p><b>3. Полёт.</b> Плавно тяните мышь на себя, чтобы удерживать корпус ближе к лыжам. Если наклонились слишком сильно, подайте мышь вперёд. Удерживайте отметку в зелёной зоне. Движениями в стороны выравнивайте крен. Также работают стрелки.</p>
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
     <p><b>5. Следующий прыжок.</b> На выкате щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. С начала торможения справа можно выбрать повтор или вернуться в меню.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
-    <p><b>Сенсорный экран.</b> Коснитесь экрана для старта. Второе касание даёт толчок обеими ногами. Ведите пальцем в полёте, отпустите и коснитесь ещё раз для посадки.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. На К-70 и К-90 можно вращать вид левой кнопкой мыши, менять масштаб колёсиком и посмотреть обе горы сверху.</p>
     <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
@@ -168,6 +172,8 @@ function result() {
 }
 const exitReplay=document.querySelector('[data-do=endReplay]')
 function resetReplay(){
+  adjusting=false
+  contacts=[]
   replay=null
   overview=false
   $('replayControls').hidden=exitReplay.hidden=true
@@ -179,10 +185,11 @@ function freeHint(){
 function replayGuide(){
   if(!replay)return
   const free=Boolean(overview.free)
-  $('fly').hidden=false
+  $('angleTouch').hidden=true
+  $('fly').hidden=touchScreen
   $('fly').setAttribute('aria-pressed',String(free))
   $('fly').textContent=free?'К спортсмену · F2':'Свободная камера · F2'
-  $('hint').textContent=free?freeHint():
+  $('hint').textContent=free?freeHint():touchScreen?'Ведите пальцем для поворота камеры':
     'Пробел — пауза · F1 — камера · Esc — к результату'
   const button=$('toggleReplay')
   button.innerHTML=icon(replay.paused?'play':'pause')
@@ -228,6 +235,7 @@ function finishReplay(){
   feedback()
 }
 function pause() {
+  contacts=[]
   if(replay)return finishReplay()
   if(!jump || dialog.open || jump.phase==='result') return
   modal('Пауза',button('close','Продолжить',true)+button('retry','Заново')+button('help','Управление')+button('settings','Настройки')+button('menu','В главное меню'))
@@ -294,6 +302,8 @@ async function play(restored=null) {
   } finally {label.innerHTML=original;busy=false}
 }
 function camera(mode) {
+  adjusting=false
+  contacts=[]
   overview=false
   replayGuide()
   const active=replay||settings
@@ -308,7 +318,17 @@ function retroView(both){
   return both?{yaw:Math.PI/2,elevation:.95,zoom:1,both}:
     {yaw:.31,elevation:.36,zoom:1,both}
 }
+function angleTouch(){
+  if(jump?.phase!=='ready' || replay)return
+  const enable=!adjusting
+  if(enable)camera(orbitMode)
+  adjusting=enable
+  contacts=[]
+  $('cameraName').hidden=true
+  feedback()
+}
 function fly(){
+  adjusting=false
   if(!replay && jump?.phase!=='ready')return
   keys.clear()
   overview=overview.free?false:view.freeCamera(replay,replay?.camera===orbitMode?orbit:null)
@@ -316,10 +336,11 @@ function fly(){
   replayGuide()
 }
 function toggleOverview(){
+  adjusting=false
   if(jump?.phase!=='ready')return
   overview=overview?false:jump.h.retro?retroView(false):true
 }
-const actions={stats(){showStats(modal)},fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
+const actions={angleTouch,stats(){showStats(modal)},fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
   toggleReplay,endReplay:finishReplay,
   sound(){settings.sound=!settings.sound; updateSound(); save()},
   full(){return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}
@@ -355,6 +376,8 @@ canvas.oncontextmenu=e=>e.preventDefault()
 let drag=null
 canvas.onpointerdown=e=>{
   if(!jump || dialog.open || drag)return
+  // Gameplay and camera setup use the whole touch list, not a single pointer.
+  if(e.pointerType==='touch' && !replay && !overview)return
   if(overview){
     if(!(overview.free || jump.h.retro) || e.button!==0)return
     canvas.setPointerCapture(e.pointerId)
@@ -410,26 +433,52 @@ canvas.onwheel=e=>{
   orbit.distance=clamp(orbit.distance*Math.exp(e.deltaY*.001),2.2,10)
 }
 canvas.onmousedown=e=>{ if(!drag && (e.button===0 || e.button===2))press(e.button===0?'left':'right') }
-function steer(dx,dy) {
+function steer(dx,dy,scale=1) {
   if(jump && !overview && !dialog.open && !replay){
     advance(performance.now())
-    jump.pointer(dx,dy,settings.sensitivity)
+    jump.pointer(dx,dy,settings.sensitivity*scale)
   }
 }
 canvas.onmousemove=e=>{if(!drag && !e.shiftKey && !dialog.open) steer(e.movementX,e.movementY)}
-let touch
+const fingers=e=>Array.from(e.targetTouches).sort((a,b)=>a.identifier-b.identifier)
+const span=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
 canvas.ontouchstart=e=>{
   e.preventDefault()
-  if(drag)return
-  touch=e.touches[0]
-  if(jump.phase!=='air'||jump.untilLand<.7) press('both')
+  if(!jump || dialog.open || drag || replay || overview || busy)return
+  const previous=contacts.length
+  contacts=fingers(e)
+  if(adjusting)return
+  advance(performance.now())
+  if(jump.phase==='air'){
+    // The second finger can join the steering finger or arrive in a pair.
+    if(previous<2 && contacts.length===2){
+      const added=e.changedTouches[0]
+      jump.press(added.clientX<innerWidth/2?'left':'right')
+    }
+  }else if(!previous && contacts.length===1)press('both')
 }
 canvas.ontouchmove=e=>{
   e.preventDefault()
-  if(drag)return
-  const next=e.touches[0]
-  if(touch) steer(next.clientX-touch.clientX,next.clientY-touch.clientY)
-  touch=next
+  if(!contacts.length || drag || dialog.open || overview || replay)return
+  const prev=contacts
+  contacts=fingers(e)
+  if(!contacts.length || contacts.length!==prev.length ||
+     contacts.some((p,i)=>p.identifier!==prev[i].identifier))return
+  if(contacts.length===2 && adjusting){
+    orbit.distance=clamp(orbit.distance*Math.max(1,span(prev))/Math.max(1,span(contacts)),2.2,10)
+  }
+  if(contacts.length!==1)return
+  const dx=contacts[0].clientX-prev[0].clientX, dy=contacts[0].clientY-prev[0].clientY
+  if(adjusting){
+    orbit.yaw-=dx*.009
+    orbit.elevation=clamp(orbit.elevation+dy*.007,-.48,1.42)
+  }else{
+    // Keep the full steering range within a thumb's reach in landscape.
+    steer(dx,dy,clamp(640/Math.min(innerWidth,innerHeight),1,2))
+  }
+}
+canvas.ontouchend=canvas.ontouchcancel=e=>{
+  if(contacts.length)contacts=fingers(e)
 }
 document.onkeydown=e=>{
   if (dialog.open || !jump) return
@@ -491,25 +540,37 @@ function feedback() {
   $('finishActions').hidden=!(j.phase==='result'||(j.phase==='out' && (j.plough>0 || j.stopped>0)))
   const flying=Boolean(overview.free)
   const survey=Boolean(overview && j.h.retro) || flying
-  $('fly').hidden=j.phase!=='ready'
+  $('angleTouch').hidden=!touchScreen || j.phase!=='ready' || Boolean(overview)
+  $('angleTouch').textContent=adjusting?'Готово':'Ракурс'
+  $('angleTouch').setAttribute('aria-pressed',String(adjusting))
+  $('fly').hidden=j.phase!=='ready' || (touchScreen && !flying)
   $('fly').setAttribute('aria-pressed',String(flying))
   $('fly').textContent=flying?'Выйти · F2':'Свободная камера · F2'
   $('hud').classList.toggle('survey',survey)
   $('aerial').hidden=!survey || !j.h.retro
   if(survey)$('aerial').textContent=overview.both?'Эстакада К-'+j.h.k:'Обе горы'
-  $('overview').hidden=j.phase!=='ready'
+  $('overview').hidden=j.phase!=='ready' || adjusting
   $('overview').textContent=overview?'К старту':'Обзор комплекса'
   $('speed').textContent=Math.round(j.speed*3.6)
   $('distance').textContent=decimal(j.distance)
   let title, hint, value, center, width, good=false
   switch(j.phase) {
     case 'ready':
+      if(adjusting){
+        title='Настройка ракурса'
+        hint='Один палец — поворот · Два — масштаб'
+        break
+      }
       if(flying){
         title='Камера · '+decimal(overview.speed)+' м/с'
         hint=freeHint()
         break
       }
       title=overview?(overview.both?'К-70 и К-90':'Альметьевск · К-'+j.h.k):'Нажмите для старта'
+      if(touchScreen){
+        hint=overview?'Нажмите «К старту»':'Коснитесь экрана один раз'
+        break
+      }
       hint=overview?(j.h.retro?'ЛКМ — вращение · Колёсико — масштаб · V — к старту':'V — к старту · Пробел — начать разгон'):settings.camera===orbitMode?
         'Потяните для вращения · Колёсико — масштаб':'Щелчок или пробел · F1 — камера · Shift + ЛКМ — вращение'
       break
@@ -520,7 +581,7 @@ function feedback() {
       width=(early-late)/1.45
       good=j.remaining<=early && j.remaining>=late
       title=good?'Толчок!':'Разгон'
-      hint=(j.left!==null?'✓ ':'')+'ЛКМ + '+(j.right!==null?'✓ ':'')+'ПКМ вместе в зелёной зоне'
+      hint=touchScreen?(j.left!==null?'Удерживайте палец':'В зелёной зоне нажмите и держите'):(j.left!==null?'✓ ':'')+'ЛКМ + '+(j.right!==null?'✓ ':'')+'ПКМ вместе в зелёной зоне'
       break
     }
     case 'air':
@@ -530,9 +591,11 @@ function feedback() {
       width=.22
       good=Math.abs(j.error)<.19 && Math.abs(j.balance)<.25
       hint=Math.abs(j.balance)>.25 ? (j.balance>0?'← Мышь влево':'Мышь вправо →') : good?'↓ Плавно тяните мышь на себя':j.error<0?'↓ Мышь вниз · наклонитесь':'↑ Мышь вверх · поднимите корпус'
+      if(touchScreen)hint=Math.abs(j.balance)>.25 ? (j.balance>0?'← Ведите влево':'Ведите вправо →') :
+        good?'↓ Плавно ведите вниз':j.error<0?'↓ Палец вниз':'↑ Палец вверх'
       if(j.untilLand<.44 && j.air>.23) {
         title=j.landing!==null?'Посадка':'Телемарк!'
-        hint=j.landing!==null?'Готовьтесь к касанию':'Нажмите одну кнопку мыши'
+        hint=j.landing!==null?'Готовьтесь к касанию':touchScreen?(contacts.length?'Добавьте второй палец':'Коснитесь двумя пальцами'):'Нажмите одну кнопку мыши'
         value=undefined
         good=true
       }
@@ -540,7 +603,7 @@ function feedback() {
     default:
       title=j.unstable && j.runout<.65?'Потеря равновесия':j.stopped?'Остановка':j.plough>.03?'Торможение плугом':
         j.bottomTime>0?'Выкат':j.crossing>.68 && j.runout<.46?'Жёсткая посадка':j.telemark?'Телемарк!':'На две лыжи'
-      hint=decimal(j.distance)+' м'+(j.bottomTime>0?' · Щелчок или пробел — на старт':'')
+      hint=decimal(j.distance)+' м'+(j.bottomTime>0?touchScreen?' · Коснитесь для возврата':' · Щелчок или пробел — на старт':'')
   }
   $('cue').textContent=title
   $('cue').style.color=good?'#73f8b8':'white'
