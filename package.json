@@ -8,6 +8,7 @@
     "build": "vite build && node scripts/offline.mjs && npm run build:poses",
     "stats": "node scripts/offline.mjs && node scripts/stats-server.mjs",
     "build:pages": "node scripts/offline.mjs --pages",
+    "build:vercel": "node scripts/vercel.mjs",
     "build:poses": "node scripts/poses.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
