@@ -1,9 +1,12 @@
+import {inject} from '@vercel/analytics'
 import {countStart,showStats} from './stats.js'
 import jumperUrl from '../models/jumper.glb?url&inline'
 import {Hill, Jump, step, hills, clamp} from './physics.js'
 import {Replay} from './replay.js'
 import {icon} from './icons.js'
 import {audioOn, windSound, beep, snowContact} from './audio.js'
+
+if (location.hostname === 'ski-jump.vercel.app') inject()
 
 const $ = id => document.getElementById(id)
 const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}}
