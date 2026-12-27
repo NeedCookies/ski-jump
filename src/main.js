@@ -1,4 +1,4 @@
-import {inject} from '@vercel/analytics'
+import {inject, pageview} from '@vercel/analytics'
 import {countStart,showStats} from './stats.js'
 import jumperUrl from '../models/jumper.glb?url&inline'
 import {Hill, Jump, step, hills, clamp} from './physics.js'
@@ -6,7 +6,11 @@ import {Replay} from './replay.js'
 import {icon} from './icons.js'
 import {audioOn, windSound, beep, snowContact} from './audio.js'
 
-if (location.hostname === 'ski-jump.vercel.app') inject()
+const analytics = location.hostname === 'ski-jump.vercel.app'
+if (analytics) {
+  inject({disableAutoTrack:true})
+  pageview({path:'/'})
+}
 
 const $ = id => document.getElementById(id)
 const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}}
@@ -336,7 +340,13 @@ function press(side) {
   if(!$('finish').hidden)return play()
   advance(performance.now())
   if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
-  if(jump.phase==='ready') { overview=false; jump.start(); countStart(jump.h.k) }
+  if(jump.phase==='ready') {
+    overview=false
+    jump.start()
+    countStart(jump.h.k)
+    // Each run opens a new game view, even on a retry at the same hill.
+    if(analytics) pageview({path:'/play/k'+jump.h.k})
+  }
   else if(side==='both') { jump.press('left'); jump.press('right') }
   else jump.press(side)
 }
