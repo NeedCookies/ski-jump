@@ -233,13 +233,22 @@ export class Athlete extends T.Group {
       if(p.sweep)this.swing(leg,p)
       if(p.correction)this.balanceArm(leg,p,j)
       // Fan out from the hip, leaving the straight knee and toe pin intact.
-      const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight*leg.s
-      rotate(leg.thigh,turn(Y,extra))
-      rotate(leg.foot,turn(Z,p.boot-p.pitch))
+      const seed=leg.s>0?51:62
+      const ripple=(.008*drift(j.air*3,seed)+.004*drift(j.air*9,seed+1))*p.correction*smooth((j.untilLand-.5)/.15)
+      const shift=leg.s*p.transfer
+      const fan=ripple-.16*shift
+      const tuck=.09*shift+.008*drift(j.air*4,seed+2)*p.correction
+      const drop=.07*p.gap-tuck
+      const extra=(p.spread-T.MathUtils.degToRad(13))*p.flight+fan
+      rotate(leg.thigh,turn(Y,leg.s*extra))
+      rotate(leg.thigh,turn(Z,drop))
+      rotate(leg.foot,turn(Z,p.boot-p.pitch-drop))
+      // Moving the ankle inward must also narrow the V at the tip.
+      rotate(leg.foot,turn(Y,-1.45*leg.s*fan))
       // Rolling a V would otherwise pitch one tip down and the other up.
       const axis=Y.clone().applyQuaternion(orientation(leg.ski))
       const bank=Math.asin(clamp(Math.tan(p.roll)*axis.z/Math.hypot(axis.x,axis.y),-1,1))*p.flight
-      rotate(leg.ski,turn(Z,p.ski-p.boot+bank))
+      rotate(leg.ski,turn(Z,p.ski-p.boot+bank+.32*tuck))
       rotate(leg.ski,turn(Y,leg.s*p.close*.21))
     }
   }

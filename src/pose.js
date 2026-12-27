@@ -56,7 +56,10 @@ export function posture(j) {
   const delayed=j.skiTrim??j.error
   const trim=glideLift-.085-.25*clamp(j.error,-1,.30)
   const follow=clamp(delayed-j.error,-.25,.25)
-  const flexion=.11*follow*flight*(1-landing)
+  const gap=(1-j.skiPressure)*flight*(1-close)
+  const flexion=.11*follow*flight*(1-landing)+.073*gap
+  // The initial weight transfer is stronger than a sustained bank.
+  const transfer=clamp(.65*bank+1.6*(bank-lowerBank),-.55,.55)*correction
   // Let the legs finish extending before the last part of the forward
   // lean. This comes from the takeoff sequence, independent of ski lift.
   const extension=.075*smooth((frame-releaseFrame)/14)*(1-smooth((frame-28)/20))
@@ -76,6 +79,6 @@ export function posture(j) {
   const sweep=(1-seat)*(1-smooth((frame-16)/16))
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,correction,twist,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
+  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }

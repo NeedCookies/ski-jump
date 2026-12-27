@@ -653,3 +653,43 @@ test('На К-90 плавная тяга мыши на себя продлева
   assert.ok(active.average>.94 && still.average<.8)
   assert.ok(active.distance>still.distance+10)
 })
+
+test('На малой скорости и после толчка одной ногой лыжи дальше от корпуса',()=>{
+  function gap(k,one=false){
+    const j=new Jump(new Hill(k))
+    j.start()
+    while(j.remaining>.16)j.tick()
+    j.press('left')
+    if(!one)j.press('right')
+    while(j.air<.62){
+      j.steer(j.optimal-j.target,-j.balance)
+      j.tick()
+    }
+    athlete.pose(j)
+    return athlete.limbs.reduce((sum,l)=>sum+(point(l.arm).y-point(l.ski).y)*.5,0)
+  }
+  const [small,medium,large,fifty,seventy,ninety]=hills.map(k=>gap(k))
+  assert.ok(small>medium && medium>large && large>fifty && fifty>seventy)
+  assert.ok(Math.abs(seventy-ninety)<.005)
+  assert.ok(gap(90,true)>ninety+.035)
+})
+
+test('При смене крена ближняя нога сужает V и подтягивает лыжу, дальняя раскрывается',()=>{
+  const j=takeoff(90)
+  while(j.air<.8){j.steer(j.optimal-j.target,-j.balance);j.tick()}
+  for(const sign of [1,-1,1]){
+    j.pointer((sign*.32-j.balance)/.004,0)
+    for(let i=0;i<10;i++)j.tick()
+    athlete.pose(j)
+    const near=athlete.limbs.find(l=>l.s===sign)
+    const far=athlete.limbs.find(l=>l.s!==sign)
+    assert.ok(Math.abs(point(near.foot).z)+.05<Math.abs(point(far.foot).z))
+    assert.ok(Math.abs(tip(near).z)+.1<Math.abs(tip(far).z))
+    const gap=l=>point(l.arm).y-point(l.ski).y
+    assert.ok(gap(near)+.05<gap(far))
+    for(const l of athlete.limbs){
+      assert.ok(tip(l).y>point(l.ski).y)
+      assert.ok(kneeAngle(l)>3)
+    }
+  }
+})

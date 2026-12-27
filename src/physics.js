@@ -85,7 +85,15 @@ export class Jump {
   get remaining() { return -this.x / Math.max(this.speed, .01) }
   // Positive wind is a headwind. Dynamic air pressure and a well-timed
   // take-off help the jumper keep the ski plane close to the body.
-  get support() { return clamp(.31+.15*this.wind+.35*this.quality-.2*Math.abs(this.balance)) }
+  get skiPressure() {
+    // Scale by the squared head-on airspeed. Falling faster shouldn't
+    // pull the tips towards the chest late in the flight.
+    const flow=clamp((this.vx+this.wind)/20)
+    return flow*flow*(.32+.68*this.quality)
+  }
+  get support() {
+    return clamp(.31+.15*this.wind+.35*this.quality-.2*Math.abs(this.balance))*(.48+.52*this.skiPressure)
+  }
   get halfV() {
     const base=this.h.k===10 ? .228 : .267
     return base*this.spread*(.81+.22*this.quality+.09*this.support)
