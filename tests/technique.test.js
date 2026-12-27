@@ -150,7 +150,7 @@ for(const k of hills)test('К-'+k+' — на лавке голени накло�
   const j=new Jump(new Hill(k))
   j.start()
   let last=-Infinity
-  while(j.time<.45){
+  while(j.time<.72){
     athlete.pose(j)
     for(const leg of athlete.limbs){
       const foot=point(leg.foot)
@@ -503,12 +503,16 @@ test('Локти сгибаются в середине разгибания н�
         assert.ok(bend<=10.01)
         if(bend>peak){
           peak=bend
-          if(peak>9)assert.ok(Math.abs(kneeAngle(leg)-Math.PI/2)<.3)
+          if(peak>9){
+            assert.ok(Math.abs(kneeAngle(leg)-Math.PI/2)<.3)
+            const forearm=elbow.sub(point(leg.hand))
+            assert.ok(Math.abs(Math.atan2(forearm.y,forearm.x)-posture(j).pitch)<.04)
+          }
         }
         if(j.phase==='air'){
           const axis=shoulder.sub(point(athlete.body))
           const incline=Math.atan2(axis.y,axis.x)-j.skiAngle
-          assert.ok(incline>.49 && incline<.55)
+          assert.ok(incline>.58 && incline<.63)
           assert.ok(bend<1)
         }
       }
@@ -604,4 +608,30 @@ test('На малых трамплинах выкат поднимается к 
       assert.ok(origin.x+j.x+1.68<apron.x-9.51)
     }
   }
+})
+
+test('На К-50 прыгун привстаёт с лавки, а в толчке бедро и голень начинают движение вместе',()=>{
+  const j=new Jump(new Hill(50))
+  const leg=athlete.limbs[0]
+  j.start()
+  const at=time=>{
+    while(j.time<time)j.tick()
+    athlete.pose(j)
+    return kneeAngle(leg)
+  }
+  const seat=at(0),rise=at(.26),tuck=at(.72)
+  assert.ok(rise>seat+.12 && rise>tuck+.25)
+  while(j.remaining>.20)j.tick()
+  j.press('left')
+  j.press('right')
+  const shin=()=>{
+    const axis=point(leg.knee).sub(point(leg.foot))
+    return Math.atan2(axis.y,axis.x)-posture(j).pitch
+  }
+  const start=shin(),t=j.time
+  const early=at(t+.083)
+  assert.ok(early>tuck && early<tuck+.13 && shin()>start+.008)
+  const middle=at(t+.125)
+  const late=at(t+.167)
+  assert.ok(late-middle>middle-early)
 })

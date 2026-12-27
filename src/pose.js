@@ -10,7 +10,8 @@ export const glideLift=.121
 export function posture(j) {
   const running=j.phase==='ready'||j.phase==='run'
   const out=j.phase==='out'||j.phase==='result'
-  const seat=1-smooth((j.time-.04)/.35)
+  const seat=1-smooth((j.time-.04)/.65)
+  const rise=.115*smooth(j.time/.26)*(1-smooth((j.time-.26)/.43))
   const slope=Math.atan(j.h.grade(j.x)), table=Math.atan(j.h.runGrade(j.x))
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
@@ -36,9 +37,10 @@ export function posture(j) {
   const left=j.leg(j.left).extension,right=j.leg(j.right).extension
   const drive=running ? (left+right)*.5 : j.releaseDrive
   const load=Math.max(0,-drive)*(1-smooth(t/.05))
-  // Ease out of knee loading without skipping the first part of the clip.
+  // Build extension gradually, keeping the fastest frames near the lip.
+  // Keep the release time and impulse independent of the animation curve.
   const progress=clamp(drive/.78)
-  const push=releaseFrame*mix(progress,Math.sqrt(progress),smooth(progress/.22))
+  const push=releaseFrame*progress*(1+.48*(1-progress)*smooth(progress/.36))
   const frame=Math.min(flightFrame,mix(push,releaseFrame,smooth(t/.18))+t*60)
   const flight=smooth((frame-24)/(flightFrame-24))
   const bank=j.shoulderBank??j.balance
@@ -65,14 +67,15 @@ export function posture(j) {
   const lift=.022+.054*j.support+.02*j.skiAngle-.12*delayed
   const glide=Math.max(.028,clamp(lift,trim-.11,trim+.055))
   const ski=running?table:mix(mix(j.skiAngle,glide,flight),slope,landing)
-  // Keep the chest low through the last part of extension. The authored
-  // spine briefly opens at sample 20, after the knees are already straight.
+  // Open the chest with the legs and carry the lift into the glide.
+  // Cancel the clip's second opening at sample 20.
   const stroke=clamp(frame/releaseFrame)
   const shoulders=.073*smooth(stroke)*(1-smooth((frame-releaseFrame)/15))
-  const hinge=shoulders-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
+  const chest=7*Math.PI/180*smooth((stroke-.42)/.58)*(1-smooth((frame-releaseFrame)/20))
+  const hinge=shoulders+chest-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
   const sweep=(1-seat)*(1-smooth((frame-16)/16))
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,correction,twist,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,landing,stand,telemark,flex,
+  return {frame,flight,correction,twist,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
 }

@@ -53,7 +53,7 @@ for(const k of hills) {
     while(j.phase!=='result') {
       assert.ok(j.time<16)
       const p=posture(j)
-      if(j.phase==='run' && j.time>.6 && j.left===null) {
+      if(j.phase==='run' && p.seat===0 && j.left===null) {
         if(Math.round(j.time/step)%6===0){
           const lean=degrees(torsoAngle(j)-p.ski)
           assert.ok(lean>20 && lean<24)

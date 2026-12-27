@@ -146,7 +146,7 @@ export class Athlete extends T.Group {
   crouch(p){
     const centre=V(-.33,.68,0).applyAxisAngle(Z,-p.pitch)
     const hips=point(this.body).lerp(centre,p.seat)
-    hips.y-=.24*p.load
+    hips.y+=p.rise-.24*p.load
     move(this.body,hips)
     rotate(this.body,turn(Z,(-p.pitch-.27)*p.seat))
     for(const leg of this.limbs){
@@ -166,17 +166,37 @@ export class Athlete extends T.Group {
     }
   }
 
+  extend(frame){
+    // Share knee extension between thigh and shin from the first frame.
+    // Rotate both chains about the ankles and leave the bindings in place.
+    const {thigh,knee,foot}=this.limbs[0]
+    const ankle=point(foot),shin=point(knee).sub(ankle)
+    const bend=shin.clone().negate().angleTo(point(thigh).sub(point(knee)))
+    const progress=clamp((T.MathUtils.radToDeg(bend)-53.7)/116.3)
+    const target=T.MathUtils.degToRad(47.2+22.9*progress)
+    const delta=(target-Math.atan2(shin.y,shin.x))*smooth(frame)*(1-smooth((frame-9)/5))
+    for(const leg of this.limbs){
+      rotate(leg.thigh,turn(Z,delta))
+      rotate(leg.foot,turn(Z,-delta))
+    }
+    move(this.body,point(this.body).add(ankle.sub(point(foot))))
+  }
+
   swing(leg,p){
-    // The clip bends the elbows outwards. Guide the two segments into
-    // the same plane and let the hands trail the upper arms slightly.
+    // Measure lift in the table plane. The elbow rises first while the
+    // forearm stays along the track, then the wrist catches up at release.
     const reach=point(leg.hand).sub(point(leg.arm)).normalize()
+    const stroke=p.frame/releaseFrame
+    const lift=Math.atan2(reach.y,-reach.x)
+    const guideWeight=smooth(stroke/.4)
+    const forearm=mix(lift,.20*smooth((stroke-.5)/.5),guideWeight)
     const guide=(joint,end,angle)=>{
       const direction=point(end).sub(point(joint)).normalize()
       const target=reach.clone().applyAxisAngle(Z,angle)
       rotate(joint,Q().slerp(Q().setFromUnitVectors(direction,target),p.sweep))
     }
-    guide(leg.arm,leg.elbow,-.16*p.elbow)
-    guide(leg.elbow,leg.hand,.84*p.elbow)
+    guide(leg.arm,leg.elbow,lift-forearm-p.elbow)
+    guide(leg.elbow,leg.hand,lift-forearm)
   }
 
   balanceArm(leg,p,j){
@@ -282,7 +302,8 @@ export class Athlete extends T.Group {
     this.position.set(0,0,0)
     this.rotation.set(0,0,0)
     this.sample(p)
-    if(p.seat||p.load)this.crouch(p)
+    if(p.seat||p.load||p.rise)this.crouch(p)
+    if(p.frame>0 && p.frame<releaseFrame)this.extend(p.frame)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
     if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p,j)
     if(j.phase==='air' && p.flight){
