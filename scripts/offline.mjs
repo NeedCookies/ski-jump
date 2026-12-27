@@ -1,4 +1,4 @@
-import {readFile, writeFile} from 'node:fs/promises'
+import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {build} from 'vite'
 
 // A single, self-contained file can run from file:// without module fetches.
@@ -29,3 +29,12 @@ if(/(?:src="|href="|url\(["']?)\//.test(html) || html.includes('/valley.png') ||
   throw new Error('Offline build still needs external assets')
 await writeFile('dist/SkiJump.html',html)
 console.log('dist/SkiJump.html · '+(Buffer.byteLength(html)/1048576).toFixed(1)+' MiB')
+
+if(process.argv[2]==='--pages'){
+  const id=process.argv[3] || process.env.GA_MEASUREMENT_ID
+  if(id && !/^G-[A-Z0-9]+$/.test(id))throw new Error('Нужен идентификатор Google Analytics вида G-XXXXXXXXXX')
+  const page=id?html.replace('<head>', '<head><meta name="ga-id" content="'+id+'">'):html
+  await mkdir('dist/pages',{recursive:true})
+  await writeFile('dist/pages/index.html',page)
+  console.log('dist/pages/index.html · '+(id?'Google Analytics '+id:'без статистики'))
+}
