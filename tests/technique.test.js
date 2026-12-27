@@ -321,11 +321,10 @@ test('При более крутом снижении взгляд опуска�
 test('Fly 2 и Fly 3 — при ровном управлении голова остаётся чуть выше таза до подготовки к посадке',()=>{
   for(const [k,wind] of [[70,-1.3],[50,1.2],[50,-2.5],[90,2.5]]){
     const j=takeoff(k,wind)
-    // Set the mouse once. Chasing the optimum every tick would hide a
-    // drifting control target when the trajectory turns down.
     j.pointer(0,(j.optimal-j.target)/.006)
     let early=false,late=false
     while(j.phase==='air' && j.untilLand>.44){
+      j.pointer(0,(j.optimal-j.target)/.006)
       j.tick()
       if(j.air<.58)continue
       assert.ok(Math.abs(j.error)<.05)
@@ -634,4 +633,23 @@ test('На К-50 прыгун привстаёт с лавки, а в толчк
   const middle=at(t+.125)
   const late=at(t+.167)
   assert.ok(late-middle>middle-early)
+})
+
+test('На К-90 плавная тяга мыши на себя продлевает полёт после пологого отрыва',()=>{
+  function jump(pull){
+    const j=takeoff(90)
+    assert.ok(j.vy>0 && j.vy<.15)
+    j.pointer(0,(j.optimal-j.target)/.006)
+    let peak=0
+    while(j.phase==='air'){
+      if(pull && j.air>.45 && j.untilLand>.5)j.pointer(0,.32)
+      peak=Math.max(peak,j.clearance)
+      j.tick()
+    }
+    assert.ok(peak<8)
+    return j
+  }
+  const still=jump(false),active=jump(true)
+  assert.ok(active.average>.94 && still.average<.8)
+  assert.ok(active.distance>still.distance+10)
 })

@@ -178,10 +178,10 @@ export class Jump {
     this.releaseX=this.x
     const table=Math.atan(this.h.runGrade(this.x))
     this.skiAngle=table
-    const forward=v+.32*this.quality
+    const forward=v+(.46-.14*smooth((v-14)/6))*this.quality
     // One impulse normal to the table. At full extension it cancels the
     // downhill velocity with only a small upward component left at release.
-    const impulse=(-forward*Math.tan(table)+.35)*this.quality
+    const impulse=(-forward*Math.tan(table)+.13)*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
     this.releaseDrive=(left.extension+right.extension)*.5
@@ -221,6 +221,12 @@ export class Jump {
       const open=this.air>.068 ? .8+.2*this.quality : 0
       this.openRate+=((open-this.opening)*236-22*this.openRate)*dt
       this.opening+=this.openRate*dt
+      // Airflow gradually opens the stance. Drawing the mouse back keeps
+      // the chest close to the skis. Stop trimming as landing begins.
+      if(!this.preparation){
+        const pull=smooth((this.air-.24)/.42)*smooth((this.untilLand-.34)/.32)
+        this.target=Math.max(-.65,this.target-dt*pull*(.12+.09*pressure+.12*this.gust))
+      }
       this.pitchRate+=((this.target-this.pitch)*434-this.pitchRate*28+pressure*(3*this.gust-5*this.error))*dt
       this.pitch+=this.pitchRate*dt
       this.balance+=dt*(.24*this.gust+.16*(this.pushLeft-this.pushRight)*Math.exp(-this.air*3)-.19*this.balance)
@@ -239,9 +245,10 @@ export class Jump {
       const opening=this.opening
       const angle=this.skiAngle-path
       const area=(.74+.26*opening+opening*(this.spread-1)*.24)*Math.exp(-3.2*(angle-.39)**2)
-      // Rebalance the extra height from the drive without shortening
-      // jumps that simply run off the lip.
-      const liftScale=1-.14*this.quality
+      // At high speed build lift progressively as the skis open and
+      // the trajectory descends. Avoid floating above the knoll.
+      const glide=smooth((relative-14)/9)*this.quality*form
+      const liftScale=1-.14*this.quality+glide*(.30*smooth(-path/.52)-.16)
       const lift = liftScale*(.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
       const drag = (.0078 - .0055*form + .008*flare + .0007*(area-1)) * v
       this.vx += (-dx*drag - dy*lift)*dt
