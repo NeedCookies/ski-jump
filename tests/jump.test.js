@@ -542,3 +542,28 @@ test('Свободная камера летит по направлению в�
   free.move(new Set(['KeyA','KeyD','KeyQ','KeyE']),.1)
   assert.ok(free.eye.distanceTo(origin)<1e-6)
 })
+
+test('От старта К-10 лестница идёт прямо и по диагонали к столу К-20, между горками одна вышка',()=>{
+  const scene=course(new Hill(10))
+  const {origin,slopes:[,shared]}=scene.userData.site
+  scene.updateMatrixWorld()
+  const beams=scene.children.filter(o=>o.isInstancedMesh)
+  const board=(x,z)=>{
+    const ray=new Raycaster(new Vector3(x-origin.x,25,z-origin.z),new Vector3(0,-1,0))
+    return ray.intersectObjects(beams)[0]?.point.y
+  }
+  assert.equal(board(9.2,8.73),undefined)
+  assert.ok(board(13,7.6)>9)
+  for(const d of [4,8,15,20,25,30]){
+    assert.equal(board(shared.x+d,shared.z+shared.width(d)+.72),undefined)
+  }
+  let previous=board(7.6,10.41)
+  for(const [x,z,dx,dz] of [[7.6,10.41,-2.25,0],[5.35,10.41,-1.83,-5.82],[3.52,4.59,0,-1.1]]){
+    for(let i=1;i<=36;i++){
+      const level=board(x+dx*i/36,z+dz*i/36)
+      assert.ok(level>=previous-.04 && level<=previous+.25)
+      previous=level
+    }
+  }
+  assert.ok(Math.abs(previous+origin.y-shared.y)<.06)
+})

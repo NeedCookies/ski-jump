@@ -1,7 +1,7 @@
 import {start50,landing50} from './k50.js'
 import {historicForest,woodland} from './woodland.js'
 import * as T from 'three'
-import {smallHill,snowTrack,trainingLanding,halfTrack,clubhouse} from './training.js'
+import {smallHill,snowTrack,approachStairs,trainingLanding,halfTrack,clubhouse} from './training.js'
 import {historicHill,ridgeTower} from './retro.js'
 import {complex,channelDepth} from './terrain.js'
 import {valleyHeight,stairZ} from './valley.js'
@@ -228,6 +228,7 @@ export function course(h) {
     if(slope.h.k===50)landing50(b,group,slope,terrain)
     else trainingLanding(b,group,slope,terrain)
   }
+  approachStairs(b,lanes[0],lanes[1],terrain)
   hillsideSteps(b,terrain)
   finishArea(b,group,site)
   woodland(group,terrain,random,b,lanes.at(-1).z)
