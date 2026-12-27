@@ -306,7 +306,7 @@ test('Учебные трамплины вписаны в один склон с
 
 test('При более крутом снижении взгляд опускается на два градуса без смещения головы',()=>{
   const j=takeoff(50)
-  while(j.air<.85)j.tick()
+  while(j.air<.85){j.steer(j.optimal-j.target,0);j.tick()}
   const sample=degrees=>{
     j.vy=-j.vx*Math.tan(degrees*Math.PI/180)
     athlete.pose(j)
@@ -448,7 +448,7 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
   const {early,late,cue,drive}=new Hill(k).pushWindow
   assert.ok(early-late>=.35 && cue>early)
   const clean=takeoff(k)
-  assert.ok(clean.vy>0 && clean.vy<=.35)
+  assert.ok(clean.vy>-.55 && clean.vy<.06)
   assert.ok(takeoff(k,1.2,1,0).vy<0)
   for(let i=0;i<=36;i++){
     const lead=late+(early-late)*i/36
@@ -638,7 +638,7 @@ test('На К-50 прыгун привстаёт с лавки, а в толчк
 test('На К-90 плавная тяга мыши на себя продлевает полёт после пологого отрыва',()=>{
   function jump(pull){
     const j=takeoff(90)
-    assert.ok(j.vy>0 && j.vy<.15)
+    assert.ok(j.vy>-.55 && j.vy<-.4)
     j.pointer(0,(j.optimal-j.target)/.006)
     let peak=0
     while(j.phase==='air'){
@@ -646,7 +646,7 @@ test('На К-90 плавная тяга мыши на себя продлева
       peak=Math.max(peak,j.clearance)
       j.tick()
     }
-    assert.ok(peak<8)
+    assert.ok(peak<6.9)
     return j
   }
   const still=jump(false),active=jump(true)
@@ -691,5 +691,21 @@ test('При смене крена ближняя нога сужает V и п�
       assert.ok(tip(l).y>point(l.ski).y)
       assert.ok(kneeAngle(l)>3)
     }
+  }
+})
+
+test('На К-90 таз уходит вперёд над ботинками, плечи после отрыва не подскакивают',()=>{
+  const j=takeoff(90)
+  const leg=athlete.limbs[0]
+  athlete.pose(j)
+  const hip=point(athlete.body),boot=point(leg.foot)
+  assert.ok(hip.x-boot.x>.44 && hip.y-boot.y<.76)
+  let height=point(leg.arm).y
+  while(j.air<.2){
+    j.tick()
+    athlete.pose(j)
+    const next=point(leg.arm).y
+    assert.ok(next<=height+.001 && next>height-.035)
+    height=next
   }
 })

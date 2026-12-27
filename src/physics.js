@@ -187,9 +187,9 @@ export class Jump {
     const table=Math.atan(this.h.runGrade(this.x))
     this.skiAngle=table
     const forward=v+(.46-.14*smooth((v-14)/6))*this.quality
-    // One impulse normal to the table. At full extension it cancels the
-    // downhill velocity with only a small upward component left at release.
-    const impulse=(-forward*Math.tan(table)+.13)*this.quality
+    // Keep a shallow downhill path at high speed instead of cancelling
+    // all vertical velocity. The impulse still ends at release.
+    const impulse=(-forward*Math.tan(table)+.055-.55*smooth((v-12)/9))*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
     this.releaseDrive=(left.extension+right.extension)*.5

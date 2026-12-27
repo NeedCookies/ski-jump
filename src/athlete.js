@@ -21,6 +21,9 @@ function drift(t,seed){
   return mix(sample(n),sample(n+1),smooth(t-n))
 }
 
+// Carry the hips forwards over the boots while extending, then hand the
+// legs back to the flight clip as they swing behind the body.
+const driveLean=frame=>-.16*smooth((frame-2)/(releaseFrame-2))*(1-smooth((frame-releaseFrame)/20))
 const seatedShin=T.MathUtils.degToRad(85)
 
 // Work in the model's metre coordinate system, before placing it on the hill.
@@ -65,7 +68,12 @@ function samples(model,animations,bones,suit){
   const frames=Array.from({length:flightFrame+1},(_,i)=>{
     push.time=i/60
     mixer.update(0)
-    return sample()
+    const pose=sample()
+    if(i===releaseFrame){
+      const ankle=point(model.getObjectByName('FootL'))
+      pose.hip.sub(ankle).applyAxisAngle(Z,driveLean(i)).add(ankle)
+    }
+    return pose
   })
   mixer.stopAllAction()
   mixer.uncacheRoot(model)
@@ -174,7 +182,7 @@ export class Athlete extends T.Group {
     const bend=shin.clone().negate().angleTo(point(thigh).sub(point(knee)))
     const progress=clamp((T.MathUtils.radToDeg(bend)-53.7)/116.3)
     const target=T.MathUtils.degToRad(47.2+22.9*progress)
-    const delta=(target-Math.atan2(shin.y,shin.x))*smooth(frame)*(1-smooth((frame-9)/5))
+    const delta=(target-Math.atan2(shin.y,shin.x))*smooth(frame)*(1-smooth((frame-9)/5))+driveLean(frame)
     for(const leg of this.limbs){
       rotate(leg.thigh,turn(Z,delta))
       rotate(leg.foot,turn(Z,-delta))
@@ -312,7 +320,7 @@ export class Athlete extends T.Group {
     this.rotation.set(0,0,0)
     this.sample(p)
     if(p.seat||p.load||p.rise)this.crouch(p)
-    if(p.frame>0 && p.frame<releaseFrame)this.extend(p.frame)
+    if(p.frame>0 && p.frame<releaseFrame+20)this.extend(p.frame)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
     if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p,j)
     if(j.phase==='air' && p.flight){
