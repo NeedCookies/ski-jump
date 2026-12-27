@@ -709,3 +709,38 @@ test('На К-90 таз уходит вперёд над ботинками, п�
     height=next
   }
 })
+
+test('На отрыве прогибаются только носки лыж, после отдачи они выпрямляются',()=>{
+  const j=takeoff(90)
+  const sample=time=>{
+    while(j.air<time)j.tick()
+    athlete.pose(j)
+    athlete.updateMatrixWorld(true)
+    return athlete.limbs.flatMap(leg=>leg.blades.map(mesh=>{
+      const x=mesh.geometry.attributes.position
+      const weight=mesh.morphTargetInfluences[0]
+      let tipDrop=0
+      for(let i=0;i<x.count;i++){
+        const bent=mesh.getVertexPosition(i,point(mesh))
+        mesh.morphTargetInfluences[0]=0
+        const base=mesh.getVertexPosition(i,point(mesh))
+        mesh.morphTargetInfluences[0]=weight
+        const drop=base.y-bent.y
+        if(x.getX(i)<.23)assert.ok(Math.abs(drop)<1e-6)
+        if(x.getX(i)>1.67)tipDrop=drop
+      }
+      return tipDrop
+    }))
+  }
+  const edge=sample(0),peak=sample(.033),bounce=sample(.14),settled=sample(.23)
+  assert.equal(peak.length,4)
+  peak.forEach((value,i)=>{
+    assert.ok(edge[i]>.04 && edge[i]<value)
+    assert.ok(value>.08 && value<.09)
+    assert.ok(bounce[i]<-.01 && bounce[i]>-.025)
+    assert.ok(Math.abs(settled[i])<1e-6)
+  })
+  const missed=takeoff(90,1.2,1,0)
+  athlete.pose(missed)
+  for(const leg of athlete.limbs)for(const mesh of leg.blades)assert.equal(mesh.morphTargetInfluences[0],0)
+})

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {prepareSki,skiFlex} from './ski-flex.js'
 import {smooth,clamp} from './physics.js'
 import {posture,releaseFrame,flightFrame,glideLift} from './pose.js'
 
@@ -108,8 +109,10 @@ export class Athlete extends T.Group {
     this.limbs=[-1,1].map(s=>{
       const joint=name=>bone(name+(s<0?'L':'R'))
       const thigh=joint('Thigh'),knee=joint('Shin'),foot=joint('Foot'),ski=joint('Binding')
+      const blades=bone(s<0?'SkiL':'SkiR').children.filter(m=>m.isSkinnedMesh)
+      blades.forEach(prepareSki)
       const upper=point(knee).sub(point(thigh)),lower=point(foot).sub(point(knee))
-      return {s,thigh,knee,foot,ski,arm:joint('UpperArm'),elbow:joint('Forearm'),hand:joint('Hand'),
+      return {s,thigh,knee,foot,ski,blades,arm:joint('UpperArm'),elbow:joint('Forearm'),hand:joint('Hand'),
         upper,lower,a:upper.length(),b:lower.length(),toe:point(ski).sub(point(foot)),
         thighRest:orientation(thigh),shinRest:orientation(knee),
         footRest:orientation(foot),skiRest:orientation(ski)}
@@ -319,6 +322,10 @@ export class Athlete extends T.Group {
     this.position.set(0,0,0)
     this.rotation.set(0,0,0)
     this.sample(p)
+    for(const leg of this.limbs){
+      const flex=skiFlex(j,leg.s<0?'left':'right')
+      for(const blade of leg.blades)blade.morphTargetInfluences[0]=flex
+    }
     if(p.seat||p.load||p.rise)this.crouch(p)
     if(p.frame>0 && p.frame<releaseFrame+20)this.extend(p.frame)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
