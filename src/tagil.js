@@ -44,7 +44,19 @@ export function tagilSite(selected){
     }
     return last.y+bank*Math.min(18,(last.z-z)*.23)
   }
-  return {lanes,origin,height,finish,crest}
+  // Looking downhill, positive Z is on the right. Align eye height with the lip.
+  const [small,medium,normal,large]=lanes
+  function platform(lane,x,z){
+    const deck=lane.y-1.6
+    const base=height(x,z)-.85
+    return {lane,x,z,deck,base,levels:Math.ceil((deck-base)/3.2)}
+  }
+  const coaches=[
+    platform(medium,small.x-9,small.z+11),
+    platform(normal,normal.x+5,normal.z-10),
+    platform(large,large.x+14,large.z-12)
+  ]
+  return {lanes,origin,height,finish,crest,coaches}
 }
 
 function terrain(group,site,random,b){
@@ -78,7 +90,7 @@ function terrain(group,site,random,b){
     if(i>1810){x=276+random()*84;z=-122+random()*85}
     if(x>236 && (x<288 && z> -67 || road.some(p=>Math.hypot(x-p.x,z-p.z)<8)))continue
     if(x>343 && x<392 && z> -100 && z< -35)continue
-    if(x> -14 && x<12 && Math.abs(z+20)<7)continue
+    if(site.coaches.some(c=>Math.hypot(x-c.x,z-c.z)<6))continue
     if(x<265 && site.lanes.some(l=>Math.abs(l.z-z)<9 && x>l.x-l.h.fullLength-13))continue
     const h=7+random()*13,y=surface(x,z)-1
     const m=new T.Matrix4().makeRotationY(random()*6.28).scale(new T.Vector3(h,h,h)).setPosition(x,y,z)
@@ -89,8 +101,7 @@ function terrain(group,site,random,b){
 }
 
 // Vertical lattice core and alternating stair flights, viewed from the rear.
-function tower(b,x,low,top,w,stairs){
-  const levels=Math.max(1,Math.ceil((top-low)/3.2))
+function tower(b,x,low,top,w,stairs,levels=Math.max(1,Math.ceil((top-low)/3.2))){
   const dz=w/2
   for(const s of sides)for(const t of sides){
     b.box(white,x+1.65*s,(low+top)/2,t*dz,.24,top-low,.24)
@@ -121,14 +132,26 @@ function inrun(b,group,lane,label){
   const rear=start-(large?8.6:2)
   tower(b,rear,floor(rear)-.55,y,3.8,true)
   b.box(white,(start+rear-2)/2,y-.26,0,start-rear+2,.5,5.25)
-  b.box(white,rear,y+1.48,0,3.96,3,4.6)
-  b.box(glass,rear+2,y+1.73,0,.06,1.22,3.9)
-  b.box(blue,rear,y+3.06,0,4.5,.21,5.1)
-  label(group,'К-'+h.k,rear+2.03,y+.59,0,2.7,.73,'#155286',true)
+  const length=large?6.6:3.96,center=rear+length/2-1.98,front=center+length/2
+  b.box(white,center,y+1.48,0,length,3,4.6)
+  b.box(glass,front+.02,y+1.73,0,.06,1.22,3.9)
+  b.box(blue,center,y+3.06,0,length+.54,.21,5.1)
+  label(group,'К-'+h.k,front+.055,y+.59,0,2.7,.73,'#155286',true)
   if(large){
-    b.box(white,rear,y*.5+floor(rear)*.5,1.94,3.64,y-floor(rear),.14)
+    // Separate lift core beside the stair tower, opening into the start cabin.
+    const bottom=floor(rear)-1.4,roof=y+3.85,z=3.55
+    b.box(steel,rear,(bottom+roof)/2,z,2.85,roof-bottom,2.55)
+    b.box(blue,rear,roof,z,3.16,.22,2.89)
+    b.box(glass,rear,(bottom+roof)/2,z+1.29,1.8,roof-bottom,.06)
+    for(let level=y;level>bottom;level-=3.2)
+      b.box(white,rear,level,z+1.34,2.8,.14,.12)
+    b.box(glass,rear+1.44,bottom+2.6,z,.08,2.35,1.62)
+    for(const sign of sides){
+      b.box(glass,front-1.45,y+1.73,sign*2.32,2.34,1.22,.06)
+      b.box(white,front-1.45,y+1.73,sign*2.37,.09,1.24,.06)
+    }
     for(const s of sides){
-      b.box(white,start-3.5,y+.53,s*2.52,7,1.08,.14)
+      b.box(white,(start+front)/2,y+.53,s*2.52,start-front,1.08,.14)
       b.beam(steel,start-7,y-.42,start+1,under(start+1),s*1.44,.27)
     }
     const a=start+h.fullLength*.205,foot=floor(a)-.45
@@ -328,20 +351,26 @@ export function tagilCourse(h,Beams,label){
   let seed=120
   terrain(group,site,()=> (seed=seed*16807%2147483647)/2147483647,b)
   stadium(b,group,site,label)
-  // Open signal deck looking up both large inruns.
-  const coach=new Beams(),deck=site.height(0,-20)+15
-  coach.offset.z=-20
-  tower(coach,0,deck-19,deck,3.6,true)
-  coach.box(blue,0,deck-.24,0,4,.46,4)
-  for(const s of sides){
-    for(const t of sides)coach.box(white,1.86*s,deck+1.46,1.86*t,.1,2.95,.1)
-    for(const y of [.5,1.03]){
-      coach.box(white,1.86*s,deck+y,0,.08,.08,3.8)
-      coach.box(white,0,deck+y,1.86*s,3.8,.08,.08)
+  for(const platform of site.coaches){
+    const {lane,x,z,deck,base}=platform
+    const stand=new T.Group(),coach=new Beams()
+    stand.name='Тренерская '+(lane.h.k===60?'К-40 / К-60':'К-'+lane.h.k)
+    stand.position.set(x,0,z)
+    stand.rotation.y=Math.atan2(lane.x-x,lane.z-z)
+    tower(coach,0,base,deck,3.6,true,platform.levels)
+    coach.box(blue,0,deck-.24,0,4,.46,4)
+    for(const s of sides){
+      for(const t of sides)coach.box(white,1.86*s,deck+1.46,1.86*t,.1,2.95,.1)
+      for(const y of [.5,1.03]){
+        coach.box(white,1.86*s,deck+y,0,.08,.08,3.8)
+        if(s===1)coach.box(white,0,deck+y,1.86,3.8,.08,.08)
+      }
     }
+    coach.box(blue,0,deck+2.93,0,4.7,.21,4.7)
+    coach.box(blue,0,deck+.8,1.92,2.9,.46,.085)
+    coach.finish(stand)
+    group.add(stand)
   }
-  coach.box(blue,0,deck+2.93,0,4.7,.21,4.7)
-  coach.finish(group)
   b.finish(group)
   for(const lane of site.lanes){
     const section=new T.Group(),frame=new Beams()

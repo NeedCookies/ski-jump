@@ -65,3 +65,14 @@ test('Аист — все четыре выката поднимаются к о
   }
   assert.ok(site.height(site.finish+105,-82)<site.height(site.finish+5,-82)-10)
 })
+
+test('Тренерские площадки обращены к своим столам на высоте глаз',()=>{
+  const {coaches,lanes}=tagilSite(new Hill(90,'tagil'))
+  const [shared,normal,large]=coaches
+  assert.deepEqual(coaches.map(c=>c.lane.h.k),[60,90,120])
+  assert.ok(shared.z>lanes[0].z)
+  assert.ok(normal.z<lanes[2].z && normal.z>lanes[3].z)
+  assert.equal(normal.levels,2)
+  assert.ok(large.z<lanes[3].z && large.levels>normal.levels)
+  for(const c of coaches)assert.ok(Math.abs(c.deck+1.6-c.lane.y)<.001)
+})

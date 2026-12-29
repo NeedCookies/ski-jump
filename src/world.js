@@ -171,14 +171,19 @@ export class FreeCamera {
         this.eye.set(1.35,.17,z)
         target.set(-h.length*.43,h.inrun(-h.length*.43)+1.2,z)
       }
+    }else if(spot===5 && h.tagil && h.k>=90){
+      const rear=-h.fullLength-8.6
+      this.eye.set(rear+16,h.inrun(rear)-5,23)
+      target.set(rear,h.inrun(rear)-9,0)
     }else if(spot===5){
       this.eye.set(top-7.9,h.inrun(top)+6.8,-5.3)
       target.set(top-1.6,h.inrun(top)-.4,-2.72)
     }else if(h.tagil && spot>=6){
       const {x,y,z}=this.site.origin
       const origin=V(x,y,z)
+      const c=this.site.coaches.find(p=>p.lane.h.k===Math.max(60,h.k))
       const [eye,aim]=[
-        [[34,88,-3],[0,77,-20]], [[175,54,-87],[249,8,-14]],
+        [[c.x+14,c.deck+8,c.z+(h.k<90?-12:12)],[c.x,c.deck-2,c.z]], [[175,54,-87],[249,8,-14]],
         [[229,94,-37],[311,0,-66]], [[327,15,-97],[370,5,-69]],
         [[-102,144,-43],[190,38,-22]]
       ][spot-6]
