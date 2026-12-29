@@ -1,4 +1,6 @@
 const paths = {
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 3h.01"/>',
   stats:'<path d="M4 20V12h3v8zm7 0V4h3v16zm7 0V8h3v12z"/>',
   home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
   pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',

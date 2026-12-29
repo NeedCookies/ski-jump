@@ -1,14 +1,13 @@
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/oswald';
+@import './menu.css';
 
 :root {
   font: 600 16px 'Manrope Variable', sans-serif;
   --display:'Oswald Variable',sans-serif;
   --orange:#ff591d;
-  --flight:url(/flight.png);
   --glass:rgba(9,27,48,.67);
   --line:1px solid #e0f2ff40;
-  --edge:clamp(28px,5.4vw,112px);
   color:#fff;
   background:#061426;
   color-scheme:dark;
@@ -19,20 +18,13 @@ body,h1,h2,p {margin:0}
 body {user-select:none; overscroll-behavior:none}
 svg {width:1.28em;height:1.28em;flex:none;display:block}
 button,select,input {font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;accent-color:var(--orange)}
-button, .place, .weather, nav, header, .actions,.section-title,h2,.brand,.panel.hill {display:flex;align-items:center}
+button, .place, .weather, nav, header, h2,.brand,.panel.hill {display:flex;align-items:center}
 button {border:none;justify-content:center;gap:.7em;background:none;padding:0;transition:.18s ease;font-weight:800}
 button:active {scale:.97}
 :focus-visible {outline:3px solid #ffe4a0;outline-offset:3px}
-#menu {
-  min-height:100svh;display:flex;flex-direction:column;
-  padding:clamp(22px,4.2vh,56px) var(--edge) clamp(28px,5.4vh,74px);
-  background:linear-gradient(0deg,#030f20 0%,rgba(4,17,34,.86) 17%,transparent 47%),
-   linear-gradient(90deg,rgba(1,14,32,.69),rgba(4,22,44,.34) 33%,transparent 61%),
-   var(--flight) 50% 35%/cover;
-}
-header, .section-title {justify-content:space-between}
+header {justify-content:space-between}
 .brand {gap:11px; font:700 clamp(24px,2.1vw,38px)/1 var(--display);letter-spacing:-.04em}
-.brand b,h1, .card b, .metric strong, .hill strong,.result {transform:skewX(-11deg);font-weight:700}
+.brand b, .metric strong, .hill strong,.result {transform:skewX(-11deg);font-weight:700}
 .brand img {width:1.77em}
 nav {gap:clamp(8px,1vw,18px)}
 nav i,.weather i,.hill i {height:24px;width:1px;background:#ffffff59;margin:0 6px}
@@ -41,41 +33,14 @@ nav i,.weather i,.hill i {height:24px;width:1px;background:#ffffff59;margin:0 6p
 }
 .round {border-radius:50%;width:clamp(42px,3.5vw,58px);aspect-ratio:1;font-size:clamp(15px,1.15vw,20px)}
 .round:hover,.secondary:hover {background:#294767;border-color:#aac5db}
-.intro {flex:1;display:flex;align-items:flex-start;justify-content:center;padding:5.5vh 0 7vh}
-.intro {flex-direction:column}
-.place,.section-title,h2,.tag,.kicker {text-transform:uppercase;font-size:clamp(12px,1vw,18px);font-weight:800;letter-spacing:.13em}
-.place {gap:10px;text-shadow:0 2px 6px #05152a}
-.place svg {color:var(--orange);width:1.45em;height:1.45em;stroke-width:2.5}
-.place em {width:4px;height:4px;background:var(--orange);border-radius:50%}
-h1 {font:700 min(7.5vw,11.3vh)/1.01 var(--display);text-transform:uppercase;letter-spacing:-.044em;margin:.22em 0 .45em -.02em;transform-origin:20% center;text-shadow:0 .06em .4em #05132655}
-.actions {gap:14px}
 .primary,.secondary {font-size:clamp(15px,1.15vw,22px);height:clamp(54px,7vh,80px);padding:0 1.65em;border-radius:12px}
-.primary {background:linear-gradient(120deg,#ff691f,#fb4913);box-shadow:0 5px 25px #ff52052b;text-shadow:0 1px 3px #a62e074d}
-.primary:hover {filter:brightness(1.13);box-shadow:0 5px 32px #ff520556;translate:0 -2px}
+.primary {background:#dd4813}
+.primary:hover {background:#c43c0e}
 .primary svg {width:1.22em}
-.section-title {gap:24px;margin-bottom:clamp(15px,2.1vh,28px)}
-h2 {gap:15px;letter-spacing:.09em;font-size:clamp(14px,1.17vw,23px)}
-h2 i {width:5px;height:1em;background:var(--orange);transform:skewX(-16deg);box-shadow:8px 0 var(--orange);margin:0 6px 0 2px}
-hr {flex:1;border:0;border-top:var(--line)}
-.weather {gap:9px;letter-spacing:.02em;text-transform:none;font-weight:700}
-.weather i {height:16px;margin:0 9px}
-.weather svg {width:1.35em;height:1.35em;color:#d4e6f5}
-#cards {display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(10px,1.2vw,26px)}
-.card {position:relative;display:block;isolation:isolate;overflow:hidden;border-radius:13px;aspect-ratio:1.5;box-shadow:inset 0 0 0 1px #ffffff42}
-.card::before,.card::after {content:"";position:absolute;inset:0;z-index:-1}
-.card::before {background:url(/hills.png) var(--x) var(--y) / 303% 202%;width:auto;aspect-ratio:2;height:100%;left:50%;right:auto;translate:-50% 0;transition:transform .35s}
-.card::after {background:linear-gradient(0deg,#021023f5, #03132e61 46%,#0a1e3708 90%)}
-.card:hover {transform:translateY(-4px)}
-.card:hover::before {transform:scale(1.05)}
-.card[aria-pressed=true] {box-shadow:inset 0 0 0 3px var(--orange),0 0 18px #ff541a2e}
-.card b {position:absolute;bottom:8%;left:9%;font:700 clamp(24px,2.35vw,52px)/1.25 var(--display);letter-spacing:-.04em}
-.card .check {background:var(--orange);border-radius:50%;position:absolute;right:9px;top:9px;padding:4px;font-size:12px;display:none}
-.card[aria-pressed=true] .check {display:block}
-.tag {position:absolute;top:11px;left:11px;font-size:clamp(9px,.72vw,14px);background:#12243dcf;padding:.3em .65em;border-radius:5px;letter-spacing:.07em}
-dialog {color:white;background:linear-gradient(135deg,#142e49,#08192e 74%);border:var(--line);border-radius:22px;width:min(470px,94vw);padding:30px;box-shadow:0 24px 100px #0006;max-height:92svh}
+dialog {color:white;background:#12283e;border:var(--line);border-radius:12px;width:min(470px,94vw);padding:30px;box-shadow:0 24px 100px #0006;max-height:92svh}
 dialog::backdrop {background:#000d21a6;backdrop-filter:blur(7px)}
 dialog header {margin-bottom:20px;gap:12px}
-dialog h2 {font-size:18px}
+dialog h2 {font-size:18px;font-weight:800}
 dialog .round {width:38px;flex:none}
 dialog p {font-size:14px;color:#c3d6e8;line-height:1.55;margin:.7em 0}
 dialog b {color:white}
@@ -91,7 +56,7 @@ input[type=range]{width:40%}
 .summary {position:absolute;bottom:5vh;left:4vw;text-shadow:0 2px 6px #051528a8}
 .result {font:700 clamp(46px,6vw,88px)/1.15 var(--display);margin:4px 0 12px;width:fit-content}
 .result small {font-size:.55em}
-.kicker {color:#85ffce;font-size:13px}
+.kicker {text-transform:uppercase;letter-spacing:.13em;color:#85ffce;font-size:13px}
 #finishStats,.again {font-size:clamp(13px,1.05vw,17px)}
 .again {margin-top:7px;color:#d4e4f4;font-weight:500}
 .finish-actions {display:grid;gap:8px;position:absolute;right:4vw;top:50%;transform:translateY(-50%)}
@@ -148,29 +113,12 @@ input[type=range]{width:40%}
 #meter {position:relative;background:#7387a2;height:8px;margin:14px 0 10px;border-radius:5px}
 #zone {position:absolute;background:#62e8a4;inset:0 auto 0 0;border-radius:5px}
 #pointer {position:absolute;height:20px;width:5px;border-radius:3px;top:-6px;background:white;transform:translateX(-50%);box-shadow:0 1px 7px #042143}
-@media (max-aspect-ratio: 1.4) {
- #menu {background-size:cover,cover,auto 85%;background-repeat:no-repeat;background-position:center,center,60% top}
- #cards {grid-template-columns:repeat(3,1fr)}
- .card {aspect-ratio:2}
- .intro {padding:8vh 0 5vh}
- h1 {font-size:min(9vw,9vh)}
-}
 @media (max-width:740px) {
- :root {--edge:5vw}
- .brand {font-size:19px;gap:5px}
  nav {gap:6px}
  .round {width:34px;font-size:13px}
  nav i {display:none}
- .place,.weather {font-size:10px;gap:5px}
- .section-title {gap:8px}
  h2 {font-size:12px}
- .weather i {margin:0 4px}
- .actions {gap:8px}
  .primary,.secondary {font-size:13px;height:46px;padding:0 1.1em;border-radius:9px;gap:.5em}
- .card {aspect-ratio:1.33;border-radius:9px}
- .card .check {top:5px;right:5px;font-size:9px}
- .card b {font-size:23px}
- .tag {left:6px;top:6px;font-size:8px}
  .guide {padding:10px 14px;min-width:0}
  #hint {font-size:12px}
  #cue {font-size:17px}
@@ -181,28 +129,15 @@ input[type=range]{width:40%}
  dialog {padding:19px}
 }
 @media (max-aspect-ratio: .85) {
- #menu {background:linear-gradient(0deg,#051529 0%,#051529 33%,transparent 68%,#0a224527 85%,#05152977),var(--flight) 83% top/auto 62% no-repeat}
- .intro {padding-top:32svh;padding-bottom:4vh;justify-content:flex-end}
- h1 {font-size:min(12vw,7.3vh);margin:.23em 0 .46em .1em}
- .actions {width:100%}
- .actions button {flex:auto;padding:0 5px}
  .dashboard {grid-template-columns:auto auto;gap:12px}
  .guide {grid-area:2/1/3/3}
  .metric:last-child {grid-area:1/2}
 }
 @media(max-height:550px) and (orientation:landscape) {
- #menu {padding-block:3vh}
- .intro {padding:3vh 0 5vh}
- #cards {grid-template-columns:repeat(6,1fr)}
- .card {aspect-ratio:1.55}
  .primary,.secondary {height:39px;font-size:13px}
  .round {width:33px}
- .section-title {margin-bottom:10px}
  .guide {padding:6px 15px}
 }
-.card::after {border:1px solid #ffffff47;border-radius:inherit}
-.card[aria-pressed=true]::after {border:3px solid var(--orange)}
-.card.training::before {background-image:url(/training.png);background-size:202% 202%}
 
 #overview,#aerial,#fly {margin-top:12px;padding:9px 15px;font-size:14px;float:left}
 #overview:hover,#aerial:hover,#fly:hover {background:#294767}
@@ -217,8 +152,6 @@ input[type=range]{width:40%}
   .survey:has(#fly[aria-pressed=false]) :is(#overview,#aerial,#fly) {float:right;margin-left:8px}
 }
 @media(max-width:540px){
-  .weather {letter-spacing:0;font-size:9px}
-  .section-title hr {display:none}
   .hill {font-size:11px;gap:4px}
   .hill i {margin:0 3px}
 }
@@ -238,7 +171,6 @@ input[type=range]{width:40%}
 #players tbody tr:first-child {background:#ffffff0b;font-weight:800}
 #players td:nth-child(2) {color:#73f8b8}
 #stats-status {color:white}
-@media(max-width:345px){#menu .brand b{display:none}}
 
 #angleTouch {float:left;margin:12px 0 0 8px;padding:9px 16px;font-size:14px;min-height:44px}
 #angleTouch[aria-pressed=true] {margin-left:0;background:#126058;border-color:#73f8b8}

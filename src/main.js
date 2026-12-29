@@ -69,13 +69,44 @@ document.addEventListener('fullscreenchange', () => {
   fullButton.title = document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран'
   fullButton.setAttribute('aria-label',fullButton.title)
 })
-$('cards').innerHTML = hills.map((k,i)=>`
-  <button class="card ${k<=50?"training":""}" data-k="${k}" style="--x:${k<=50?i%2*100:i%3*50}%;--y:${i>=2?100:0}%"
-    title="${k>50?'Реконструкция недостроенного трамплина':'Альметьевск'} К-${k}">
-    ${k>50?'<span class="tag">Ретро</span>':''}<b>К-${k}</b><span class="check">${icon('check')}</span>
+const cities=[
+  {name:'Альметьевск',region:'Республика Татарстан',hills},
+  {name:'Лениногорск'},
+  {name:'Казань'},
+  {name:'Нижний Тагил'}
+]
+const venue=cities[0]
+$('cities').innerHTML=cities.map(city=>city.hills?
+  `<button aria-pressed="true">${city.name}</button>`:
+  `<button disabled title="Пока недоступно">${icon('lock')}${city.name}</button>`).join('')
+$('region').textContent=venue.region
+$('city').textContent=venue.name
+
+// Sample the playable slope, exaggerating the table edge at icon size.
+function profile(k){
+  const h=new Hill(k)
+  const start=h.inrun(-h.length), bottom=h.ground(h.bottomX)
+  const scale=(18+26*Math.sqrt(k/90))/(start-bottom)
+  const y=height=>(51-(height-bottom)*scale).toFixed(2)
+  const points=Array.from({length:61},(_,i)=>{
+    const x=i<20?h.length*(i/20-1):h.bottomX*(i-20)/40
+    return [i*2,y(i<20?h.inrun(x)+4/scale:h.ground(x))]
+  })
+  const path='M'+points.slice(0,20).join(' ')+' H40 V'+points[20][1]+' L'+points.slice(21).join(' ')
+  return `<svg class="profile" preserveAspectRatio="none" viewBox="0 0 120 52" aria-hidden="true">
+    <path d="${path} V52 H0Z" fill="currentColor" opacity=".12"/>
+    <path d="${path}" fill="none" stroke="currentColor" stroke-width="1.6"/>
+  </svg>`
+}
+$('cards').innerHTML=venue.hills.map(k=>`
+  <button class="card" data-k="${k}" title="${k>50?'Реконструкция недостроенного трамплина':venue.name} К-${k}">
+    <b>К-${k}</b>${k>50?'<span class="tag">Ретро</span>':''}
+    ${profile(k)}${k<=50?`<span class="check">${icon('check')}</span>`:''}
   </button>`).join('')
 function select(k) {
   settings.selected = k
+  const best=settings.records[k]
+  $('best').textContent='Личный рекорд на К-'+k+' · '+(best?decimal(best.distance)+' м':'—')
   for (const card of $('cards').children) card.setAttribute('aria-pressed', Number(card.dataset.k)===k)
   updateWind()
   save()

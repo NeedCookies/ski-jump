@@ -5,7 +5,7 @@
   <script>if (location.hostname === "needcookies.github.io") location.replace("./pages.html" + location.search + location.hash)</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#061528">
-  <title>Ski Jump — Альметьевск</title>
+  <title>Ski Jump — Прыжки с трамплина</title>
   <link rel="icon" href="/mark.svg">
   <link rel="preload" href="/flight.png" as="image">
   <link rel="stylesheet" href="/src/style.css">
@@ -14,7 +14,9 @@
   <main id="menu">
     <header>
       <div class="brand"><img src="/mark.svg" alt=""><b>SKI JUMP</b></div>
-      <nav>
+      <nav aria-label="Меню игры">
+        <button data-do="help" class="help" aria-label="Управление"><span data-icon="help"></span><span>Управление</span></button>
+        <i></i>
         <button class="round" data-do="stats" title="Статистика игроков" data-icon="stats"></button>
         <button class="round" data-do="records" title="Рекорды" data-icon="cup"></button>
         <i></i>
@@ -23,20 +25,25 @@
         <button class="round full" data-do="full" title="Полный экран" data-icon="full"></button>
       </nav>
     </header>
-    <section class="intro">
-      <div class="place"><span data-icon="pin"></span>Альметьевск <em></em> Татарстан</div>
-      <h1>Прыжки<br>с трамплина</h1>
-      <div class="actions">
+    <div class="lobby">
+      <div id="cities" role="group" aria-label="Выбор города"></div>
+      <section class="venue">
+        <div class="location">
+          <div class="place"><span data-icon="pin"></span><span id="region"></span></div>
+          <h1 id="city"></h1>
+          <div class="weather"><span data-icon="sun"></span>−8 °C<i></i><span data-icon="wind"></span><span class="wind"></span></div>
+        </div>
+        <img src="/flight.png" alt="">
+      </section>
+      <section class="selection" aria-labelledby="hillTitle">
+        <h2 id="hillTitle">Выберите трамплин</h2>
+        <div id="cards"></div>
+      </section>
+      <div class="launch">
+        <div class="best"><span data-icon="cup"></span><span id="best"></span></div>
         <button data-do="play" class="primary"><span data-icon="play"></span>Начать прыжок</button>
-        <button data-do="help" class="secondary"><span data-icon="mouse"></span>Управление</button>
       </div>
-    </section>
-    <section class="selection">
-      <div class="section-title"><h2><i></i>Выбор трамплина</h2><hr>
-        <div class="weather"><span data-icon="sun"></span>−8 °C<i></i><span data-icon="wind"></span><span class="wind"></span></div>
-      </div>
-      <div id="cards"></div>
-    </section>
+    </div>
   </main>
   <main id="game" hidden>
     <canvas id="scene" aria-label="Лыжный трамплин"></canvas>
