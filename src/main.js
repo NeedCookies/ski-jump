@@ -225,7 +225,7 @@ function resetReplay(){
   $('replayControls').hidden=exitReplay.hidden=true
 }
 function freeHint(){
-  const views=(jump.h.retro||jump.h.tagil)?'1–5 — ракурсы':'1–5 — трамплин · 6–9, 0 — панорама'
+  const views=jump.h.tagil?'6 — вышка · 7 — выкат · 8 — дорога · 9 — база · 0 — панорама':jump.h.retro?'1–5 — ракурсы':'1–5 — трамплин · 6–9, 0 — панорама'
   return 'WASD · Q/E — высота · ЛКМ — поворот · '+views
 }
 function replayGuide(){
@@ -558,7 +558,7 @@ document.onkeydown=e=>{
     if(e.code==='Space'){e.preventDefault();return}
     if(/^Digit[0-9]$/.test(e.code)){
       const spot=Number(e.code.at(-1))||10
-      if(!(jump.h.retro||jump.h.tagil) || spot<=5)overview.go(spot)
+      if(!jump.h.retro || spot<=5)overview.go(spot)
       return
     }
     if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight'].includes(e.code)){

@@ -174,6 +174,16 @@ export class FreeCamera {
     }else if(spot===5){
       this.eye.set(top-7.9,h.inrun(top)+6.8,-5.3)
       target.set(top-1.6,h.inrun(top)-.4,-2.72)
+    }else if(h.tagil && spot>=6){
+      const {x,y,z}=this.site.origin
+      const origin=V(x,y,z)
+      const [eye,aim]=[
+        [[34,88,-3],[0,77,-20]], [[175,54,-87],[249,8,-14]],
+        [[229,94,-37],[311,0,-66]], [[327,15,-97],[370,5,-69]],
+        [[-102,144,-43],[190,38,-22]]
+      ][spot-6]
+      this.eye.set(...eye).sub(origin)
+      target.set(...aim).sub(origin)
     }else if(!h.retro && spot>=6){
       const {x,y,z}=this.site.origin
       const offset=V(x,y,z)
@@ -234,6 +244,7 @@ export class World {
     this.camera=new T.PerspectiveCamera(65,1,.04,500)
     this.scene.background=new T.Color(0xaccfe8)
     this.sky=sky()
+    this.valley=this.sky.material.map
     this.sky.renderOrder=-10
     this.athlete=athlete
     this.sun=new T.DirectionalLight(0xffefd7,2.1)
@@ -284,7 +295,14 @@ export class World {
     this.sky.scale.setScalar(h.retro?1:6)
     this.camera.far=h.retro?500:2400
     this.scene.fog=new T.FogExp2(h.retro?0xc8d7e6:0xd9e8f6,.008)
-    this.sky.rotation.y=h.retro?.1:0
+    if(h.tagil && !this.tagilSky){
+      this.tagilSky=new T.TextureLoader().load('/tagil.png')
+      this.tagilSky.wrapS=T.MirroredRepeatWrapping
+      this.tagilSky.colorSpace=T.SRGBColorSpace
+      this.tagilSky.offset.y=-.065
+    }
+    this.sky.material.map=h.tagil?this.tagilSky:this.valley
+    this.sky.rotation.y=h.tagil?-.58:h.retro?.1:0
   }
   draw(j,mode,overview=false,orbit=null) {
     const width=innerWidth,height=innerHeight

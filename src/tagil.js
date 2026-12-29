@@ -26,35 +26,39 @@ export function tagilSite(selected){
     return lane
   })
   const origin=lanes.find(l=>l.h===selected)
+  const finish=origin.x+selected.flatX
+  const crest=origin.y+selected.ground(selected.flatX)
   function height(x,z){
+    if(x>=finish)return crest-.29-11*smooth((x-finish-22)/81)
+    const bank=1-smooth((x-201)/(finish-201))
     let last
     for(const lane of lanes){
       const d=x-lane.x,edge=Math.max(4,lane.width(d)+1.4)
       const y=lane.y+lane.floor(d)
       if(z>lane.z+edge){
-        if(!last)return y+Math.min(14,(z-lane.z-edge)*.26)
+        if(!last)return y+bank*Math.min(14,(z-lane.z-edge)*.26)
         return mix(y,last.y,smooth((z-lane.z-edge)/(last.z-lane.z-edge)))
       }
       if(z>=lane.z-edge)return y
       last={y,z:lane.z-edge}
     }
-    return last.y+Math.min(18,(last.z-z)*.23)
+    return last.y+bank*Math.min(18,(last.z-z)*.23)
   }
-  return {lanes,origin,height,finish:265}
+  return {lanes,origin,height,finish,crest}
 }
 
 function terrain(group,site,random,b){
-  const geo=new T.PlaneGeometry(580,380,290,190).rotateX(-Math.PI/2)
+  const geo=new T.PlaneGeometry(700,380,350,190).rotateX(-Math.PI/2)
   const p=geo.attributes.position,colors=[]
   function surface(x,z){
     const outer=clamp((Math.abs(z)-62)/40)+clamp((-x-118)/50)
-    return site.height(x,z)+outer*(Math.sin(z*.09)*2+Math.cos(x*.1)*3)
+    return site.height(x,z)+(1-smooth((x-200)/47))*outer*(Math.sin(z*.09)*2+Math.cos(x*.1)*3)
   }
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i)+70,z=p.getZ(i)
+    const x=p.getX(i)+130,z=p.getZ(i)
     p.setXYZ(i,x,surface(x,z),z)
     const l=.91+.06*random()+.03*Math.sin(x*.15+z*.26)
-    colors.push(.77*l,.88*l,l,smooth(Math.min(290-Math.abs(x-70),190-Math.abs(z))/46))
+    colors.push(.77*l,.88*l,l,smooth(Math.min(350-Math.abs(x-130),190-Math.abs(z))/46))
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,4))
   geo.computeVertexNormals()
@@ -62,14 +66,19 @@ function terrain(group,site,random,b){
   mesh.renderOrder=-1
   mesh.receiveShadow=true
   group.add(mesh)
-  const trees=new T.InstancedMesh(pine(random,5,6,true),new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),1550)
+  const road=roadPath(site).getSpacedPoints(90)
+  const trees=new T.InstancedMesh(pine(random,5,6,true),new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),2080)
   trees.count=0
-  for(let i=0;i<1550;i++){
+  for(let i=0;i<2080;i++){
     let x=random()*419-158,z=(random()<.5?1:-1)*(78+random()*54)
     if(i<350){x=-145+random()*85;z=60-random()*135}
     if(i<175){x=-80+random()*84;z=-29+random()*16}
     if(i>=350 && i<470){x=-61+random()*122;z=57+random()*11}
-    if(i>1320){x=296+random()*22;z=random()*159-80}
+    if(i>1320){x=268+random()*165;z=random()*288-144}
+    if(i>1810){x=276+random()*84;z=-122+random()*85}
+    if(x>236 && (x<288 && z> -67 || road.some(p=>Math.hypot(x-p.x,z-p.z)<8)))continue
+    if(x>343 && x<392 && z> -100 && z< -35)continue
+    if(x> -14 && x<12 && Math.abs(z+20)<7)continue
     if(x<265 && site.lanes.some(l=>Math.abs(l.z-z)<9 && x>l.x-l.h.fullLength-13))continue
     const h=7+random()*13,y=surface(x,z)-1
     const m=new T.Matrix4().makeRotationY(random()*6.28).scale(new T.Vector3(h,h,h)).setPosition(x,y,z)
@@ -183,17 +192,26 @@ function inrun(b,group,lane,label){
   }
   for(const s of sides)b.box(shadow,gate-.33,h.inrun(gate)+.35,s*(w-.14),.08,.43,.09)
   b.box(0xb16b39,gate-.33,h.inrun(gate)+.53,0,.235,.103,2*w)
-  b.box(blue,-.08,-.28,0,.16,.51,h.track+2.1)
+  // Close the end of the table down to the snow, including both stair edges.
+  const depthAtLip=-floor(0)+.35
+  b.box(white,-.14,-depthAtLip/2,0,.28,depthAtLip,h.track+2.1)
+  // Short side returns hide the last legs without filling in the whole truss.
+  for(const s of sides)for(let i=0;i<12;i++){
+    const x=-.25-i*.5,top=h.inrun(x)-.19,base=floor(x)-.3
+    b.box(white,x,(top+base)/2,s*(w+.98),.502,top-base,.105)
+  }
+  b.box(blue,-.072,-.28,0,.16,.51,h.track+2.1)
+  for(const s of sides)b.box(steel,-.22,-depthAtLip/2,s*(w+1),.46,depthAtLip,.13)
   label(group,'АИСТ    /    К-'+h.k,.009,-.25,0,3.06,.43,'#155286',true)
 }
 
 function landing(b,group,lane){
   const {h,width,floor}=lane
-  const stop=h.bottomX+104
+  const stop=h.flatX
   const points=[],indices=[]
   let index=0
   for(let x=0;x<stop;){
-    const u=Math.min(stop,x+(x<h.bottomX?1.6:5))
+    const u=Math.min(stop,x+1.6)
     const y=h.ground(x),v=h.ground(u),w=width(x),d=width(u)
     points.push(x,y,-w,x,y,w,u,v,-d,u,v,d)
     indices.push(index,index+1,index+2,index+1,index+3,index+2)
@@ -274,18 +292,32 @@ function stadium(b,group,site,label){
     }
     previous=y
   }
-  for(let i=0;i<17;i++){
-    b.box(i%3===0?blue:steel,267+i, .41*i,0,1.1,.5,119)
-    b.box(white,267+i,.41*i+.26,0,1,.08,119)
+  // Lower lift terminal by the service road, between the two pairs.
+  const base=height(231,17)
+  b.box(steel,231,base+4.8,17,2,10.5,2)
+  b.box(blue,231,base+10,17,12,2.4,6.6)
+  b.box(white,231,base+11.3,17,12.3,.28,6.9)
+  b.box(glass,237.05,base+10,17,.14,1.3,5.9)
+  const {finish,crest}=site
+  for(const lane of site.lanes){
+    const w=lane.h.finishWidth
+    b.box(white,finish,crest+.64,lane.z,.2,1.35,w)
+    label(group,'НИЖНИЙ ТАГИЛ    /    К-'+lane.h.k,finish-.11,crest+.65,lane.z,Math.min(11,w-.2),1.04,'#174778')
   }
-  b.box(cream,287,6,0,8,13,114)
-  b.box(glass,282.9,9,0,.25,3,111)
-  b.box(blue,284,13,0,18,.5,120)
-  for(let z=-55;z<=55;z+=5)b.box(white,282.6,9,z,.23,3.2,.18)
-  for(let z=-55;z<=55;z+=10){
-    b.box(white,265,.83,z,.2,1.74,9.98)
-    label(group,z%20===5?'НИЖНИЙ ТАГИЛ':'АИСТ',264.88,.84,z,9.85,1.44,'#174778')
+  // Two banks of seating across the service road, facing only the large hills.
+  for(const z of [-40,-2]){
+    for(let i=0;i<15;i++){
+      b.box(steel,finish+10.5+i,crest+.21*i-.14,z,1.02,.42*i+.48,36)
+      b.box(i%4===0?red:blue,finish+10.5+i,crest+.42*i+.19,z,.62,.22,35.8)
+      for(const aisle of [-15,0,15])b.box(white,finish+10.5+i,crest+.42*i+.31,z+aisle,1,.08,1.4)
+    }
   }
+  b.box(cream,finish+29,crest+5,-21,8,11,45)
+  b.box(glass,finish+24.9,crest+8.5,-21,.25,3,44)
+  b.box(blue,finish+28,crest+10.6,-21,12,.5,46)
+  for(let z=-42;z<=0;z+=3)b.box(white,finish+24.6,crest+8.5,z,.23,3.2,.18)
+  accessRoad(b,site)
+  lodge(b,group,site,label)
 }
 
 export function tagilCourse(h,Beams,label){
@@ -296,6 +328,20 @@ export function tagilCourse(h,Beams,label){
   let seed=120
   terrain(group,site,()=> (seed=seed*16807%2147483647)/2147483647,b)
   stadium(b,group,site,label)
+  // Open signal deck looking up both large inruns.
+  const coach=new Beams(),deck=site.height(0,-20)+15
+  coach.offset.z=-20
+  tower(coach,0,deck-19,deck,3.6,true)
+  coach.box(blue,0,deck-.24,0,4,.46,4)
+  for(const s of sides){
+    for(const t of sides)coach.box(white,1.86*s,deck+1.46,1.86*t,.1,2.95,.1)
+    for(const y of [.5,1.03]){
+      coach.box(white,1.86*s,deck+y,0,.08,.08,3.8)
+      coach.box(white,0,deck+y,1.86*s,3.8,.08,.08)
+    }
+  }
+  coach.box(blue,0,deck+2.93,0,4.7,.21,4.7)
+  coach.finish(group)
   b.finish(group)
   for(const lane of site.lanes){
     const section=new T.Group(),frame=new Beams()
@@ -307,4 +353,63 @@ export function tagilCourse(h,Beams,label){
     group.add(section)
   }
   return group
+}
+
+// Looking downhill, left is negative Z. The level service road turns
+// around the stands before dropping through the trees to the lodge.
+function roadPath(site){
+  const x=site.finish+5
+  return new T.CatmullRomCurve3([[x,68],[x,0],[x,-50],[x,-76],
+    [x+6,-92],[x+23,-100],[x+50,-96],[x+74,-85],[x+96,-82],[x+99,-82]]
+    .map(([u,z])=>new T.Vector3(u,0,z)))
+}
+function accessRoad(b,site){
+  const x=site.finish+5
+  const points=roadPath(site).getSpacedPoints(140)
+  for(const p of points)p.y=site.height(p.x,p.z)+.08
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],p=points[i]
+    const end=p.clone().lerp(a,-.42)
+    b.rail(0x697683,a.x,a.y,a.z,end.x,end.y,end.z,.14,6.6)
+    if(i%3===0)b.rail(white,a.x,a.y+.076,a.z,p.x,p.y+.076,p.z,.015,.11)
+    const angle=Math.atan2(p.z-a.z,p.x-a.x)
+    for(const s of sides){
+      const dx=-3.52*s*Math.sin(angle),dz=3.52*s*Math.cos(angle)
+      b.rail(white,a.x+dx,a.y,a.z+dz,p.x+dx,p.y,p.z+dz,.36,.56)
+      if(i%9===0)b.box(steel,p.x+dx,p.y+.47,p.z+dz,.13,1.1,.13)
+    }
+  }
+  const y=site.height(x+107,-82)
+  b.box(0x84939d,x+107,y+.09,-82,20,.2,24)
+}
+
+function lodge(b,group,site,label){
+  const x=site.finish+121,z=-66,y=site.height(x,z)
+  b.box(0xebe4ce,x,y+8,z,15,16.3,44)
+  b.box(0x336a61,x,y+16.25,z,16,.47,45)
+  b.box(white,x,y+16.56,z,16.2,.19,45.2)
+  for(let level=0;level<5;level++){
+    const row=y+1.6+level*3.2
+    for(let i=-6;i<=6;i++){
+      for(const s of sides){
+        b.box(glass,x+s*7.52,row,z+i*3,.1,1.84,2.14)
+        b.box(white,x+s*7.6,row,z+i*3,.065,1.86,.08)
+      }
+    }
+    for(const s of sides)for(let i=-1;i<=1;i++)
+      b.box(glass,x+i*3,row,z+s*22.05,2.2,1.84,.12)
+  }
+  // Faceted glazing around the corner entrance.
+  const cx=x-7,cz=z-19
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,u=a+Math.PI/12
+    const px=cx+4*Math.cos(a),pz=cz+4*Math.sin(a)
+    const qx=cx+4*Math.cos(u),qz=cz+4*Math.sin(u)
+    b.rail(glass,px,y+8.5,pz,qx,y+8.5,qz,17,.14)
+    b.box(steel,px,y+8.5,pz,.16,17,.16)
+    for(let j=1;j<=5;j++)b.rail(white,px,y+3.4*j,pz,qx,y+3.4*j,qz,.34,.27)
+  }
+  b.box(0x336a61,cx-3,y+3.2,cz,7,.42,11)
+  b.box(white,cx-3,y+3.46,cz,7,.12,11)
+  label(group,'АИСТ',cx-6.55,y+3.3,cz,5,1.2,'#245247')
 }

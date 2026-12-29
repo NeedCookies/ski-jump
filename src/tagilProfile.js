@@ -26,15 +26,23 @@ export function tagilProfile(k){
   const m=Math.tan(b*rad),initial=.20
   const transition=2*(m*n-height+drop)/(m-initial)
   const bottomX=n+2*(total-height)/m
+  // Estimated common counter-slope, with eased entry and exit.
+  const lengthUp=95,blend=8,up=Math.tan(4.5*rad),flatX=bottomX+lengthUp
   function grade(x){
+    if(x>=bottomX)return up*Math.max(0,Math.min(1,(x-bottomX)/blend,(flatX-x)/blend))
     if(x<n)return -initial-(m-initial)*Math.min(1,Math.max(0,x)/transition)
     return -m*Math.max(0,(bottomX-x)/(bottomX-n))
   }
   function ground(x){
+    if(x>=bottomX){
+      const d=Math.min(lengthUp,x-bottomX)
+      const rise=d<blend?d*d/(2*blend):d-blend/2-Math.max(0,d-lengthUp+blend)**2/(2*blend)
+      return -total+up*rise
+    }
     if(x>=n)return -total+.5*m*Math.max(0,bottomX-x)**2/(bottomX-n)
     if(x>=transition)return -height+(n-x)*m
     return -drop-initial*x-.5*(m-initial)*x*x/transition
   }
   return {hs,track,gates,n,total,length,fullLength,inrun,runGrade,grade,ground,transition,drop,
-    bottomX,flatX:bottomX,brakeX:bottomX,width:w,finishWidth:u,landingScale:k}
+    bottomX,flatX,brakeX:bottomX+18,width:w,finishWidth:u,landingScale:k}
 }

@@ -49,3 +49,19 @@ for(const k of tagilHills){
     }
   })
 }
+
+test('Аист — все четыре выката поднимаются к одной дороге, за трибунами склон уходит вниз',()=>{
+  const site=tagilSite(new Hill(120,'tagil'))
+  for(const {h,x,z,y} of site.lanes){
+    assert.equal(h.grade(h.bottomX),0)
+    assert.equal(h.grade(h.flatX),0)
+    assert.ok(Math.abs(x+h.flatX-site.finish)<1e-8)
+    assert.ok(Math.abs(y+h.ground(h.flatX)-site.crest)<1e-8)
+    for(let d=h.bottomX+1;d<h.flatX;d++){
+      assert.ok(h.grade(d)>0)
+      assert.ok(Math.abs((h.ground(d+.01)-h.ground(d-.01))/.02-h.grade(d))<.0001)
+      assert.ok(Math.abs(site.height(x+d,z)-(y+h.ground(d)-.29))<1e-8)
+    }
+  }
+  assert.ok(site.height(site.finish+105,-82)<site.height(site.finish+5,-82)-10)
+})
