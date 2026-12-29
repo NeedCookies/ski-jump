@@ -1,3 +1,4 @@
+import {tagilCourse} from './tagil.js'
 import {start50,landing50} from './k50.js'
 import {historicForest,woodland} from './woodland.js'
 import * as T from 'three'
@@ -62,6 +63,7 @@ function label(group,text,x,y,z,w,h,background='#113765',front=false) {
 }
 
 export function course(h) {
+  if(h.tagil)return tagilCourse(h,Beams,label)
   let seed=h.retro?151:91
   const random=()=>{seed=seed*16807%2147483647;return seed/2147483647}
   const group=new T.Group(), b=new Beams()

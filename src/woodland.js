@@ -3,7 +3,7 @@ import {towerSite} from './retro.js'
 
 // One shared crown of uneven, drooping boughs. Rotate and vary the aspect
 // ratio of each instance so the ridge and young pines have distinct profiles.
-function pine(random,tiers,branches,winter=false){
+export function pine(random,tiers,branches,winter=false){
   const vertices=[],colors=[]
   function face(a,b,c,color){
     vertices.push(...a,...b,...c)

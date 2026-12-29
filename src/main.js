@@ -1,6 +1,7 @@
 import {inject, pageview} from '@vercel/analytics'
 import {countStart,showStats} from './stats.js'
 import jumperUrl from '../models/jumper.glb?url&inline'
+import {tagilHills} from './tagilProfile.js'
 import {Hill, Jump, step, hills, clamp} from './physics.js'
 import {Replay} from './replay.js'
 import {icon} from './icons.js'
@@ -13,7 +14,7 @@ if (analytics) {
 }
 
 const $ = id => document.getElementById(id)
-const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, records:{}}
+const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, city:'almet', choices:{}, records:{}}
 const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди','Вокруг спортсмена']
 const orbitMode=cameraNames.length-1
 const orbit={yaw:.5,elevation:.22,distance:4.1}
@@ -70,23 +71,22 @@ document.addEventListener('fullscreenchange', () => {
   fullButton.setAttribute('aria-label',fullButton.title)
 })
 const cities=[
-  {name:'Альметьевск',region:'Республика Татарстан',hills},
+  {id:'almet',name:'Альметьевск',region:'Республика Татарстан',hills},
   {name:'Лениногорск'},
   {name:'Казань'},
-  {name:'Нижний Тагил'}
+  {id:'tagil',name:'Нижний Тагил',region:'Гора Долгая · СК «Аист»',hills:tagilHills}
 ]
-const venue=cities[0]
+let venue
+const hillKey=(city,k)=>city==='tagil'?'tagil-'+k:k
 $('cities').innerHTML=cities.map(city=>city.hills?
-  `<button aria-pressed="true">${city.name}</button>`:
+  `<button data-city="${city.id}">${city.name}</button>`:
   `<button disabled title="Пока недоступно">${icon('lock')}${city.name}</button>`).join('')
-$('region').textContent=venue.region
-$('city').textContent=venue.name
 
 // Sample the playable slope, exaggerating the table edge at icon size.
-function profile(k){
-  const h=new Hill(k)
+function profile(h){
+  const {k}=h
   const start=h.inrun(-h.length), bottom=h.ground(h.bottomX)
-  const scale=(18+26*Math.sqrt(k/90))/(start-bottom)
+  const scale=(18+26*Math.sqrt(k/(h.tagil?120:90)))/(start-bottom)
   const y=height=>(51-(height-bottom)*scale).toFixed(2)
   const points=Array.from({length:61},(_,i)=>{
     const x=i<20?h.length*(i/20-1):h.bottomX*(i-20)/40
@@ -98,20 +98,35 @@ function profile(k){
     <path d="${path}" fill="none" stroke="currentColor" stroke-width="1.6"/>
   </svg>`
 }
-$('cards').innerHTML=venue.hills.map(k=>`
-  <button class="card" data-k="${k}" title="${k>50?'Реконструкция недостроенного трамплина':venue.name} К-${k}">
-    <b>К-${k}</b>${k>50?'<span class="tag">Ретро</span>':''}
-    ${profile(k)}${k<=50?`<span class="check">${icon('check')}</span>`:''}
-  </button>`).join('')
+function chooseCity(id,k){
+  venue=cities.find(city=>city.id && city.id===id)??cities[0]
+  settings.city=venue.id
+  $('menu').dataset.city=venue.id
+  $('city').textContent=venue.name
+  $('region').textContent=venue.region
+  for(const tab of $('cities').querySelectorAll('[data-city]')){
+    tab.setAttribute('aria-pressed',String(tab.dataset.city===venue.id))
+  }
+  $('cards').innerHTML=venue.hills.map(size=>{
+    const hill=new Hill(size,venue.id)
+    return `<button class="card" data-k="${size}" title="${hill.retro?'Реконструкция недостроенного трамплина':venue.name} К-${size}">
+      <b>К-${size}</b>${hill.retro?'<span class="tag">Ретро</span>':''}
+      ${profile(hill)}${hill.retro?'':`<span class="check">${icon('check')}</span>`}
+    </button>`
+  }).join('')
+  const choice=k??settings.choices[venue.id]
+  select(venue.hills.includes(choice)?choice:venue.hills[0])
+}
 function select(k) {
   settings.selected = k
-  const best=settings.records[k]
+  settings.choices[venue.id]=k
+  const best=settings.records[hillKey(venue.id,k)]
   $('best').textContent='Личный рекорд на К-'+k+' · '+(best?decimal(best.distance)+' м':'—')
   for (const card of $('cards').children) card.setAttribute('aria-pressed', Number(card.dataset.k)===k)
   updateWind()
   save()
 }
-select(settings.selected)
+chooseCity(settings.city,settings.selected)
 
 function modal(title,html,close='close') {
   keys.clear()
@@ -133,7 +148,7 @@ function help() {
     <p><b>5. Следующий прыжок.</b> На выкате щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. С начала торможения справа можно выбрать повтор или вернуться в меню.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
-    <p><b>Обзор комплекса.</b> Нажмите V перед стартом. На К-70 и К-90 можно вращать вид левой кнопкой мыши, менять масштаб колёсиком и посмотреть обе горы сверху.</p>
+    <p><b>Обзор комплекса.</b> Нажмите V перед стартом. В Нижнем Тагиле и на ретротрамплинах Альметьевска вращайте вид левой кнопкой мыши и меняйте масштаб колёсиком. Кнопка вверху переключает общий вид и вид эстакады.</p>
     <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
     <p><b>Свободная камера.</b> До старта или в повторе нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость камеры. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну. Камера работает и на паузе повтора.</p>
     <p><b>Панорама учебного комплекса.</b> В свободной камере нажмите 6 для вида налево со своего старта, 7 для вида на Майдан со склона, 8 для вида сверху. Клавиши 9 и 0 переносят на К-50, откуда можно посмотреть назад и влево или разглядеть город вблизи.</p>
@@ -180,13 +195,13 @@ function preferences() {
   }
 }
 function records() {
-  modal('Личные рекорды',hills.map(k=>{
-    const record = settings.records[k]
-    return row('К-'+k+(k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20</span>' : '—')
-  }).join('')+'<p>Здесь сохраняется самый дальний прыжок с устойчивой посадкой на каждом трамплине в этом браузере.</p><p>К — расчётная точка приземления, отмеченная красной линией. К-70 и К-90 — игровые реконструкции недостроенных трамплинов.</p>')
+  modal('Рекорды · '+venue.name,venue.hills.map(k=>{
+    const record = settings.records[hillKey(venue.id,k)]
+    return row('К-'+k+(venue.id==='almet' && k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20</span>' : '—')
+  }).join('')+'<p>Здесь сохраняется самый дальний прыжок с устойчивой посадкой на каждом трамплине в этом браузере.</p><p>К — расчётная точка приземления, отмеченная красной линией.</p>'+(venue.id==='almet'?'<p>К-70 и К-90 — игровые реконструкции недостроенных трамплинов.</p>':''))
 }
 function saveLanding(j) {
-  const k=j.h.k, best=settings.records[k]
+  const k=hillKey(j.h.city,j.h.k), best=settings.records[k]
   j.record = !j.unstable && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
   if(j.record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
 }
@@ -210,7 +225,7 @@ function resetReplay(){
   $('replayControls').hidden=exitReplay.hidden=true
 }
 function freeHint(){
-  const views=jump.h.retro?'1–5 — ракурсы':'1–5 — трамплин · 6–9, 0 — панорама'
+  const views=(jump.h.retro||jump.h.tagil)?'1–5 — ракурсы':'1–5 — трамплин · 6–9, 0 — панорама'
   return 'WASD · Q/E — высота · ЛКМ — поворот · '+views
 }
 function replayGuide(){
@@ -303,8 +318,8 @@ async function play(restored=null) {
       const {World}=await import('./world.js')
       view=await World.create($('scene'),jumperUrl)
     }
-    const h = new Hill(restored?.k??settings.selected)
-    if(view.h?.k !== h.k) view.build(h)
+    const h = new Hill(restored?.k??settings.selected,venue.id)
+    if(view.h?.k !== h.k || view.h.city!==h.city) view.build(h)
     resetReplay()
     if(restored){
       historyFrames=restored.frames.map(data=>Object.assign(Object.create(Jump.prototype),data,{h}))
@@ -346,6 +361,11 @@ function camera(mode) {
   timer=setTimeout(()=>$('cameraName').hidden=true,1300)
 }
 function retroView(both){
+  if(jump.h.tagil){
+    const farSide=[60,120].includes(jump.h.k)
+    return both?{yaw:Math.PI/2,elevation:-.12,zoom:1,both}:
+      {yaw:farSide?Math.PI-.31:.31,elevation:.34,zoom:1,both}
+  }
   return both?{yaw:Math.PI/2,elevation:.95,zoom:1,both}:
     {yaw:.31,elevation:.36,zoom:1,both}
 }
@@ -369,7 +389,7 @@ function fly(){
 function toggleOverview(){
   adjusting=false
   if(jump?.phase!=='ready')return
-  overview=overview?false:jump.h.retro?retroView(false):true
+  overview=overview?false:jump.h.tagil?retroView(true):jump.h.retro?retroView(false):true
 }
 const actions={angleTouch,stats(){showStats(modal)},fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
   toggleReplay,endReplay:finishReplay,
@@ -379,6 +399,7 @@ const actions={angleTouch,stats(){showStats(modal)},fly,overview:toggleOverview,
 document.addEventListener('click',e=>{
   const btn=e.target.closest('button')
   if(!btn || busy) return
+  if(btn.dataset.city)return chooseCity(btn.dataset.city)
   if(btn.dataset.k) { select(Number(btn.dataset.k)); if(settings.sound){audioOn();beep(400+settings.selected*3)} }
   else actions[btn.dataset.do]?.()
 })
@@ -395,9 +416,9 @@ function press(side) {
   if(jump.phase==='ready') {
     overview=false
     jump.start()
-    countStart(jump.h.k)
+    if(!jump.h.tagil)countStart(jump.h.k)
     // Each run opens a new game view, even on a retry at the same hill.
-    if(analytics) pageview({path:'/play/k'+jump.h.k})
+    if(analytics) pageview({path:(jump.h.tagil?'/play/tagil/k':'/play/k')+jump.h.k})
   }
   else if(side==='both') { jump.press('left'); jump.press('right') }
   else jump.press(side)
@@ -410,7 +431,7 @@ canvas.onpointerdown=e=>{
   // Gameplay and camera setup use the whole touch list, not a single pointer.
   if(e.pointerType==='touch' && !replay && !overview)return
   if(overview){
-    if(!(overview.free || jump.h.retro) || e.button!==0)return
+    if(!(overview.free || (jump.h.retro||jump.h.tagil)) || e.button!==0)return
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:overview}
     return
@@ -435,7 +456,7 @@ canvas.onpointermove=e=>{
     angles.elevation=clamp(angles.elevation-dy*.004,-1.56,1.56)
   }else{
     angles.yaw-=dx*.009
-    angles.elevation=clamp(angles.elevation+dy*.007,drag.view?.1:-.48,drag.view?1.5:1.42)
+    angles.elevation=clamp(angles.elevation+dy*.007,(drag.view && !jump.h.tagil) ? .1 : -.48,drag.view?1.5:1.42)
   }
   canvas.style.cursor='grabbing'
 }
@@ -454,7 +475,7 @@ canvas.onwheel=e=>{
     overview.speed=clamp(overview.speed*Math.exp(-e.deltaY*.0018),.6,55)
     return
   }
-  if(overview && jump.h.retro){
+  if(overview && (jump.h.retro||jump.h.tagil)){
     e.preventDefault()
     overview.zoom=clamp(overview.zoom*Math.exp(e.deltaY*.001),.34,2.95)
     return
@@ -537,7 +558,7 @@ document.onkeydown=e=>{
     if(e.code==='Space'){e.preventDefault();return}
     if(/^Digit[0-9]$/.test(e.code)){
       const spot=Number(e.code.at(-1))||10
-      if(!jump.h.retro || spot<=5)overview.go(spot)
+      if(!(jump.h.retro||jump.h.tagil) || spot<=5)overview.go(spot)
       return
     }
     if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight'].includes(e.code)){
@@ -570,7 +591,7 @@ function feedback() {
   const j=jump
   $('finishActions').hidden=!(j.phase==='result'||(j.phase==='out' && (j.plough>0 || j.stopped>0)))
   const flying=Boolean(overview.free)
-  const survey=Boolean(overview && j.h.retro) || flying
+  const survey=Boolean(overview && (j.h.retro||j.h.tagil)) || flying
   $('angleTouch').hidden=!touchScreen || j.phase!=='ready' || Boolean(overview)
   $('angleTouch').textContent=adjusting?'Готово':'Ракурс'
   $('angleTouch').setAttribute('aria-pressed',String(adjusting))
@@ -578,8 +599,8 @@ function feedback() {
   $('fly').setAttribute('aria-pressed',String(flying))
   $('fly').textContent=flying?'Выйти · F2':'Свободная камера · F2'
   $('hud').classList.toggle('survey',survey)
-  $('aerial').hidden=!survey || !j.h.retro
-  if(survey)$('aerial').textContent=overview.both?'Эстакада К-'+j.h.k:'Обе горы'
+  $('aerial').hidden=!survey || !(j.h.retro||j.h.tagil)
+  if(survey)$('aerial').textContent=overview.both?'Эстакада К-'+j.h.k:j.h.tagil?'Весь комплекс':'Обе горы'
   $('overview').hidden=j.phase!=='ready' || adjusting
   $('overview').textContent=overview?'К старту':'Обзор комплекса'
   $('speed').textContent=Math.round(j.speed*3.6)
@@ -597,12 +618,12 @@ function feedback() {
         hint=freeHint()
         break
       }
-      title=overview?(overview.both?'К-70 и К-90':'Альметьевск · К-'+j.h.k):'Нажмите для старта'
+      title=overview?(overview.both?(j.h.tagil?'Аист · Нижний Тагил':'К-70 и К-90'):venue.name+' · К-'+j.h.k):'Нажмите для старта'
       if(touchScreen){
         hint=overview?'Нажмите «К старту»':'Коснитесь экрана один раз'
         break
       }
-      hint=overview?(j.h.retro?'ЛКМ — вращение · Колёсико — масштаб · V — к старту':'V — к старту · Пробел — начать разгон'):settings.camera===orbitMode?
+      hint=overview?((j.h.retro||j.h.tagil)?'ЛКМ — вращение · Колёсико — масштаб · V — к старту':'V — к старту · Пробел — начать разгон'):settings.camera===orbitMode?
         'Потяните для вращения · Колёсико — масштаб':'Щелчок или пробел · F1 — камера · Shift + ЛКМ — вращение'
       break
     case 'run': {
@@ -716,7 +737,7 @@ function keepFinish(){
   if(jump?.phase!=='result')return
   try {
     const frames=historyFrames.map(({h,...pose})=>pose)
-    sessionStorage.setItem(finishKey,JSON.stringify({k:jump.h.k,frames}))
+    sessionStorage.setItem(finishKey,JSON.stringify({city:jump.h.city,k:jump.h.k,frames}))
   } catch {}
 }
 window.addEventListener('pagehide',keepFinish)
@@ -725,6 +746,10 @@ try {
   const navigation=performance.getEntriesByType('navigation')[0]
   if(document.wasDiscarded || !navigation || navigation.type==='reload'){
     const saved=JSON.parse(sessionStorage.getItem(finishKey))
-    if(hills.includes(saved?.k) && saved.frames?.at(-1)?.phase==='result')play(saved)
+    const city=saved?.city??'almet'
+    if(cities.some(v=>v.id===city && v.hills?.includes(saved?.k)) && saved.frames?.at(-1)?.phase==='result'){
+      chooseCity(city,saved.k)
+      play(saved)
+    }
   }else clearFinish()
 } catch {clearFinish()}

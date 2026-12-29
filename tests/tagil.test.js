@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Hill,Jump} from '../src/physics.js'
+import {tagilSite} from '../src/tagil.js'
+import {tagilHills} from '../src/tagilProfile.js'
+
+test('Два К-90 используют разные профили и площадки',()=>{
+  const almet=new Hill(90), tagil=new Hill(90,'tagil')
+  assert.ok(almet.retro && !tagil.retro)
+  assert.notEqual(almet.length,tagil.length)
+  const {origin,lanes}=tagilSite(tagil)
+  assert.equal(origin.h,tagil)
+  assert.deepEqual(lanes.map(l=>l.h.k),[40,60,90,120])
+  for(const l of lanes)assert.equal(l.y+l.h.ground(l.h.bottomX),0)
+})
+
+for(const k of tagilHills){
+  const h=new Hill(k,'tagil')
+  test('Аист К-'+k+' — стыки профиля и положение красной линии',()=>{
+    assert.ok(Math.abs(h.distance(h.n)-k)<.001)
+    assert.ok(Math.abs(h.atDistance(k)-h.n)<.051)
+    assert.equal(Math.abs(h.inrun(0)),0)
+    assert.equal(h.ground(0),-h.drop)
+    for(const x of [h.transition,h.n,h.bottomX]){
+      for(const d of [-.0001,.0001]){
+        assert.ok(Math.abs((h.ground(x+d)-h.ground(x))/d-h.grade(x))<.0001)
+      }
+    }
+  })
+  test('Аист К-'+k+' — прыжок и остановка перед трибунами',()=>{
+    const site=tagilSite(h)
+    for(const wind of [-1,0,2.4]){
+      const j=new Jump(h,wind)
+      j.start()
+      for(let i=0;i<5000 && j.phase!=='result';i++){
+        if(j.phase==='run' && j.remaining<=.2){
+          j.press('left')
+          j.press('right')
+        }
+        if(j.phase==='air'){
+          j.target=j.optimal
+          if(j.untilLand<.3)j.press('left')
+        }
+        j.tick()
+      }
+      assert.equal(j.phase,'result')
+      assert.ok(j.distance>=k*.95 && j.distance<h.hs+6)
+      assert.ok(j.x>h.bottomX && site.origin.x+j.x<site.finish)
+    }
+  })
+}

@@ -16,12 +16,12 @@ export function numbers(group,slope,k){
   const {x,y,z,h,width}=slope
   const canvas=document.createElement('canvas')
   canvas.width=1024
-  canvas.height=h.retro?2048:1024
+  canvas.height=h.tagil?(k===120?4096:k===40?1024:2048):h.retro?2048:1024
   const ctx=canvas.getContext('2d')
   ctx.font='bold 70px sans-serif'
   ctx.textAlign='center'
   const pos=[],uv=[],indices=[]
-  for(const [i,{m,d}] of metreMarks(h,h.retro?k+22:k===50?70:38).entries()){
+  for(const [i,{m,d}] of metreMarks(h,h.tagil?h.hs+6:h.retro?k+22:k===50?70:38).entries()){
     const col=i%8,row=Math.floor(i/8)
     ctx.fillStyle=slope.lanes.some(l=>l.h.k===m)?'#ac2e20':'#1c2328'
     ctx.fillText(String(m),col*128+64,row*128+69)

@@ -83,7 +83,14 @@ export function overviewCamera(camera,site,aspect,view) {
   const {origin}=site
   const {h}=origin
   camera.aspect=aspect
-  if(h.retro){
+  if(h.tagil){
+    const {both,yaw:a,elevation:tilt,zoom}=view
+    const target=both?V(52-origin.x,51-origin.y,-origin.z):V(-h.fullLength*.5,h.inrun(-h.fullLength)*.58,0)
+    const radius=(both?206:h.fullLength*1.42)*zoom*Math.max(1,.86/aspect)
+    camera.position.set(Math.sin(a)*Math.cos(tilt),Math.sin(tilt),Math.cos(a)*Math.cos(tilt)).multiplyScalar(radius).add(target)
+    camera.lookAt(target)
+    camera.fov=both?48:44
+  }else if(h.retro){
     // Close up, frame the selected truss. Pulling back centres both hills.
     const {yaw=.31,elevation=.36,zoom=1,both=false}=view??{}
     const angle=both?yaw+origin.heading:yaw
@@ -156,7 +163,7 @@ export class FreeCamera {
       target.set(-2,-1.3,0)
       this.eye.set(5,2.1,14)
     }else if(spot===4){
-      if(h.k===90){
+      if(h.k===90 && !h.tagil){
         this.eye.set(-9.45,.35,0)
         target.set(top,h.inrun(top)-.83,0)
       }else{
@@ -295,7 +302,7 @@ export class World {
     else if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
     else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
     else followCamera(this.camera,j,mode,width/height)
-    this.scene.fog.density=j.h.retro?(overview?.0025:.0041):.00095
+    this.scene.fog.density=j.h.tagil?(overview?.00155:.0029):j.h.retro?(overview?.0025:.0041):.00095
     this.sky.position.copy(this.camera.position)
     if(overview instanceof FreeCamera){
       this.camera.getWorldDirection(this.sun.target.position).multiplyScalar(14).add(this.camera.position)

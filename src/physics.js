@@ -1,3 +1,4 @@
+import {tagilProfile} from './tagilProfile.js'
 export const hills = [10, 20, 30, 50, 70, 90]
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const step = 1 / 120
@@ -11,10 +12,12 @@ const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
 
 // Coordinates in metres, with the origin on the lip. Both profiles have continuous tangents.
 export class Hill {
-  constructor(k) {
+  constructor(k,city="almet") {
+    this.city=city
+    this.tagil=city==="tagil"
     this.k = k
     this.pushWindow=pushWindow
-    this.retro = k > 50
+    this.retro = !this.tagil && k > 50
     this.length = k===10 ? 10.4 : k * .55 + 1.4
     // K20 and K30 use different inruns but share a continuous landing slope.
     this.landingScale = k===20 || k===30 ? 25 : k
@@ -26,10 +29,16 @@ export class Hill {
     this.width = 3.2 + k * .083
     this.transition = this.landingScale * .46
     this.pitch = k===10 ? .225 : .44 + k * .001
+    if(this.tagil)Object.assign(this,tagilProfile(k))
     // Integrate along the landing slope so the red line is K metres down the hill.
     this.metres = [0]
     for (let i = 1; i <= 20 * (k * 1.8 + 50); i++) {
       this.metres.push(this.metres[i-1] + Math.hypot(1, this.grade((i-.5)/20)) / 20)
+    }
+    if(this.tagil){
+      // Anchor painted distances to the surveyed K point on the fitted profile.
+      const arc=this.distance(this.n)
+      this.metres=this.metres.map(m=>m+(k-arc)*clamp(m/arc))
     }
   }
   inrun(x) {
@@ -57,6 +66,7 @@ export class Hill {
   }
   distance(x) {
     const i = Math.floor(Math.max(x,0)*20)
+    if(this.tagil && i+1<this.metres.length)return this.metres[i]+(20*x-i)*(this.metres[i+1]-this.metres[i])
     return (this.metres[i] ?? this.metres.at(-1)) + (20*x-i)/20 * Math.hypot(1,this.grade(x))
   }
   atDistance(m) {
