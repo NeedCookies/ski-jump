@@ -119,7 +119,13 @@ export class Jump {
   get edging() { return this.plough*(.72+.28*clamp(this.speed/27)) }
   get optimal() { return .30+.045*this.wind+.11*this.gust }
   get error() { return this.pitch - this.optimal }
-  get efficiency() { return Math.exp(-5.8*this.error**2 - 4.5*this.balance**2) }
+  get efficiency() {
+    // Small corrections inside the HUD band cost little. Sustained errors
+    // outside it increase drag and reduce lift together.
+    const pitch=Math.abs(this.error), bank=Math.abs(this.balance)
+    const loss=1.15*pitch**2+1.1*bank**2+12*Math.max(0,pitch-.15)**2+8*Math.max(0,bank-.19)**2
+    return Math.exp(-loss)
+  }
   get untilLand() {
     // Relative closing speed and remaining height give a short-range landing cue.
     const v = this.vy - this.h.grade(this.x)*this.vx
@@ -201,7 +207,7 @@ export class Jump {
     const forward=v+(.46-.14*smooth((v-14)/6))*this.quality
     // Keep a shallow downhill path at high speed instead of cancelling
     // all vertical velocity. The impulse still ends at release.
-    const impulse=(-forward*Math.tan(table)+.055-.55*smooth((v-12)/9))*this.quality
+    const impulse=(-forward*Math.tan(table)+.05-1.60*smooth((v-10)/12))*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
     this.releaseDrive=(left.extension+right.extension)*.5
@@ -267,8 +273,9 @@ export class Jump {
       const area=(.74+.26*opening+opening*(this.spread-1)*.24)*Math.exp(-3.2*(angle-.39)**2)
       // At high speed build lift progressively as the skis open and
       // the trajectory descends. Avoid floating above the knoll.
-      const glide=smooth((relative-14)/9)*this.quality*form
-      const liftScale=1-.14*this.quality+glide*(.30*smooth(-path/.52)-.16)
+      const speedFactor=smooth((this.vx-20)/5)
+      const glide=smooth((this.air-.14)/.55)*smooth((-path-.12)/.43)
+      const liftScale=1-.14*this.quality+form*(.317-.042*speedFactor-(.015-.005*speedFactor)*this.wind)*glide
       const lift = liftScale*(.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
       const drag = (.0078 - .0055*form + .008*flare + .0007*(area-1)) * v
       this.vx += (-dx*drag - dy*lift)*dt

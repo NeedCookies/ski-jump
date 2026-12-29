@@ -307,6 +307,8 @@ test('Учебные трамплины вписаны в один склон с
 test('При более крутом снижении взгляд опускается на два градуса без смещения головы',()=>{
   const j=takeoff(50)
   while(j.air<.85){j.steer(j.optimal-j.target,0);j.tick()}
+  // Keep the synthetic 40° descent outside the landing blend.
+  j.clearance=6
   const sample=degrees=>{
     j.vy=-j.vx*Math.tan(degrees*Math.PI/180)
     athlete.pose(j)
@@ -448,7 +450,7 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
   const {early,late,cue,drive}=new Hill(k).pushWindow
   assert.ok(early-late>=.35 && cue>early)
   const clean=takeoff(k)
-  assert.ok(clean.vy>-.55 && clean.vy<.06)
+  assert.ok(clean.vy> -1.55 && clean.vy<.06)
   assert.ok(takeoff(k,1.2,1,0).vy<0)
   for(let i=0;i<=36;i++){
     const lead=late+(early-late)*i/36
@@ -638,7 +640,7 @@ test('На К-50 прыгун привстаёт с лавки, а в толчк
 test('На К-90 плавная тяга мыши на себя продлевает полёт после пологого отрыва',()=>{
   function jump(pull){
     const j=takeoff(90)
-    assert.ok(j.vy>-.55 && j.vy<-.4)
+    assert.ok(j.vy> -1.55 && j.vy< -1.4)
     j.pointer(0,(j.optimal-j.target)/.006)
     let peak=0
     while(j.phase==='air'){
@@ -646,7 +648,7 @@ test('На К-90 плавная тяга мыши на себя продлева
       peak=Math.max(peak,j.clearance)
       j.tick()
     }
-    assert.ok(peak<6.9)
+    assert.ok(peak<5.7)
     return j
   }
   const still=jump(false),active=jump(true)
@@ -743,4 +745,33 @@ test('На отрыве прогибаются только носки лыж, �
   const missed=takeoff(90,1.2,1,0)
   athlete.pose(missed)
   for(const leg of athlete.limbs)for(const mesh of leg.blades)assert.equal(mesh.morphTargetInfluences[0],0)
+})
+
+test('К-90 и К-120 — низкий выход и выигрыш в дальности по всей зелёной зоне',()=>{
+  for(const [city,k] of [['almet',90],['tagil',90],['tagil',120]]){
+    function fly(error){
+      const j=new Jump(new Hill(k,city),0)
+      j.start()
+      while(j.phase==='run'){
+        if(j.remaining<=.2){j.press('left');j.press('right')}
+        j.tick()
+      }
+      let peak=0
+      while(j.phase==='air'){
+        j.steer(j.optimal+error-j.target,0)
+        if(j.untilLand<.3)j.press('left')
+        peak=Math.max(peak,j.clearance)
+        j.tick()
+      }
+      return {peak,distance:j.distance}
+    }
+    const center=fly(0)
+    assert.ok(center.peak<k*.06)
+    assert.ok(center.distance>k)
+    for(const side of [-1,1]){
+      const inside=fly(side*.16),outside=fly(side*.28)
+      assert.ok(inside.distance>=center.distance*.92)
+      assert.ok(inside.distance>outside.distance+k*.12)
+    }
+  }
 })
