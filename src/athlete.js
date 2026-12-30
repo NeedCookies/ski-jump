@@ -118,7 +118,7 @@ export class Athlete extends T.Group {
       const blades=bone(s<0?'SkiL':'SkiR').children.filter(m=>m.isSkinnedMesh)
       blades.forEach(prepareSki)
       const upper=point(knee).sub(point(thigh)),lower=point(foot).sub(point(knee))
-      return {s,thigh,knee,foot,ski,blades,arm:joint('UpperArm'),elbow:joint('Forearm'),hand:joint('Hand'),
+      return {s,thigh,knee,foot,ski,blades,arm:joint('UpperArm'),armRest:joint('UpperArm').position.clone(),elbow:joint('Forearm'),hand:joint('Hand'),
         upper,lower,a:upper.length(),b:lower.length(),toe:point(ski).sub(point(foot)),
         thighRest:orientation(thigh),shinRest:orientation(knee),
         footRest:orientation(foot),skiRest:orientation(ski)}
@@ -356,6 +356,7 @@ export class Athlete extends T.Group {
     this.position.set(0,0,0)
     this.rotation.set(0,0,0)
     this.sample(p)
+    for(const leg of this.limbs)leg.arm.position.copy(leg.armRest)
     for(const leg of this.limbs){
       const flex=skiFlex(j,leg.s<0?'left':'right')
       for(const blade of leg.blades)blade.morphTargetInfluences[0]=flex
@@ -380,6 +381,10 @@ export class Athlete extends T.Group {
       const glide=V(mix(end.x,.16,.76),mix(end.y,.72,.72),0)
       const progress=smooth((p.frame-releaseFrame)/(flightFrame-releaseFrame))
       offset=start.lerp(glide,progress).sub(point(this.body).applyAxisAngle(Z,p.pitch))
+    }
+    if(p.shoulderLift){
+      const lift=V(0,p.shoulderLift,0).applyAxisAngle(Z,-p.pitch)
+      for(const {arm} of this.limbs)move(arm,point(arm).add(lift))
     }
     if(p.landing)this.land(j,p)
     this.helmet.visible=this.suit.visible=!firstPerson

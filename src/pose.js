@@ -118,6 +118,8 @@ export function posture(j) {
   // Open the chest with the legs and carry the lift into the glide.
   // Cancel the clip's second opening at sample 20.
   const stroke=clamp(frame/releaseFrame)
+  // Use the actual leg drive, not the airborne continuation of the clip.
+  const shoulderLift=.025*smooth((push-6)/6.8)*(1-smooth(t/.32))
   const shoulders=.073*smooth(stroke)*(1-smooth((frame-releaseFrame)/15))
   const chest=7*Math.PI/180*smooth((stroke-.42)/.58)*(1-smooth((frame-releaseFrame)/20))
   const hinge=settle+shoulders+chest-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
@@ -132,6 +134,6 @@ export function posture(j) {
   const rightSweep=sweep(variant>=7?lag:0)
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,fall,telemark,flex,
+  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,shoulderLift,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,fall,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,forwardLean,close,extraLoad,wobble,drift,slip}
 }

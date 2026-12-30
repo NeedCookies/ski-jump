@@ -587,7 +587,9 @@ test('Локти сгибаются в середине разгибания н�
           }
         }
         if(j.phase==='air'){
-          const axis=shoulder.sub(point(athlete.body))
+          const socket=leg.arm.parent.localToWorld(leg.armRest.clone())
+          assert.ok(Math.abs(shoulder.y-socket.y-.025)<.001)
+          const axis=socket.sub(point(athlete.body))
           const incline=Math.atan2(axis.y,axis.x)-j.skiAngle
           assert.ok(incline>.58 && incline<.63)
           assert.ok(bend<1)
@@ -597,6 +599,30 @@ test('Локти сгибаются в середине разгибания н�
     }
     assert.ok(peak>9)
   }
+})
+
+test('Плечи плавно опускаются независимо от корпуса и при перемотке повтора',()=>{
+  const j=takeoff(90,1.2,1,.42)
+  function lifts(frame){
+    athlete.pose(frame)
+    return athlete.limbs.map(({arm,armRest})=>{
+      const shift=point(arm).sub(arm.parent.localToWorld(armRest.clone()))
+      assert.ok(Math.hypot(shift.x,shift.z)<.001)
+      return shift.y
+    })
+  }
+  const release=Object.assign(Object.create(Jump.prototype),j)
+  const peak=lifts(j)
+  for(const height of peak)assert.ok(Math.abs(height-.025)<.001)
+  let previous=peak
+  while(j.air<.34){
+    j.tick()
+    const heights=lifts(j)
+    heights.forEach((value,i)=>assert.ok(value<=previous[i]+1e-6 && previous[i]-value<.0011))
+    previous=heights
+  }
+  for(const height of previous)assert.ok(Math.abs(height)<1e-6)
+  assert.deepEqual(lifts(release),peak)
 })
 
 test('После отрыва носки лыж поднимаются, а корпус продолжает ложиться вперёд без второго толчка',()=>{
