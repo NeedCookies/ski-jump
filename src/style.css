@@ -180,3 +180,11 @@ input[type=range]{width:40%}
   #overview {min-height:44px}
   .dashboard {bottom:max(2vh,env(safe-area-inset-bottom))}
 }
+
+.startGate,.conditions {display:flex;align-items:center;gap:6px;white-space:nowrap}
+#startGate {pointer-events:auto;max-width:none;padding:5px;font-weight:700}
+@media(max-width:780px){
+  #hud header {align-items:flex-start}
+  .hill {flex-wrap:wrap;width:fit-content;max-width:calc(100% - 150px);justify-content:space-between}
+  .conditions {flex-basis:100%}
+}

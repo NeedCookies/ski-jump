@@ -78,6 +78,8 @@ const cities=[
   {id:'tagil',name:'Нижний Тагил',region:'Гора Долгая · СК «Аист»',hills:tagilHills}
 ]
 let venue
+// Keep the original numeric keys for existing Tagil selections.
+const gateKey=(city,k)=>city==='tagil'?k:'almet-'+k
 const hillKey=(city,k)=>city==='tagil'?'tagil-'+k:k
 $('cities').innerHTML=cities.map(city=>city.hills?
   `<button data-city="${city.id}">${city.name}</button>`:
@@ -121,22 +123,26 @@ function chooseCity(id,k){
 function select(k) {
   settings.selected = k
   settings.choices[venue.id]=k
-  const h=new Hill(k,venue.id,settings.gates[k])
-  $('gateChoice').hidden=!h.gate
-  if(h.gate){
-    $('gate').innerHTML=Array.from({length:h.gates},(_,i)=>
-      '<option value="'+(i+1)+'">'+(i+1)+' / '+h.gates+'</option>').join('')
-    $('gate').value=String(h.gate)
-  }
+  const h=new Hill(k,venue.id,settings.gates[gateKey(venue.id,k)])
+  $('gate').innerHTML=Array.from({length:h.gates},(_,i)=>
+    '<option value="'+(i+1)+'">'+(i+1)+' / '+h.gates+'</option>').join('')
+  $('gate').value=String(h.gate)
   const best=settings.records[hillKey(venue.id,k)]
   $('best').textContent='Личный рекорд на К-'+k+' · '+(best?decimal(best.distance)+' м':'—')
   for (const card of $('cards').children) card.setAttribute('aria-pressed', Number(card.dataset.k)===k)
   updateWind()
   save()
 }
-$('gate').onchange=()=>{
-  settings.gates[settings.selected]=Number($('gate').value)
+function saveGate(){
+  settings.gates[gateKey(venue.id,settings.selected)]=Number($('gate').value)
   save()
+}
+$('gate').onchange=saveGate
+$('startGate').onchange=()=>{
+  if(jump?.phase!=='ready' || replay || busy)return
+  $('gate').value=$('startGate').value
+  saveGate()
+  play()
 }
 chooseCity(settings.city,settings.selected)
 
@@ -332,7 +338,7 @@ async function play(restored=null) {
       view=await World.create($('scene'),jumperUrl)
     }
     const k=restored?.k??settings.selected
-    const h=new Hill(k,venue.id,restored?.gate??settings.gates[k])
+    const h=new Hill(k,venue.id,restored?.gate??settings.gates[gateKey(venue.id,k)])
     if(view.h?.k !== h.k || view.h.city!==h.city || view.h.gate!==h.gate) view.build(h)
     resetReplay()
     if(restored){
@@ -349,7 +355,12 @@ async function play(restored=null) {
     $('finish').hidden=true
     $('menu').hidden=true
     $('game').hidden=false
-    $('hill').textContent='К-'+h.k+(h.gate?' · №'+h.gate:'')
+    $('hill').textContent='К-'+h.k
+    $('startGate').innerHTML=$('gate').innerHTML
+    $('startGate').value=String(h.gate)
+    $('activeGate').textContent=h.gate+' / '+h.gates
+    $('startGate').hidden=jump.phase!=='ready'
+    $('activeGate').hidden=jump.phase==='ready'
     $('cameraName').hidden=true
     keys.clear()
     close()
@@ -429,6 +440,8 @@ function press(side) {
   if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
   if(jump.phase==='ready') {
     overview=false
+    $('startGate').hidden=true
+    $('activeGate').hidden=false
     jump.start()
     if(!jump.h.tagil)countStart(jump.h.k)
     // Each run opens a new game view, even on a retry at the same hill.
@@ -548,7 +561,7 @@ canvas.ontouchend=canvas.ontouchcancel=e=>{
   if(contacts.length)contacts=fingers(e)
 }
 document.onkeydown=e=>{
-  if (dialog.open || !jump) return
+  if (dialog.open || !jump || e.target.closest('#startGate')) return
   if(!$('finish').hidden){
     if(e.repeat)return
     if(e.code==='Escape')return menu()

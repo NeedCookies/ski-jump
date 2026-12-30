@@ -588,3 +588,22 @@ test('На контруклоне нет разделителя, за К-10 ст
   for(const dx of [7,26])assert.ok(top(apron.x+dx,cabinZ)>3.6)
   for(const dx of [13.3,16.5,19.7])assert.ok(top(apron.x+dx,cabinZ)<=.601)
 })
+
+test('На каждом трамплине более высокая лавка даёт больше скорости у стола',()=>{
+  for(const [city,sizes] of [['almet',hills],['tagil',[40,60,90,120]]]){
+    for(const k of sizes){
+      let last=0
+      const {gates}=new Hill(k,city)
+      assert.ok(gates>=3)
+      for(let gate=1;gate<=gates;gate++){
+        const h=new Hill(k,city,gate),j=new Jump(h,0)
+        assert.equal(h.gate,gate)
+        assert.equal(j.y,h.inrun(j.x))
+        j.start()
+        while(j.phase==='run')j.tick()
+        assert.ok(j.vx>last,city+' K'+k+' №'+gate)
+        last=j.vx
+      }
+    }
+  }
+})

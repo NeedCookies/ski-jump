@@ -30,6 +30,15 @@ export class Hill {
     this.transition = this.landingScale * .46
     this.pitch = k===10 ? .225 : .44 + k * .001
     if(this.tagil)Object.assign(this,tagilProfile(k,gate))
+    else {
+      this.gates=this.retro?10:3
+      this.gateSpacing=this.retro?1/Math.hypot(1,this.runGrade(-this.length)):.8
+      const original=k===50?1:this.gates
+      this.gate=Number.isInteger(gate)&&gate>=1&&gate<=this.gates?gate:original
+      // Moving the start bar must leave the curve and the deck in place.
+      this.startX=-this.length+(original-this.gate)*this.gateSpacing
+    }
+    if(this.tagil)this.startX=-this.length
     // Integrate along the landing slope so the red line is K metres down the hill.
     this.metres = [0]
     for (let i = 1; i <= 20 * (k * 1.8 + 50); i++) {
@@ -87,7 +96,7 @@ export class Jump {
     this.bottomTime = this.brakeTime = this.stopped = this.hardness = this.crossing = 0
     this.highLanding = 0
     this.phase = 'ready'
-    this.x = -hill.length
+    this.x = hill.startX
     this.y = hill.inrun(this.x)
     this.time = this.speed = this.vx = this.vy = this.air = this.runout = 0
     this.pitchRate = this.impact = this.balance = this.pitch = this.target = this.quality = this.average = 0

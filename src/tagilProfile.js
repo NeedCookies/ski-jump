@@ -17,11 +17,10 @@ export function tagilProfile(k,requestedGate){
   // Number the platforms uphill, from the lowest one. The seat sits
   // behind the binding origin used for the inrun simulation.
   const gateSpacing=k>=90?.56:.51
-  const gate=k<90?null:Number.isInteger(requestedGate) && requestedGate>=1 && requestedGate<=gates?
-    requestedGate:(k===120?6:8)
+  const gate=Number.isInteger(requestedGate) && requestedGate>=1 && requestedGate<=gates?
+    requestedGate:({40:10,60:6,90:8,120:6})[k]
   const seatOffset=.33
-  const length=gate?fullLength-(gates-gate)*gateSpacing-seatOffset:
-    fullLength-(k===40?4.2:9)*Math.cos(top)
+  const length=fullLength-(gates-gate)*gateSpacing-seatOffset
   const glideSpeed=k===120?23.9:k===90?20.9:null
   const angle=d=>Math.asin(Math.sin(lip)+(d-flat)/r)
   const startRise=t*Math.sin(lip)

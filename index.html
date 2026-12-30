@@ -41,7 +41,7 @@
       </section>
       <div class="launch">
         <div class="best"><span data-icon="cup"></span><span id="best"></span></div>
-        <label id="gateChoice" hidden>Лавка <select id="gate" title="Нумерация снизу вверх"></select></label>
+        <label id="gateChoice">Лавка <select id="gate" title="Нумерация снизу вверх"></select></label>
         <button data-do="play" class="primary"><span data-icon="play"></span>Начать прыжок</button>
       </div>
     </div>
@@ -50,7 +50,11 @@
     <canvas id="scene" aria-label="Лыжный трамплин"></canvas>
     <div id="hud">
       <header>
-        <div class="panel hill"><strong id="hill"></strong><i></i><span data-icon="wind"></span><span class="wind"></span></div>
+        <div class="panel hill">
+          <strong id="hill"></strong>
+          <label class="startGate">Лавка <select id="startGate" aria-label="Стартовая лавка"></select><b id="activeGate" hidden></b></label>
+          <span class="conditions"><span data-icon="wind"></span><span class="wind"></span></span>
+        </div>
         <nav>
           <button data-do="camera" class="round" data-icon="camera" title="Сменить камеру (F1)"></button>
           <button data-do="retry" class="round" data-icon="retry" title="Заново (R)"></button>

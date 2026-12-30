@@ -6,9 +6,7 @@ const oak=0xaa7147, plank=0x946241, tread=0x79523c
 export const runHalfWidth=h=>h.k===90?1.45:1.21
 export const aisle=1.33
 const terrace=1.84, apron=.31
-const positions=10
-const spacing=h=>1/Math.hypot(1,h.runGrade(-h.length))
-export const fittingEnd=h=>-h.length+(positions-.5)*spacing(h)
+export const fittingEnd=h=>-h.length+(h.gates-.5)*h.gateSpacing
 const mix=(a,b,t)=>a+(b-a)*t
 
 function platform(b,a,c,left,right,y){
@@ -66,10 +64,10 @@ function snowEdge(group,h,w,bays){
 }
 
 function fittingArea(b,tube,group,h,w,depth){
-  const top=-h.length,bay=spacing(h),end=fittingEnd(h)
+  const top=-h.length,bay=h.gateSpacing,end=fittingEnd(h)
   const inside=-w-apron,outside=inside-terrace,left=outside-aisle
   const bays=[]
-  for(let i=0;i<positions;i++){
+  for(let i=0;i<h.gates;i++){
     const x=top+i*bay,a=Math.max(top,x-bay/2),c=x+bay/2,y=h.inrun(x)
     const drop=y-h.inrun(x+bay)
     bays.push([a,c,y,drop])
@@ -175,8 +173,8 @@ export function startDeck(b,tube,group,h,w,depth){
       guard(b,tube,[top-.48,y,z],[top,y,z])
     }else guard(b,tube,[rear,y,z],[top,y,z])
   }
-  for(const s of [-1,1])b.box(steel,top-.33,y+.25,s*(w-.12),.09,.55,.095)
-  b.box(oak,top-.33,y+.53,0,.235,.103,2*w)
+  for(const s of [-1,1])b.box(steel,h.startX-.33,h.inrun(h.startX)+.25,s*(w-.12),.09,.55,.095)
+  b.box(oak,h.startX-.33,h.inrun(h.startX)+.53,0,.235,.103,2*w)
   for(const a of [rear+.2,top-2.1,top-.2]){
     // Outriggers supporting the wider side deck. Keep the stairwell clear.
     const edge=large && a>top-5.28?-w-aisle:-w+.2

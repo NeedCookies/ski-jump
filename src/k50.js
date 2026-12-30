@@ -45,6 +45,7 @@ export function start50(b,group,h){
     bench.position.set(seatX,level+.53,0).add(b.offset)
     bench.castShadow=bench.receiveShadow=true
     bench.userData.gate=index
+    bench.visible=index>=h.gate-1
     group.add(bench)
     for(const s of signs){
       b.box(dark,seatX,level+.24,s*.86,.10,.51,.106)

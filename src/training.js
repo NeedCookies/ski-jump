@@ -27,11 +27,11 @@ export function smallHill(b,h,number) {
   b.box(tin,.034,-.012,0,.085,.048,1.65)
   for(const s of [-1,1]) b.box(timber,.022,-.29,s*.81,.095,.62,.086)
   // Start bar and the numbered blocks on the right of the tracks.
-  const by=y(top)
-  b.box(timber,top-.36,by+.55,0,.22,.102,1.94)
-  for(const s of [-1,1]) b.box(aged,top-.36,by+.24,s*.93,.104,.68,.097)
+  const by=y(h.startX)
+  b.box(timber,h.startX-.36,by+.55,0,.22,.102,1.94)
+  for(const s of [-1,1]) b.box(aged,h.startX-.36,by+.24,s*.93,.104,.68,.097)
   for(let i=0;i<3;i++) {
-    const x=top+.32+(2-i)*.8, level=y(x)
+    const x=top+.32+(h.gates-1-i)*h.gateSpacing, level=y(x)
     b.box(timber,x,level+.13,.93,.108,.54,.097)
     b.box(blue,x,level+.335,.95,.10,.215,.51)
     number(String(i+1),x+.067,level+.335,.95)
@@ -88,10 +88,10 @@ export function snowTrack(b,h){
     }
   }
   for(const s of [-1,1]){
-    b.box(tin,top-.33,y(top)+.2,s*.84,.085,.74,.088)
-    b.box(tin,top-.33,y(top)+.46,s*.84,.32,.067,.145)
+    b.box(tin,h.startX-.33,y(h.startX)+.2,s*.84,.085,.74,.088)
+    b.box(tin,h.startX-.33,y(h.startX)+.46,s*.84,.32,.067,.145)
   }
-  b.box(0x926c4a,top-.33,y(top)+.54,0,.2,.11,1.89)
+  b.box(0x926c4a,h.startX-.33,y(h.startX)+.54,0,.2,.11,1.89)
   if(long){
     for(let i=0;i<7;i++)b.box(i%2?aged:timber,top-.15*i,y(top)+.01,1.47,.146,.1,1.1)
     for(const s of [-1,1])b.box(timber,top-.6,y(top)+.57,s*1.07,.088,1.72,.088)
