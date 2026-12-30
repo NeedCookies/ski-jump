@@ -878,3 +878,14 @@ test('Позже отпущенная кнопка приподнимает то
     for(const key of ['distance','style','quality','balance','x','y','air','speed'])assert.equal(j[key],other[key])
   }
 })
+
+test('После касания плечи ещё немного идут вперёд и возвращаются вместе с подъёмом',()=>{
+  const j=land(takeoff(90))
+  function angle(time){
+    while(j.runout<time)j.tick()
+    return torsoAngle(j)
+  }
+  const contact=angle(0),knees=angle(.085),lean=angle(.14),rise=angle(.32)
+  assert.ok(contact-knees>.06 && knees-lean>.01)
+  assert.ok(lean<rise && rise<angle(.58))
+})

@@ -35,6 +35,10 @@ export function posture(j) {
   const compression=j.runout<peak
     ? 1-(1-j.runout/peak)**2
     : 1-smooth((j.runout-peak)/recoveryTime)
+  // Shoulders keep moving forward briefly after the knees absorb the impact.
+  const chestPeak=peak+.055
+  const forwardLean=(.075+.024*j.hardness+.018*high)*smooth(j.runout/chestPeak)
+    *(1-smooth((j.runout-chestPeak)/recoveryTime))
   const extraLoad=high*compression
   const flex=compression*(.59+.38*j.hardness)+.42*extraLoad
 
@@ -92,5 +96,5 @@ export function posture(j) {
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
   return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
-    plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble,drift,slip}
+    plough,edging,pressure,crossing,arms,recovery,forwardLean,close,extraLoad,wobble,drift,slip}
 }
