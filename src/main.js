@@ -202,7 +202,7 @@ function help() {
     <p><b>Лавка.</b> До старта нажмите Ctrl + ↑ для перехода выше или Ctrl + ↓ для перехода ниже. На телефоне коснитесь номера лавки вверху слева. Лавки нумеруются снизу вверх. Чем выше старт, тем больше скорость и жёстче может быть приземление.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. В Нижнем Тагиле и на ретротрамплинах Альметьевска вращайте вид левой кнопкой мыши и меняйте масштаб колёсиком. Кнопка вверху переключает общий вид и вид эстакады.</p>
-    <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
+    <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. На последнем кадре пробел запускает повтор сначала. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
     <p><b>Свободная камера.</b> До старта или в повторе нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость камеры, Shift + колесо — угол обзора. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну. Камера работает и на паузе повтора.</p>
     <p><b>Панорама учебного комплекса.</b> В свободной камере нажмите 6 для вида налево со своего старта, 7 для вида на Майдан со склона, 8 для вида сверху. Клавиши 9 и 0 переносят на К-50, откуда можно посмотреть назад и влево или разглядеть город вблизи.</p>
     <p>R — заново · Esc — пауза</p>
@@ -292,7 +292,7 @@ function replayGuide(){
     'Пробел — пауза · F1 — камера · Esc — к результату'
   const button=$('toggleReplay')
   button.innerHTML=icon(replay.paused?'play':'pause')
-  button.title=replay.paused?'Продолжить (пробел)':'Пауза (пробел)'
+  button.title=replay.ended?'Смотреть сначала (пробел)':replay.paused?'Продолжить (пробел)':'Пауза (пробел)'
   button.setAttribute('aria-label',button.title)
 }
 function toggleReplay(){
@@ -303,9 +303,15 @@ function toggleReplay(){
 $('rate').oninput=e=>{
   if(!replay)return
   replay.speed(e.target.valueAsNumber,performance.now())
+  replayGuide()
   $('rateValue').textContent=String(replay.rate).replace('.',',')+'×'
 }
-$('seek').oninput=e=>replay?.seek(e.target.valueAsNumber,performance.now())
+$('seek').oninput=e=>{
+  if(!replay)return
+  const ended=replay.ended
+  replay.seek(e.target.valueAsNumber,performance.now())
+  if(ended!==replay.ended)replayGuide()
+}
 function replayJump() {
   if($('finishActions').hidden || !historyFrames.length)return
   // After landing the remaining runout is automatic. Record its tail even
@@ -335,7 +341,12 @@ function finishReplay(){
 }
 function pause() {
   contacts=[]
-  if(replay)return finishReplay()
+  if(replay){
+    replay.paused=true
+    windSound(0)
+    replayGuide()
+    return
+  }
   if(!jump || dialog.open || jump.phase==='result') return
   modal('Пауза',button('close','Продолжить',true)+button('retry','Заново')+button('help','Управление')+button('settings','Настройки')+button('menu','В главное меню'))
 }
@@ -470,7 +481,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 function press(side,mouse=false) {
   if(!jump || dialog.open) return
   if(overview.free)return
-  if(replay)return finishReplay()
+  if(replay)return
   if(!$('finish').hidden)return play()
   advance(performance.now())
   if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
@@ -755,18 +766,17 @@ function frame(now) {
   cancelAnimationFrame(request)
   if(!jump) return
   if(replay) {
+    const ended=replay.ended
     const dt=replay.advance(now)
+    if(!ended && replay.ended)replayGuide()
     if(overview.free)overview.move(keys,dt)
     const snapshot=replay.snapshot
-    if(!snapshot)finishReplay()
-    else {
-      view.draw(snapshot,replay.camera,overview,replay.camera===orbitMode?orbit:null)
-      $('seek').value=replay.time
-      $('elapsed').textContent=decimal(replay.time)+' / '+decimal(replay.duration)
-      $('speed').textContent=Math.round(snapshot.speed*3.6)
-      $('distance').textContent=decimal(snapshot.distance)
-      if(settings.sound)windSound(replay.paused?0:snapshot.speed,snapshot.phase==='air')
-    }
+    view.draw(snapshot,replay.camera,overview,replay.camera===orbitMode?orbit:null)
+    $('seek').value=replay.time
+    $('elapsed').textContent=decimal(replay.time)+' / '+decimal(replay.duration)
+    $('speed').textContent=Math.round(snapshot.speed*3.6)
+    $('distance').textContent=decimal(snapshot.distance)
+    if(settings.sound)windSound(replay.paused?0:snapshot.speed,snapshot.phase==='air')
   } else if (!dialog.open && $('finish').hidden) {
     const j=jump
     if(overview.free)overview.move(keys,(now-last)/1000)
