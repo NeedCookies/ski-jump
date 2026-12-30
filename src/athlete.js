@@ -271,16 +271,18 @@ export class Athlete extends T.Group {
     // rotations would sweep the skis backwards through the snow.
     const feet=this.limbs.map(leg=>{
       const front=leg.s===j.frontFoot
-      const x=(front?.22:-.49)*telemark
-      const slip=front?0:p.wobble
+      // Let the leading binding move out first, then bring the heel up.
+      const stride=telemark*(1+(front?.52:-.22)*(1-telemark))
+      const x=(front?.22:-.49)*stride+(front?0:.026*p.drift)
+      const slip=front?0:p.slip
       // The trailing foot opens first. Pull the tails back in as the
       // pressure on the edges falls, keeping the tips apart.
       const wedge=edging*(1+(front?-1:1)*.34*(1-plough))
-      const z=leg.s*(.145-.017*telemark+.23*wedge+.018*slip)
-      const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-.037*slip))
-      const heel=turn(Z,front?0:-T.MathUtils.degToRad(54)*telemark)
+      const z=leg.s*(.145-.017*telemark+.23*wedge+.036*slip)
+      const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-(front?0:.036*p.wobble)))
+      const heel=turn(Z,front?0:-T.MathUtils.degToRad(54)*stride)
       const pin=V(.199,.032,0).applyQuaternion(yaw).add(V(x,0,z))
-      const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing)
+      const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing+(front?.16:-.16)*telemark*(1-landing))
       const boot=orientation(leg.foot).multiply(leg.footRest.clone().invert()).slerp(yaw.multiply(heel),landing)
       const ankle=point(leg.ski).lerp(pin,landing).sub(leg.toe.clone().applyQuaternion(boot))
       return {leg,ankle,boot,blade,front,pin}
@@ -298,6 +300,15 @@ export class Athlete extends T.Group {
       const angle=mix(Math.atan2(start.y,start.x),Math.atan2(end.y,end.x),landing)
       const radius=mix(Math.hypot(start.x,start.y),Math.hypot(end.x,end.y),landing*landing)
       centre.set(ankle.x+radius*Math.cos(angle),ankle.y+radius*Math.sin(angle),0)
+    }
+    // While the feet separate, let the rear boot follow the arc of the
+    // leading leg instead of pulling the trailing knee straight again.
+    if(telemark && landing<1){
+      const lead=feet.find(f=>f.front).ankle
+      const rear=feet.find(f=>!f.front).ankle
+      const length=Math.hypot(centre.x-rear.x,centre.y-rear.y)
+      const limit=Math.hypot(centre.x-lead.x,centre.y-lead.y)
+      if(length>limit)rear.lerp(V(centre.x,centre.y,rear.z),1-limit/length)
     }
     for(const {leg,ankle} of feet){
       const reach=Math.sqrt((leg.a+leg.b-.0001)**2-(leg.s*.098-ankle.z)**2)
@@ -355,6 +366,9 @@ export class Athlete extends T.Group {
     this.position.set(j.x,j.y+.015,0)
     if(offset)this.position.addScaledVector(offset,1-p.landing)
     if(j.phase==='air'){
+      // Rotating the legs around the bindings would lift the hips a
+      // second time. Let the skis drop instead, within the available gap.
+      this.position.y-=1.2*p.landing*(1-p.landing)*smooth(j.clearance/.85)
       const tail=this.position.x-.96*Math.cos(p.ski)
       // Fade the last bit of tail support as the ski clears the lip.
       // Dropping it in a single frame makes an early jump snap down.

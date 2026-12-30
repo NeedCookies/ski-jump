@@ -15,23 +15,32 @@ export function posture(j) {
   const slope=Math.atan(j.h.grade(j.x)), table=Math.atan(j.h.runGrade(j.x))
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
-  const prepare=j.preparation
   const stand=smooth((j.bottomTime-.055)/.39)
   const plough=j.plough
   const edging=j.edging,pressure=plough*smooth(j.speed/24)
-  // Start closing the V before rising. A click can open the body earlier,
-  // but even on a missed click both skis must match the slope at contact.
-  const close=1-smooth((toContact-.08)/.40)
-  const arms=1-smooth((toContact-.035)/.39)*(1-.65*smooth(prepare/.32))
-  const landing=1-smooth(toContact/.36)*(1-.68*smooth(prepare/.43))
-  const split=smooth(prepare/.18)*smooth((.26-toContact)/.24)
+  // Re-estimate the approach each frame. A late click joins the automatic
+  // flare already in progress, without restarting it or rushing the split.
+  const elapsed=j.landing===null?0:t-j.landing+(j.telemark?j.runout:0)
+  const approach=elapsed/Math.max(.22,elapsed+Math.max(0,toContact))
+  const close=1-smooth((toContact-.08)/.40)*(1-smooth(approach*1.35))
+  const arms=1-smooth((toContact-.035)/.39)*(1-smooth(approach*1.12))
+  const split=smooth(approach)
+  const landing=Math.max(1-smooth(toContact/.36),split)
   const telemark=split*(out&&!j.telemark?1-smooth(j.runout/.24):1-stand)
   const high=j.telemark?j.highLanding:0
+  // Load quickly and release more slowly, with no pause at maximum flex.
   const peak=.13+.028*high-.015*j.hardness
-  const compression=smooth(j.runout/peak)*(1-smooth((j.runout-peak)/(.35+.10*high)))
+  const u=j.runout/peak
+  const compression=u*u*Math.exp(2*(1-u))*(1-smooth((j.runout-.46)/.24))
   const extraLoad=high*compression
   const flex=compression*(.59+.38*j.hardness)+.42*extraLoad
-  const wobble=extraLoad*(1-smooth((j.runout-peak)/.17))
+
+  // The same attempt must trace the same arc when seeking through a replay.
+  const seed=(j.motionSeed??0)%1
+  const arc=clamp((.02-toContact)/(.42+.1*seed))
+  const slip=j.highLanding*telemark*clamp(1.5-2*seed)*Math.sin(Math.PI*arc)**2
+  const wobble=slip*Math.cos(Math.PI*(arc-.30))
+  const drift=slip*Math.sin(Math.PI*(arc-.30))
   const recovery=j.unstable?Math.sin(Math.PI*clamp(j.runout/.56)):0
   const crossing=j.crossing*smooth(j.runout/.14)*(1-smooth((j.runout-.15)/.20))
   const left=j.leg(j.left).extension,right=j.leg(j.right).extension
@@ -80,5 +89,5 @@ export function posture(j) {
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
   return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
-    plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble}
+    plough,edging,pressure,crossing,arms,recovery,close,extraLoad,wobble,drift,slip}
 }

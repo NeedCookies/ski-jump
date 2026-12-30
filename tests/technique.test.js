@@ -775,3 +775,46 @@ test('К-90 и К-120 — низкий выход и выигрыш в даль�
     }
   }
 })
+
+test('При раннем нажатии разножка начинается в воздухе и завершается к касанию',()=>{
+  for(const side of ['left','right'])for(const city of ['almet','tagil']){
+    const j=new Jump(new Hill(city==='tagil'?120:90,city),1.2,1)
+    j.start()
+    while(j.phase==='run'){
+      if(j.remaining<=.16 && j.left===null){j.press('left');j.press('right')}
+      j.tick()
+    }
+    let previous=0,mid
+    while(j.phase==='air'){
+      j.steer(j.optimal-j.target,0)
+      if(j.untilLand<.60)j.press(side)
+      if(j.landing!==null){
+        athlete.pose(j)
+        const front=athlete.limbs.find(l=>l.s===j.frontFoot)
+        const rear=athlete.limbs.find(l=>l.s!==j.frontFoot)
+        const stride=point(front.ski).x-point(rear.ski).x
+        assert.ok(Math.abs(stride-previous)<.026)
+        if(j.untilLand<.21 && !mid)mid=stride
+        previous=stride
+      }
+      j.tick()
+    }
+    assert.ok(mid>.28 && mid<.52)
+    assert.ok(previous>.55 && j.telemark)
+  }
+})
+
+test('Отклонение задней лыжи меняется от прыжка к прыжку и повторяется при перемотке',()=>{
+  const j=land(takeoff(90),'left',.55)
+  while(j.runout<.16)j.tick()
+  function rear(seed){
+    j.motionSeed=seed
+    athlete.pose(j)
+    return point(athlete.limbs.find(l=>l.s!==j.frontFoot).ski)
+  }
+  const arc=rear(13.1),clean=rear(13.9)
+  assert.ok(arc.z-clean.z>.02)
+  assert.ok(arc.distanceTo(rear(13.1))<1e-6)
+  while(j.runout<.55)j.tick()
+  assert.ok(rear(13.1).distanceTo(rear(13.9))<1e-6)
+})
