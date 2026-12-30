@@ -7,6 +7,7 @@ export const smooth = t => clamp(t)**2*(3-2*clamp(t))
 // Seconds to the lip. The HUD, audio cue and leg drive use the same window.
 // The impulse peaks before the last 1/60 s of extension. The knees
 // finish opening in the air when there is still table left under the skis.
+const extend=t=>-.063+1.063*clamp((t-.032)/.15)**1.39
 const stroke=.20
 const pushWindow={early:.44,late:.08,cue:.5,drive:stroke-1/60}
 // Approximate counter-slope from the club footage. Ease into the climb
@@ -220,11 +221,23 @@ export class Jump {
     const lead=elapsed+(this.phase==='run'?Math.max(0,this.remaining):(this.releaseRemaining??0)-this.air)
     const duration=clamp(lead,late,stroke)
     const age=.16*elapsed/duration
-    // At first the jumper loads the knees. Most of the travel is
-    // concentrated in the last tenth of a second before release.
-    const extension=age<.032 ? -.063*smooth(age/.032) :
-      (-.063+1.063*clamp((age-.032)/.15)**1.39)*(1-smooth((age-.245)/.19))
-    const peak=Math.min(.158,.16*drive/duration)
+    // On large hills reserve about three metres for visible extension
+    // plus the first two, nearly stationary frames of the tuck.
+    const release=.16*Math.min(1,drive/duration)
+    let extension
+    if(this.h.k>=70 && age<release){
+      const span=this.speed*Math.min(duration,drive)
+      const preload=clamp(1-3.8/Math.max(.01,span),.04,.24)
+      const phase=age/release
+      const u=clamp((phase-preload)/(1-preload))
+      const dip=.063*preload/.24
+      // Ease out of the dip, retaining the original pose at release.
+      const rise=1.055*u*u/(u+.055)
+      extension=-dip*smooth(phase/preload)+(extend(release)+dip)*rise
+    }else{
+      extension=age<.032 ? -.063*smooth(age/.032) : extend(age)*(1-smooth((age-.245)/.19))
+    }
+    const peak=Math.min(.158,release)
     const power=clamp((age-.032)/(peak-.032))**1.35*Math.exp(-(Math.max(0,age-.21)**2)/.009)
     return {extension,power}
   }

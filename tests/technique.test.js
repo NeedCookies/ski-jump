@@ -519,8 +519,12 @@ test('Клик в начале зелёной зоны сразу загружа
     while(j.remaining>j.h.pushWindow.early)j.tick()
     j.press('left')
     j.press('right')
-    for(let i=0;i<4;i++)j.tick()
-    assert.ok(posture(j).load>0)
+    let loaded=false
+    for(let i=0;i<4;i++){
+      j.tick()
+      loaded ||= posture(j).load>0
+    }
+    assert.ok(loaded)
     while(j.time-j.left<.12)j.tick()
     assert.ok(posture(j).frame>6)
     while(j.phase==='run')j.tick()
@@ -532,6 +536,28 @@ test('Клик в начале зелёной зоны сразу загружа
       j.tick()
     }
     assert.ok(j.vy<0)
+  }
+})
+
+test('На больших трамплинах заметное разгибание занимает около трёх метров',()=>{
+  for(const [city,k] of [['almet',70],['almet',90],['tagil',90],['tagil',120]]){
+    for(const lead of [.18,.32]){
+      const j=new Jump(new Hill(k,city))
+      j.start()
+      while(j.remaining>lead)j.tick()
+      j.press('left')
+      j.press('right')
+      let metres=0,previous=0
+      while(j.phase==='run'){
+        const {x,y}=j
+        j.tick()
+        // Interpolate where the clip passes frame 2 between physics ticks.
+        const frame=posture(j).frame
+        if(frame>2)metres+=Math.hypot(j.x-x,j.y-y)*(previous>=2?1:(frame-2)/(frame-previous))
+        previous=frame
+      }
+      assert.ok(metres>2.55 && metres<3.25,city+' К'+k+' '+metres)
+    }
   }
 })
 
