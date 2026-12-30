@@ -101,6 +101,8 @@ export class Jump {
     this.mouseTravel=this.wristShake=0
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.brakeTime = this.stopped = this.hardness = this.crossing = 0
+    this.landingLoad = 0
+    this.fallen = false
     this.lowLanding = this.highLanding = 0
     this.phase = 'ready'
     this.x = hill.startX
@@ -126,7 +128,9 @@ export class Jump {
     const base=this.h.k===10 ? .228 : .267
     return base*this.spread*(.81+.22*this.quality+.09*this.support)
   }
+  get canRestart() { return this.phase==='result' || (this.phase==='out' && (this.fallen ? this.runout>=.65 : this.bottomTime>0)) }
   get plough() {
+    if(this.fallen)return 0
     // On the counter-slope the jumper has already stood up by the time
     // the snow levels out. A fast entry needs longer to open the tails.
     const opening=smooth(Math.min(this.brakeTime,this.bottomTime-.48)/(.40+.011*this.speed))
@@ -335,12 +339,14 @@ export class Jump {
         this.speed=(this.vx+m*this.vy)/norm
         this.distance = Math.round(h.distance(this.x)*2)/2
         const lead = this.landing === null ? 0 : this.air-this.landing
-        // A loss of balance invalidates a record. The athlete can still
-        // absorb it on parallel skis and ride out the whole transition.
-        this.unstable = Math.abs(this.balance) > .50 || Math.abs(this.error) > .77 || (lead<.04 && this.impact>7.6)
-        // press() already limits early input. Absorb a high approach
-        // in the split instead of snapping back onto parallel feet.
-        this.telemark = !this.unstable && lead >= .07
+        // Compare normal impact energy with the stance's absorption budget.
+        // On flatter snow more of the descent goes into the impact.
+        const split=lead>=.07
+        const limit=(split?9.8:11.6)*(1-.16*clamp(Math.abs(this.balance)))
+        this.landingLoad=(this.impact/limit)**2
+        this.fallen=this.landingLoad>1
+        this.unstable=this.fallen || Math.abs(this.balance)>.50 || Math.abs(this.error)>.77
+        this.telemark=!this.unstable && split
         // A controlled low approach is intentional. Keep the late penalty
         // for an off-balance touchdown, not for extending a clean flight.
         const control=1-smooth((Math.max(Math.abs(this.balance),Math.abs(this.error))-.08)/.19)
@@ -356,7 +362,7 @@ export class Jump {
       const m=h.grade(this.x)
       if (this.x>=h.bottomX) this.bottomTime+=dt
       if (this.x>=h.brakeX) this.brakeTime+=dt
-      const brake=.32+g*.66*this.edging
+      const brake=.32+g*(this.fallen ? .85*smooth(this.runout/.34) : .66*this.edging)
       this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))
       this.x += this.speed*dt / Math.hypot(1,h.grade(this.x))
       this.y = h.ground(this.x)

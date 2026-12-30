@@ -262,7 +262,7 @@ function result() {
   const j=jump
   keys.clear()
   windSound(0)
-  const landing=j.unstable?'Потеря равновесия':j.crossing>.68?'Скрещивание лыж':j.telemark?'Телемарк':'На две лыжи'
+  const landing=j.fallen?'Падение · нагрузка '+Math.round(j.landingLoad*100)+'%':j.unstable?'Потеря равновесия':j.crossing>.68?'Скрещивание лыж':j.telemark?'Телемарк':'На две лыжи'
   $('finishStatus').textContent=j.record?'Личный рекорд · '+landing:landing
   $('finishDistance').textContent=decimal(j.distance)
   $('finishStats').textContent='Толчок '+Math.round(j.quality*100)+'%  ·  Полёт '+Math.round(j.average*100)+'%  ·  Стиль '+decimal(j.style)+' / 20'
@@ -484,7 +484,7 @@ function press(side,mouse=false) {
   if(replay)return
   if(!$('finish').hidden)return play()
   advance(performance.now())
-  if(jump.phase==='result' || (jump.phase==='out' && jump.bottomTime>0))return play()
+  if(jump.canRestart)return play()
   if(jump.phase==='ready') {
     overview=false
     $('startGate').hidden=true
@@ -682,7 +682,7 @@ document.onkeyup=e=>keys.delete(e.code)
 
 function feedback() {
   const j=jump
-  $('finishActions').hidden=!(j.phase==='result'||(j.phase==='out' && (j.plough>0 || j.stopped>0)))
+  $('finishActions').hidden=!(j.phase==='result'||(j.phase==='out' && (j.plough>0 || j.stopped>0 || (j.fallen && j.canRestart))))
   const flying=Boolean(overview.free)
   const survey=Boolean(overview && (j.h.retro||j.h.tagil)) || flying
   $('angleTouch').hidden=!touchScreen || j.phase!=='ready' || Boolean(overview)
@@ -746,9 +746,9 @@ function feedback() {
       }
       break
     default:
-      title=j.unstable && j.runout<.65?'Потеря равновесия':j.stopped?'Остановка':j.plough>.03?'Торможение плугом':
+      title=j.fallen?'Падение · перегрузка':j.unstable && j.runout<.65?'Потеря равновесия':j.stopped?'Остановка':j.plough>.03?'Торможение плугом':
         j.bottomTime>0?'Выкат':j.crossing>.68 && j.runout<.46?'Жёсткая посадка':j.telemark?'Телемарк!':'На две лыжи'
-      hint=decimal(j.distance)+' м'+(j.bottomTime>0?touchScreen?' · Коснитесь для возврата':' · Щелчок или пробел — на старт':'')
+      hint=decimal(j.distance)+' м'+(j.canRestart?touchScreen?' · Коснитесь для возврата':' · Щелчок или пробел — на старт':'')
   }
   $('cue').textContent=title
   $('cue').style.color=good?'#73f8b8':'white'

@@ -964,3 +964,36 @@ test('После схода с лавки прыгун может чуть пр�
   assert.equal(settle.speed,direct.speed)
   assert.deepEqual(settle,sample(.31))
 })
+
+test('К120 — на выполаживании растёт подсед, на две лыжи можно сесть дальше',()=>{
+  function attempt(gate,lead){
+    const j=new Jump(new Hill(120,'tagil',gate),0,1)
+    j.start()
+    while(j.phase==='run'){
+      if(j.remaining<=.2 && j.left===null){ j.press('left'); j.press('right') }
+      j.tick()
+    }
+    return land(j,'left',lead)
+  }
+  const normal=attempt(6,.17),deep=attempt(22,.17)
+  const split=attempt(32,.17),parallel=attempt(32,0)
+  assert.ok(normal.telemark && deep.telemark)
+  assert.ok(normal.landingLoad<deep.landingLoad && deep.landingLoad<1)
+  assert.ok(split.fallen && split.unstable && split.landingLoad>1)
+  assert.ok(!parallel.fallen && !parallel.unstable && !parallel.telemark)
+  for(const j of [normal,deep,split])while(j.runout<.08)j.tick()
+  assert.equal(posture(normal).flex,0)
+  assert.ok(posture(deep).flex>.4 && posture(split).flex>posture(deep).flex)
+  while(split.runout<.55)split.tick()
+  athlete.pose(split)
+  assert.ok(point(athlete.body).y-athlete.position.y<.5)
+  assert.ok(!split.canRestart)
+  while(split.phase==='out'){
+    assert.ok(split.time<25)
+    assert.equal(split.plough,0)
+    if(split.runout>.7)assert.ok(split.canRestart)
+    split.tick()
+  }
+  assert.equal(split.speed,0)
+  assert.equal(posture(split).fall,1)
+})

@@ -34,7 +34,8 @@ export function posture(j) {
   const slope=Math.atan(j.h.grade(j.x)), table=Math.atan(j.h.runGrade(j.x))
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
-  const stand=smooth((j.bottomTime-.055)/.39)
+  const fall=j.fallen?smooth((j.runout-.09)/.40):0
+  const stand=j.fallen?0:smooth((j.bottomTime-.055)/.39)
   const plough=j.plough
   const edging=j.edging,pressure=plough*smooth(j.speed/24)
   // Re-estimate the approach each frame. A late click joins the automatic
@@ -53,16 +54,17 @@ export function posture(j) {
   // motion quickly, then extend over a much longer interval.
   const peak=.095-.018*j.hardness-.008*high
   const recoveryTime=.42+.14*high+.035*j.hardness
-  const absorption=j.telemark?1-low:1
+  const stress=smooth(((j.landingLoad??0)-.72)/.28)
+  const absorption=j.telemark?Math.max(1-low,stress):1
   const compression=absorption*(j.runout<peak
     ? 1-(1-j.runout/peak)**2
-    : 1-smooth((j.runout-peak)/recoveryTime))
+    : j.fallen?1:1-smooth((j.runout-peak)/recoveryTime))
   // Shoulders keep moving forward briefly after the knees absorb the impact.
   const chestPeak=peak+.055
-  const forwardLean=absorption*(.075+.024*j.hardness+.018*high)*smooth(j.runout/chestPeak)
+  const forwardLean=absorption*(.075+.10*stress+.024*j.hardness+.018*high)*smooth(j.runout/chestPeak)
     *(1-smooth((j.runout-chestPeak)/recoveryTime))
   const extraLoad=high*compression
-  const flex=compression*(.59+.38*j.hardness)+.42*extraLoad
+  const flex=compression*(.59+.38*j.hardness+.67*stress)+.42*extraLoad
 
   // The same attempt must trace the same arc when seeking through a replay.
   const seed=(j.motionSeed??0)%1
@@ -70,7 +72,7 @@ export function posture(j) {
   const slip=j.highLanding*telemark*clamp(1.5-2*seed)*Math.sin(Math.PI*arc)**2
   const wobble=slip*Math.cos(Math.PI*(arc-.30))
   const drift=slip*Math.sin(Math.PI*(arc-.30))
-  const recovery=j.unstable?Math.sin(Math.PI*clamp(j.runout/.56)):0
+  const recovery=j.unstable&&!j.fallen?Math.sin(Math.PI*clamp(j.runout/.56)):0
   const crossing=j.crossing*smooth(j.runout/.14)*(1-smooth((j.runout-.15)/.20))
   const left=j.leg(j.left).extension,right=j.leg(j.right).extension
   const drive=running ? (left+right)*.5 : j.releaseDrive
@@ -125,6 +127,6 @@ export function posture(j) {
   const rightSweep=sweep(variant>=7?lag:0)
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
+  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,fall,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,forwardLean,close,extraLoad,wobble,drift,slip}
 }
