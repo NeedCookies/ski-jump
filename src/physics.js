@@ -101,7 +101,7 @@ export class Jump {
     this.mouseTravel=this.wristShake=0
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.brakeTime = this.stopped = this.hardness = this.crossing = 0
-    this.highLanding = 0
+    this.lowLanding = this.highLanding = 0
     this.phase = 'ready'
     this.x = hill.startX
     this.y = hill.inrun(this.x)
@@ -184,6 +184,8 @@ export class Jump {
       this.landing=this.air
       // Height relative to this hill's approach speed. A click close to
       // the snow should not add load even on a very slow approach.
+      // Remember the approach at input, before clearance falls to zero.
+      this.lowLanding=1-smooth((this.untilLand-.20)/.065)*smooth((this.clearance-.55)/.35)
       this.highLanding=smooth((this.untilLand-.27)/.16)*smooth(this.clearance/1.2)
       this.frontFoot=side==='left'?-1:1
     }
@@ -339,11 +341,12 @@ export class Jump {
         // press() already limits early input. Absorb a high approach
         // in the split instead of snapping back onto parallel feet.
         this.telemark = !this.unstable && lead >= .07
-        // Combine the normal impact speed with how much time the legs had
-        // to absorb it. A hard, unbalanced touchdown can pull the tips across.
+        // A controlled low approach is intentional. Keep the late penalty
+        // for an off-balance touchdown, not for extending a clean flight.
+        const control=1-smooth((Math.max(Math.abs(this.balance),Math.abs(this.error))-.08)/.19)
         const late=1-smooth((lead-.045)/.17)
         this.hardness=clamp(.47*(this.impact-2.6)/5+.67*late+.46*Math.abs(this.balance))
-        this.crossing=!this.telemark ? 0 : smooth((this.hardness-.62)/.28)
+        this.crossing=!this.telemark ? 0 : smooth((this.hardness-.62)/.28)*(1-control*this.lowLanding)
         const landingScore=this.unstable ? 0 : (this.telemark ? 7 : 3)-1.5*this.crossing
         this.style=Math.round(10*(5*this.quality+8*this.average+landingScore))/10
         this.phase = 'out'

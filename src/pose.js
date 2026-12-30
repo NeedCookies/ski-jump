@@ -40,7 +40,9 @@ export function posture(j) {
   // Re-estimate the approach each frame. A late click joins the automatic
   // flare already in progress, without restarting it or rushing the split.
   const elapsed=j.landing===null?0:t-j.landing+(j.telemark?j.runout:0)
-  const approach=elapsed/Math.max(.22,elapsed+Math.max(0,toContact))
+  // Finish a low split on the snow instead of rushing it before contact.
+  const low=j.lowLanding??0
+  const approach=elapsed/Math.max(.22+.09*low,elapsed+Math.max(0,toContact))
   const close=1-smooth((toContact-.08)/.40)*(1-smooth(approach*1.35))
   const arms=1-smooth((toContact-.035)/.39)*(1-smooth(approach*1.12))
   const split=smooth(approach)
@@ -51,12 +53,13 @@ export function posture(j) {
   // motion quickly, then extend over a much longer interval.
   const peak=.095-.018*j.hardness-.008*high
   const recoveryTime=.42+.14*high+.035*j.hardness
-  const compression=j.runout<peak
+  const absorption=j.telemark?1-low:1
+  const compression=absorption*(j.runout<peak
     ? 1-(1-j.runout/peak)**2
-    : 1-smooth((j.runout-peak)/recoveryTime)
+    : 1-smooth((j.runout-peak)/recoveryTime))
   // Shoulders keep moving forward briefly after the knees absorb the impact.
   const chestPeak=peak+.055
-  const forwardLean=(.075+.024*j.hardness+.018*high)*smooth(j.runout/chestPeak)
+  const forwardLean=absorption*(.075+.024*j.hardness+.018*high)*smooth(j.runout/chestPeak)
     *(1-smooth((j.runout-chestPeak)/recoveryTime))
   const extraLoad=high*compression
   const flex=compression*(.59+.38*j.hardness)+.42*extraLoad

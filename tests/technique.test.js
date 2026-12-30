@@ -61,7 +61,13 @@ test('Слабый толчок и попутный ветер увеличив�
 
 test('Ведущая нога зависит от кнопки. Поздняя жёсткая посадка сводит носки',()=>{
   const clean=land(takeoff(50),'left')
-  const hard=land(takeoff(50),'right',.08)
+  const hard=takeoff(50)
+  while(hard.untilLand>=.08){
+    hard.steer(hard.optimal-hard.target,0)
+    hard.tick()
+  }
+  hard.balance=.36
+  land(hard,'right',.08)
   assert.equal(clean.frontFoot,-1)
   assert.equal(hard.frontFoot,1)
   for(let i=0;i<18;i++) {clean.tick();hard.tick()}
@@ -246,6 +252,29 @@ test('Лыжи сходятся до касания, корпус поднима
     }
     assert.ok(started && previous.width<.30)
     assert.ok(Math.abs(torsoAngle(j)-previous.torso)<.01)
+  }
+})
+
+test('Низкий ровный заход завершается плавной разножкой без подседа и скрещивания',()=>{
+  for(const k of hills)for(const side of ['left','right'])for(const lead of [.08,.17]){
+    const j=land(takeoff(k),side,lead)
+    assert.ok(j.telemark && j.crossing===0)
+    const front=athlete.limbs.find(l=>l.s===j.frontFoot)
+    let split=posture(j).telemark
+    assert.ok(split>0 && split<.8)
+    athlete.pose(j)
+    const knee=kneeAngle(front)
+    while(j.runout<.27){
+      j.tick()
+      const p=posture(j)
+      assert.equal(p.flex,0)
+      assert.equal(p.forwardLean,0)
+      assert.ok(p.telemark>=split && p.telemark-split<.042)
+      split=p.telemark
+      athlete.pose(j)
+      assert.ok(kneeAngle(front)>knee-.04)
+    }
+    assert.equal(split,1)
   }
 })
 
