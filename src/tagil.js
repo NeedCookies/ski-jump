@@ -147,6 +147,25 @@ function tower(b,x,low,top,w,stairs,levels=Math.max(1,Math.ceil((top-low)/3.2)))
   }
 }
 
+// Level passage from the first fitting step to the back of the start cabin.
+function cabinWalk(b,back,start,y,outer){
+  const end=start-.28,mid=(back+end)/2
+  // Leave the last stair flight in the tower open beside the passage.
+  const notch=back+3.9
+  for(const [x,u,inner] of [[back,notch,-3.18],[notch,end,-2.62]]){
+    b.box(white,(x+u)/2,y-.105,(outer+inner)/2,u-x,.2,inner-outer)
+    b.box(steel,(x+u)/2,y-.29,outer+.14,u-x,.2,.16)
+  }
+  for(const r of [.49,.98]){
+    b.box(white,mid,y+r,outer,end-back,.065,.065)
+    b.box(white,back,y+r,(outer-2.3)/2,.065,.065,-2.3-outer)
+  }
+  const spans=Math.ceil((end-back)/1.45)
+  for(let i=0;i<=spans;i++)
+    b.box(white,mix(back,end,i/spans),y+.48,outer,.065,1.04,.065)
+  b.box(white,back,y+.48,-2.35,.065,1.04,.065)
+}
+
 function inrun(b,group,lane,label){
   const {h,floor}=lane,large=h.k>=90,start=-h.fullLength,y=h.inrun(start),w=h.track/2
   const depth=x=>large?.65+2.35*smooth((-x/h.fullLength-.22)/.3):.58
@@ -172,8 +191,9 @@ function inrun(b,group,lane,label){
       b.box(glass,front-1.45,y+1.73,sign*2.32,2.34,1.22,.06)
       b.box(white,front-1.45,y+1.73,sign*2.37,.09,1.24,.06)
     }
+    cabinWalk(b,center-length/2,start,y,-w-3)
+    b.box(white,(start+front)/2,y+.53,2.52,start-front,1.08,.14)
     for(const s of sides){
-      b.box(white,(start+front)/2,y+.53,s*2.52,start-front,1.08,.14)
       b.beam(steel,start-7,y-.42,start+1,under(start+1),s*1.44,.27)
     }
     const a=start+h.fullLength*.205,foot=floor(a)-.45
@@ -204,11 +224,20 @@ function inrun(b,group,lane,label){
     b.rail(steel,a,under(a),-1.54,u,under(u),1.54,.12)
   }
   // Twin ice grooves, raised white curbs, steel walks and railings.
+  const spacing=large?.56:.51
+  const last=start+(h.gates-1)*spacing
+  const edge=last+.28
   const steps=Math.ceil(-start/.31)
+  let railStart
   for(let i=0;i<steps;i++){
-    const a=start*(1-i/steps),u=start*(1-(i+1)/steps),mid=(a+u)/2
+    const a=start*(1-i/steps),u=start*(1-(i+1)/steps)
     const Y=h.inrun(a)
-    for(const s of sides)b.box(steel,mid,h.inrun(mid)-.09,s*(w+.52),u-a+.01,.13,1.02)
+    for(const s of sides){
+      const from=large && s<0?Math.max(a,edge):a
+      if(from>=u)continue
+      const center=(from+u)/2
+      b.box(steel,center,h.inrun(center)-.09,s*(w+.52),u-from+.01,.13,1.02)
+    }
     if(i%4)continue
     const end=Math.min(0,a-4*start/steps),E=h.inrun(end)
     b.beam(ice,a,Y-.095,end,E-.095,0,.19,h.track)
@@ -219,21 +248,41 @@ function inrun(b,group,lane,label){
       const z=s*(w+1)
       b.beam(white,a,Y+.115,end,E+.115,w*s,.24,.11)
       b.beam(trim,a,Y+.235,end,E+.235,w*s,.035,.115)
-      if(s===-1 && a<start+h.gates*(large?.56:.51))continue
+      if(s===-1 && a<start+h.gates*spacing)continue
+      if(s===-1)railStart??=a
       b.box(white,a,Y+.44,z,.055,1.02,.055)
       for(const r of [.44,.94])b.beam(white,a,Y+r,end,E+r,z,.056)
     }
   }
   const gate=-h.length
-  const last=start+(h.gates-1)*(large?.56:.51)
+  const beamDrop=large?.48:.32
   for(const z of [-w-1.24,-w-2.85])
-    b.beam(steel,start,y-.32,last,h.inrun(last)-.32,z,.32,.18)
+    b.beam(steel,start,y-beamDrop,last,h.inrun(last)-beamDrop,z,.32,.18)
   for(let i=0;i<h.gates;i++){
-    const a=start+i*(large?.56:.51),v=h.inrun(a)
+    const a=start+i*spacing,v=h.inrun(a)
+    if(large){
+      // A vertical riser spans the full width between adjacent treads.
+      const below=i===h.gates-1?h.inrun(edge)-.34:h.inrun(a+spacing)
+      b.box(steel,a+.25,(v+below)/2-.06,-w-1.55,.06,v-below+.1,2.94)
+    }
     b.box(white,a,v-.1,-w-1.55,.56,.19,2.94)
     b.box(trim,a,v+.1,w-.068,.09,.19,.04)
     b.box(white,a,v+.48,-w-3,.06,1.04,.06)
-    b.beam(white,a,v+.98,a+.56,h.inrun(a+.56)+.98,-w-3,.065)
+    if(!large)b.beam(white,a,v+.98,a+.56,h.inrun(a+.56)+.98,-w-3,.065)
+    else for(const r of [.49,.98]){
+      const next=i===h.gates-1?edge:a+spacing
+      b.beam(white,a,v+r,next,h.inrun(Math.min(next,last))+r,-w-3,.065)
+    }
+  }
+  if(large){
+    const v=h.inrun(last)
+    // Guard the exposed end, leaving the metre-wide descent alongside the track.
+    for(const z of [-w-3,-w-2,-w-1])b.box(white,edge,v+.48,z,.065,1.04,.065)
+    for(const r of [.49,.98]){
+      b.box(white,edge,v+r,-w-2,.065,.065,2.06)
+      b.beam(white,edge,v+r,railStart,h.inrun(railStart)+r-.04,-w-1,.06)
+    }
+    for(const r of [.49,.98])b.box(white,start-.14,y+r,-w-3,.28,.065,.065)
   }
   for(const s of sides)b.box(shadow,gate-.33,h.inrun(gate)+.35,s*(w-.14),.08,.43,.09)
   b.box(0xb16b39,gate-.33,h.inrun(gate)+.53,0,.235,.103,2*w)

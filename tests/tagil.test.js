@@ -119,11 +119,7 @@ test('К-40 и К-60 — после метража остаются только
 
 test('Судейская К-90 стоит вне линии кресел, из обоих окон видны стол и склон',t=>{
   const h=new Hill(90,'tagil')
-  const previous=globalThis.document
-  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
-  globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
-  const scene=course(h)
-  scene.updateMatrixWorld(true)
+  const scene=buildScene(t,h)
   const {judges90:j,origin}=scene.userData.site
   const chairEdge=14.9-1.92/2
   assert.ok(chairEdge-(j.z+j.width/2+.12)>.6)
@@ -136,5 +132,34 @@ test('Судейская К-90 стоит вне линии кресел, из �
       const ray=new Raycaster(window,delta.clone().normalize(),0,delta.length()-.05)
       assert.equal(ray.intersectObject(scene).length,0)
     }
+  }
+})
+
+function buildScene(t,h){
+  const previous=globalThis.document
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+  globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
+  const scene=course(h)
+  scene.updateMatrixWorld(true)
+  return scene
+}
+
+test('К-90 и К-120 — закрытые ступени, проход до домика и перила только над обрывом',t=>{
+  const scene=buildScene(t,new Hill(120,'tagil'))
+  for(const {h} of scene.userData.site.lanes.slice(2)){
+    const section=scene.getObjectByName('Аист К-'+h.k)
+    function hit(x,y,z,dx,dy,range){
+      const origin=section.localToWorld(new Vector3(x,y,z))
+      return new Raycaster(origin,new Vector3(dx,dy,0),0,range).intersectObject(section).length>0
+    }
+    const start=-h.fullLength,w=h.track/2
+    for(let i=0;i<h.gates-1;i++){
+      const x=start+i*.56
+      assert.ok(hit(x+.42,h.inrun(x)-.29,-w-2,-1,0,.2))
+    }
+    const last=start+(h.gates-1)*.56
+    assert.ok(hit(last,h.inrun(last)+.98,-w-1.5,1,0,.4))
+    assert.ok(!hit(last,h.inrun(last)+.98,-w-.5,1,0,.4))
+    for(let d=.4;d<10.55;d+=.3)assert.ok(hit(start-d,h.inrun(start)+.1,-w-2.4,0,-1,.16))
   }
 })
