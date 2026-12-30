@@ -166,6 +166,41 @@ function cabinWalk(b,back,start,y,outer){
   b.box(white,back,y+.48,-2.35,.065,1.04,.065)
 }
 
+// Four corner posts on the fitting steps. Keep the entire roof outside
+// the track, following the incline so the clearance stays near three metres.
+function fittingCanopy(b,group,h,start,last){
+  const inner=-h.track/2-.17,outer=inner-2.74
+  const roof=x=>h.inrun(x)+3
+  const posts=new T.InstancedMesh(new T.CylinderGeometry(.047,.047,3,10),
+    new T.MeshLambertMaterial({color:steel}),4)
+  let index=0
+  for(const z of [outer,inner]){
+    for(const x of [start,last]){
+      posts.setMatrixAt(index++,new T.Matrix4().makeTranslation(x,roof(x)-1.5,z))
+      b.box(shadow,x,h.inrun(x)+.025,z,.16,.06,.16)
+    }
+    b.beam(steel,start,roof(start)-.10,last,roof(last)-.10,z,.09,.07)
+  }
+  posts.castShadow=posts.receiveShadow=true
+  group.add(posts)
+
+  // A little slack between crossbars gives the canvas a soft edge.
+  const bays=6,segments=6
+  const canvas=new T.PlaneGeometry(1,1,bays*segments,1)
+  const points=canvas.attributes.position
+  for(let i=0;i<=bays*segments;i++){
+    const x=mix(start,last,i/(bays*segments))
+    if(i%segments===0)b.box(steel,x,roof(x)-.02,(outer+inner)/2,.068,.11,inner-outer)
+    const y=roof(x)+.035-.065*Math.sin(Math.PI*(i%segments)/segments)
+    points.setXYZ(i,x,y,outer-.07)
+    points.setXYZ(i+bays*segments+1,x,y,inner+.07)
+  }
+  canvas.computeVertexNormals()
+  const fabric=new T.Mesh(canvas,new T.MeshLambertMaterial({color:0xe9dfc3,side:T.DoubleSide}))
+  fabric.castShadow=fabric.receiveShadow=true
+  group.add(fabric)
+}
+
 function inrun(b,group,lane,label){
   const {h,floor}=lane,large=h.k>=90,start=-h.fullLength,y=h.inrun(start),w=h.track/2
   const depth=x=>large?.65+2.35*smooth((-x/h.fullLength-.22)/.3):.58
@@ -275,6 +310,7 @@ function inrun(b,group,lane,label){
     }
   }
   if(large){
+    fittingCanopy(b,group,h,start,last)
     const v=h.inrun(last)
     // Guard the exposed end, leaving the metre-wide descent alongside the track.
     for(const z of [-w-3,-w-2,-w-1])b.box(white,edge,v+.48,z,.065,1.04,.065)

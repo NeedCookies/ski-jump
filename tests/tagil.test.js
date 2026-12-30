@@ -204,3 +204,22 @@ test('К-90 и К-120 — старт с каждой лавки, полёт в �
   assert.ok(fly(120,27,0).distance>140)
   assert.ok(fly(90,18,0).distance>100)
 })
+
+test('Навес стоит на четырёх трубах только над площадками К-90 и К-120',t=>{
+  const scene=buildScene(t,new Hill(90,'tagil'))
+  for(const {h} of scene.userData.site.lanes){
+    const section=scene.getObjectByName('Аист К-'+h.k)
+    const posts=section.children.find(m=>m.geometry?.type==='CylinderGeometry')
+    assert.equal(posts?.count??0,h.k>=90?4:0)
+    if(h.k<90)continue
+    for(let i=0;i<h.gates;i++){
+      const x=-h.fullLength+i*h.gateSpacing
+      const covered=z=>{
+        const origin=section.localToWorld(new Vector3(x,h.inrun(x)+2,z))
+        return new Raycaster(origin,new Vector3(0,1,0),.8,1.2).intersectObject(section).length>0
+      }
+      assert.ok(covered(-h.track/2-1.55))
+      for(const z of [0,-h.track/2+.05,h.track/2-.05])assert.ok(!covered(z),[h.k,i,z].join(' '))
+    }
+  }
+})
