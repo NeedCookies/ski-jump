@@ -52,7 +52,7 @@ export function tagilSite(selected){
   const [small,medium,normal,large]=lanes
   // Both inside boards end just past their final metre marks. Start the
   // shared surface in world coordinates once both rows of numbers are clear.
-  const endOfMarks=l=>l.x+l.h.atDistance(l.h.hs+6)+.35
+  const endOfMarks=l=>l.x+l.h.atDistance(l.h.lastMark)+.35
   const merge=Math.max(endOfMarks(small),endOfMarks(medium))
   for(const [lane,side] of [[small,-1],[medium,1]]){
     lane.innerSide=side
@@ -224,7 +224,7 @@ function inrun(b,group,lane,label){
     b.rail(steel,a,under(a),-1.54,u,under(u),1.54,.12)
   }
   // Twin ice grooves, raised white curbs, steel walks and railings.
-  const spacing=large?.56:.51
+  const spacing=h.gateSpacing
   const last=start+(h.gates-1)*spacing
   const edge=last+.28
   const steps=Math.ceil(-start/.31)
@@ -284,8 +284,8 @@ function inrun(b,group,lane,label){
     }
     for(const r of [.49,.98])b.box(white,start-.14,y+r,-w-3,.28,.065,.065)
   }
-  for(const s of sides)b.box(shadow,gate-.33,h.inrun(gate)+.35,s*(w-.14),.08,.43,.09)
-  b.box(0xb16b39,gate-.33,h.inrun(gate)+.53,0,.235,.103,2*w)
+  for(const s of sides)b.box(shadow,gate-h.seatOffset,h.inrun(gate)+.35,s*(w-.14),.08,.43,.09)
+  b.box(0xb16b39,gate-h.seatOffset,h.inrun(gate)+.53,0,.235,.103,2*w)
   // Close the end of the table down to the snow, including both stair edges.
   const depthAtLip=-floor(0)+.35
   b.box(white,-.14,-depthAtLip/2,0,.28,depthAtLip,h.track+2.1)
@@ -363,7 +363,7 @@ function markings(b,group,lane){
     const x=h.atDistance(m)
     b.box(col,x,h.ground(x)+.013,0,.17,.035,2*width(x),Math.atan(h.grade(x)))
   }
-  for(let m=10;m<h.hs+6;m+=5){
+  for(let m=10;m<h.lastMark;m+=5){
     const x=h.atDistance(m)
     for(const s of sides)b.box(0x737772,x,h.ground(x)+.012,s*(width(x)-.85),.11,.025,1.66)
   }

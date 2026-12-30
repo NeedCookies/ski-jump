@@ -163,3 +163,44 @@ test('К-90 и К-120 — закрытые ступени, проход до д�
     for(let d=.4;d<10.55;d+=.3)assert.ok(hit(start-d,h.inrun(start)+.1,-w-2.4,0,-1,.16))
   }
 })
+
+test('К-90 и К-120 — старт с каждой лавки, полёт в штиль и при ветре',()=>{
+  function fly(k,gate,wind,error=0){
+    const h=new Hill(k,'tagil',gate),j=new Jump(h,wind)
+    assert.equal(h.gate,gate)
+    assert.ok(Math.abs(h.fullLength-h.length-h.seatOffset-(h.gates-gate)*h.gateSpacing)<1e-8)
+    j.start()
+    while(j.phase==='run'){
+      if(j.remaining<=.2){j.press('left');j.press('right')}
+      j.tick()
+    }
+    const speed=j.speed*3.6
+    while(j.phase==='air'){
+      j.steer(j.optimal+error-j.target,0)
+      if(j.untilLand<.3)j.press('left')
+      j.tick()
+    }
+    assert.ok(j.distance<=h.lastMark && j.x<h.bottomX)
+    return {speed,distance:j.distance}
+  }
+  for(const k of [90,120]){
+    const {gates}=new Hill(k,'tagil')
+    let previous=0
+    for(let gate=1;gate<=gates;gate++){
+      const {speed}=fly(k,gate,0)
+      assert.ok(speed>previous)
+      previous=speed
+    }
+    for(const n of [1,6,12,gates]){
+      const clean=fly(k,n,0)
+      assert.ok(fly(k,n,-2.5).distance<clean.distance)
+      assert.ok(fly(k,n,2.5).distance>clean.distance)
+      assert.ok(clean.distance>fly(k,n,0,.28).distance+k*.12)
+    }
+  }
+  const eight=fly(120,8,0)
+  assert.ok(eight.speed>86 && eight.speed<89)
+  assert.ok(fly(120,5,0).distance>=125)
+  assert.ok(fly(120,27,0).distance>140)
+  assert.ok(fly(90,18,0).distance>100)
+})

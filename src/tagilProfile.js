@@ -9,12 +9,20 @@ const profiles={
 }
 export const tagilHills=Object.keys(profiles).map(Number)
 const rad=Math.PI/180
-export function tagilProfile(k){
+export function tagilProfile(k,requestedGate){
   const [hs,e,g,t,a,r,drop,n,height,b,total,track,w,u,gates]=profiles[k]
   const top=g*rad,lip=a*rad,straight=e-t-r*(top-lip)
   const flat=t*Math.cos(lip),end=flat+r*(Math.sin(top)-Math.sin(lip))
   const fullLength=end+straight*Math.cos(top)
-  const length=fullLength-({40:4.2,60:9,90:10.35,120:3.4})[k]*Math.cos(top)
+  // Number the platforms uphill, from the lowest one. The seat sits
+  // behind the binding origin used for the inrun simulation.
+  const gateSpacing=k>=90?.56:.51
+  const gate=k<90?null:Number.isInteger(requestedGate) && requestedGate>=1 && requestedGate<=gates?
+    requestedGate:(k===120?6:8)
+  const seatOffset=.33
+  const length=gate?fullLength-(gates-gate)*gateSpacing-seatOffset:
+    fullLength-(k===40?4.2:9)*Math.cos(top)
+  const glideSpeed=k===120?23.9:k===90?20.9:null
   const angle=d=>Math.asin(Math.sin(lip)+(d-flat)/r)
   const startRise=t*Math.sin(lip)
   const rise=startRise+r*(Math.cos(lip)-Math.cos(top))
@@ -43,6 +51,7 @@ export function tagilProfile(k){
     if(x>=transition)return -height+(n-x)*m
     return -drop-initial*x-.5*(m-initial)*x*x/transition
   }
-  return {hs,track,gates,n,total,length,fullLength,inrun,runGrade,grade,ground,transition,drop,
+  const lastMark=k>=90?k+30:hs+6
+  return {hs,lastMark,track,gates,gate,gateSpacing,seatOffset,glideSpeed,n,total,length,fullLength,inrun,runGrade,grade,ground,transition,drop,
     bottomX,flatX,brakeX:bottomX+18,width:w,finishWidth:u,landingScale:k}
 }

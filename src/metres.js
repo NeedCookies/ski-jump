@@ -21,7 +21,7 @@ export function numbers(group,slope,k){
   ctx.font='bold 70px sans-serif'
   ctx.textAlign='center'
   const pos=[],uv=[],indices=[]
-  for(const [i,{m,d}] of metreMarks(h,h.tagil?h.hs+6:h.retro?k+22:k===50?70:38).entries()){
+  for(const [i,{m,d}] of metreMarks(h,h.tagil?h.lastMark:h.retro?k+22:k===50?70:38).entries()){
     const col=i%8,row=Math.floor(i/8)
     ctx.fillStyle=slope.lanes.some(l=>l.h.k===m)?'#ac2e20':'#1c2328'
     ctx.fillText(String(m),col*128+64,row*128+69)

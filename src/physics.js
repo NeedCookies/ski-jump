@@ -12,7 +12,7 @@ const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
 
 // Coordinates in metres, with the origin on the lip. Both profiles have continuous tangents.
 export class Hill {
-  constructor(k,city="almet") {
+  constructor(k,city="almet",gate) {
     this.city=city
     this.tagil=city==="tagil"
     this.k = k
@@ -29,7 +29,7 @@ export class Hill {
     this.width = 3.2 + k * .083
     this.transition = this.landingScale * .46
     this.pitch = k===10 ? .225 : .44 + k * .001
-    if(this.tagil)Object.assign(this,tagilProfile(k))
+    if(this.tagil)Object.assign(this,tagilProfile(k,gate))
     // Integrate along the landing slope so the red line is K metres down the hill.
     this.metres = [0]
     for (let i = 1; i <= 20 * (k * 1.8 + 50); i++) {
@@ -210,6 +210,9 @@ export class Jump {
     const impulse=(-forward*Math.tan(table)+.05-1.60*smooth((v-10)/12))*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
+    // Above the reference launch speed, taper lift growth to keep the
+    // extra speed from a high gate from turning into a second climb.
+    this.liftFactor=this.h.glideSpeed?1/(1+.094*Math.max(0,v-this.h.glideSpeed)):1
     this.releaseDrive=(left.extension+right.extension)*.5
     this.pitchRate=2.7*this.quality-.82
     this.target=.12*this.quality-.09
@@ -227,7 +230,8 @@ export class Jump {
     if (this.phase === 'run') {
       const m = h.runGrade(this.x)
       const c = 1 / Math.hypot(1,m)
-      this.speed += (g*(-m-.025)*c - .0028*this.speed**2)*dt
+      const large=Boolean(h.glideSpeed)
+      this.speed += (g*(-m-(large?.012:.025))*c - (large?.0014:.0028)*this.speed**2)*dt
       this.x += this.speed*c*dt
       this.y = h.inrun(this.x)
       if (this.x >= 0 || (this.takeoffAt!==undefined && this.time+1e-9>=this.takeoffAt)) this.launch()
@@ -275,8 +279,10 @@ export class Jump {
       // the trajectory descends. Avoid floating above the knoll.
       const speedFactor=smooth((this.vx-20)/5)
       const glide=smooth((this.air-.14)/.55)*smooth((-path-.12)/.43)
-      const liftScale=1-.14*this.quality+form*(.317-.042*speedFactor-(.015-.005*speedFactor)*this.wind)*glide
-      const lift = liftScale*(.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
+      const windTrim=h.glideSpeed ? .007*this.liftFactor**6 : .015-.005*speedFactor
+      const liftScale=1-.14*this.quality+form*(.317-.042*speedFactor-windTrim*this.wind)*glide
+      const efficiency=h.glideSpeed?this.liftFactor*(1+.068*glide*form):1
+      const lift = efficiency*liftScale*(.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
       const drag = (.0078 - .0055*form + .008*flare + .0007*(area-1)) * v
       this.vx += (-dx*drag - dy*lift)*dt
       this.vy += (dx*lift - dy*drag - g)*dt
