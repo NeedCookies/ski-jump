@@ -836,3 +836,45 @@ test('Отклонение задней лыжи меняется от прыж�
   while(j.runout<.55)j.tick()
   assert.ok(rear(13.1).distanceTo(rear(13.9))<1e-6)
 })
+
+test('Позже отпущенная кнопка приподнимает только свою руку на выходе со стола',()=>{
+  function launch(delay,mouse=true){
+    const j=new Jump(new Hill(90))
+    j.start()
+    while(j.remaining>.16)j.tick()
+    j.press('left',mouse)
+    j.press('right',mouse)
+    const first=delay>0?'left':'right'
+    j.releaseMouse(first,100)
+    for(let i=0;i<Math.round(Math.abs(delay)*.12);i++)j.tick()
+    j.releaseMouse(first==='left'?'right':'left',100+Math.abs(delay))
+    while(j.phase==='run')j.tick()
+    return j
+  }
+  function hands(j){
+    while(j.air<.18)j.tick()
+    athlete.pose(j)
+    return athlete.limbs.map(l=>point(l.hand))
+  }
+  const clean=launch(0),base=hands(clean)
+  for(const j of [launch(5),launch(50,false)]){
+    hands(j).forEach((v,i)=>assert.ok(v.distanceTo(base[i])<1e-6))
+  }
+  for(const side of [-1,1]){
+    const j=launch(side*50),raised=hands(j)
+    const snapshot=Object.assign(Object.create(Jump.prototype),JSON.parse(JSON.stringify({...j,h:undefined})),{h:j.h})
+    const index=side<0?0:1
+    const delta=raised[index].clone().sub(base[index])
+    assert.ok(delta.y>.14 && side*delta.z>.1)
+    assert.ok(raised[1-index].distanceTo(base[1-index])<1e-6)
+    const other=launch(0)
+    while(j.air<.70)j.tick()
+    while(other.air<.70)other.tick()
+    const returned=hands(j)
+    hands(other).forEach((v,i)=>assert.ok(v.distanceTo(returned[i])<1e-6))
+    hands(snapshot).forEach((v,i)=>assert.ok(v.distanceTo(raised[i])<1e-6))
+    land(j)
+    land(other)
+    for(const key of ['distance','style','quality','balance','x','y','air','speed'])assert.equal(j[key],other[key])
+  }
+})

@@ -467,7 +467,7 @@ document.addEventListener('click',e=>{
 dialog.oncancel=e=>{e.preventDefault();close()}
 window.onblur=pause
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
-function press(side) {
+function press(side,mouse=false) {
   if(!jump || dialog.open) return
   if(overview.free)return
   if(replay)return finishReplay()
@@ -484,7 +484,7 @@ function press(side) {
     if(analytics) pageview({path:(jump.h.tagil?'/play/tagil/k':'/play/k')+jump.h.k})
   }
   else if(side==='both') { jump.press('left'); jump.press('right') }
-  else jump.press(side)
+  else jump.press(side,mouse)
 }
 const canvas=$('scene')
 canvas.oncontextmenu=e=>e.preventDefault()
@@ -548,7 +548,16 @@ canvas.onwheel=e=>{
   e.preventDefault()
   orbit.distance=clamp(orbit.distance*Math.exp(e.deltaY*.001),2.2,maxOrbitDistance)
 }
-canvas.onmousedown=e=>{ if(!drag && (e.button===0 || e.button===2))press(e.button===0?'left':'right') }
+canvas.onmousedown=e=>{
+  if(!drag && (e.button===0 || e.button===2))press(e.button===0?'left':'right',true)
+}
+// A chord produces a mouseup for each button, but only one final pointerup.
+window.addEventListener('mouseup',e=>{
+  if(!jump || replay || dialog.open || drag || (e.button!==0 && e.button!==2))return
+  if(jump.phase!=='run' && jump.phase!=='air')return
+  advance(performance.now())
+  jump.releaseMouse(e.button===0?'left':'right',e.timeStamp)
+})
 function steer(dx,dy,scale=1) {
   if(jump && !overview && !dialog.open && !replay){
     advance(performance.now())

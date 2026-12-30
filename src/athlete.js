@@ -210,6 +210,20 @@ export class Athlete extends T.Group {
     guide(leg.elbow,leg.hand,lift-forearm)
   }
 
+  releaseArm(leg,p,j){
+    // The later hand trails the shoulder. Ignore near-simultaneous releases
+    // and cap the excursion even if one button was held through takeoff.
+    const strength=smooth((leg.s*j.armDelay-.006)/.06)
+    const t=j.air-j.armStart
+    if(!strength || t<0 || t>=.68)return
+    const pulse=age=>strength*smooth(age/.15)*(1-smooth((age-.15)/.47))*(1-p.arms)
+    const shoulder=pulse(t),forearm=pulse(t-.045)
+    rotate(leg.arm,turn(Y,leg.s*.36*shoulder))
+    rotate(leg.arm,turn(Z,-.50*shoulder))
+    rotate(leg.elbow,turn(Z,.17*(shoulder-forearm)))
+    rotate(leg.elbow,turn(Y,leg.s*.12*forearm))
+  }
+
   balanceArm(leg,p,j){
     const t=j.air,side=leg.s,seed=(j.motionSeed??0)+side*17+j.wind+3*j.quality
     const bank=j.shoulderBank??j.balance
@@ -243,6 +257,7 @@ export class Athlete extends T.Group {
     for(const leg of this.limbs){
       if(p.sweep)this.swing(leg,p)
       if(p.correction)this.balanceArm(leg,p,j)
+      if(j.armDelay && j.phase==='air')this.releaseArm(leg,p,j)
       // Fan out from the hip, leaving the straight knee and toe pin intact.
       const seed=leg.s>0?51:62
       const ripple=(.008*drift(j.air*3,seed)+.004*drift(j.air*9,seed+1))*p.correction*smooth((j.untilLand-.5)/.15)

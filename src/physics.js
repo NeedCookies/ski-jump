@@ -157,7 +157,17 @@ export class Jump {
   start() {
     if (this.phase === 'ready') this.phase = 'run'
   }
-  press(side) {
+  // Only the signed interval and its animation start belong in the replay.
+  #mouseUp={}
+  releaseMouse(side,stamp){
+    if(this.#mouseUp[side]!==null || (this.phase!=='run' && !(this.phase==='air' && this.air<.25)))return
+    this.#mouseUp[side]=stamp
+    const {left,right}=this.#mouseUp
+    if(left==null || right==null)return
+    this.armDelay=(right-left)/1000
+    this.armStart=this.air
+  }
+  press(side,mouse=false) {
     if (this.phase === 'run') {
       if(this[side]!==null)return
       this[side]=this.time
@@ -165,6 +175,7 @@ export class Jump {
       // Start loading immediately. The second leg can finish its own
       // stroke if the buttons were pressed a few ticks apart.
       if(this.remaining<=cue){
+        if(mouse)this.#mouseUp[side]=null
         const end=this.time+drive
         this.takeoffAt=Math.min(end,(this.takeoffAt??end)+.05)
       }
