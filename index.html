@@ -41,7 +41,6 @@
       </section>
       <div class="launch">
         <div class="best"><span data-icon="cup"></span><span id="best"></span></div>
-        <label id="gateChoice">Лавка <select id="gate" title="Нумерация снизу вверх"></select></label>
         <button data-do="play" class="primary"><span data-icon="play"></span>Начать прыжок</button>
       </div>
     </div>
@@ -52,11 +51,11 @@
       <header>
         <div class="panel hill">
           <strong id="hill"></strong>
-          <label class="startGate">Лавка <select id="startGate" aria-label="Стартовая лавка"></select><b id="activeGate" hidden></b></label>
+          <label class="startGate">Лавка <select id="startGate" hidden aria-label="Стартовая лавка"></select><b id="activeGate" aria-live="polite"></b></label>
           <span class="conditions"><span data-icon="wind"></span><span class="wind"></span></span>
           <div class="difficulty">
             <span>Сложность</span><b id="factor"></b>
-            <button id="info" aria-label="Как рассчитывается сложность" aria-describedby="formula" aria-expanded="false">i</button>
+            <button id="info" class="infoButton" aria-label="Как рассчитывается сложность" aria-describedby="formula" aria-expanded="false">i</button>
             <div id="formula" role="tooltip" hidden>
               <b id="calculation"></b>
               Чем больше число, тем сложнее прыгнуть далеко на этом трамплине.
@@ -67,6 +66,25 @@
           </div>
         </div>
         <nav>
+          <button id="controlsInfo" class="round infoButton" aria-label="Управление прыжком" aria-describedby="controlsTip" aria-expanded="false">i</button>
+          <div id="controlsTip" role="tooltip" hidden>
+            <b>Управление прыжком</b>
+            <div id="mouseTips">
+              <p><b>Лавка</b> · До старта Ctrl + ↑ выше, Ctrl + ↓ ниже.</p>
+              <p><b>Старт</b> · Щелчок или пробел.</p>
+              <p><b>Толчок</b> · В зелёной зоне нажмите обе кнопки мыши одновременно или A и D вместе.</p>
+              <p><b>Полёт</b> · Плавно тяните мышь на себя. Движениями в стороны выравнивайте крен.</p>
+              <p><b>Телемарк</b> · Перед касанием нажмите ЛКМ для левой ноги или ПКМ для правой.</p>
+              <p>F1 — камера · R — заново · Esc — пауза</p>
+            </div>
+            <div id="touchTips" hidden>
+              <p><b>Лавка</b> · Нажмите на номер слева вверху до старта.</p>
+              <p><b>Старт</b> · Коснитесь склона.</p>
+              <p><b>Толчок</b> · В зелёной зоне коснитесь экрана ещё раз и удерживайте палец.</p>
+              <p><b>Полёт</b> · Ведите пальцем вверх и вниз для наклона, в стороны для равновесия.</p>
+              <p><b>Телемарк</b> · Перед касанием снега добавьте второй палец.</p>
+            </div>
+          </div>
           <button data-do="camera" class="round" data-icon="camera" title="Сменить камеру (F1)"></button>
           <button data-do="retry" class="round" data-icon="retry" title="Заново (R)"></button>
           <button data-do="pause" class="round" data-icon="pause" title="Пауза (Esc)"></button>

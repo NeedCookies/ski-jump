@@ -46,20 +46,38 @@ function showDifficulty(h,value){
   $('factor').textContent=factorText(total)
   $('calculation').textContent='1'+term(bar)+term(air)+' = '+factorText(total)
 }
-function explain(show){
-  $('formula').hidden=!show
-  $('info').setAttribute('aria-expanded',String(show))
+let currentTip=null
+function showTip(button=null){
+  if(currentTip){
+    $(currentTip.getAttribute('aria-describedby')).hidden=true
+    currentTip.setAttribute('aria-expanded','false')
+  }
+  currentTip=button
+  if(button){
+    $(button.getAttribute('aria-describedby')).hidden=false
+    button.setAttribute('aria-expanded','true')
+  }
 }
-$('info').onpointerenter=e=>{if(e.pointerType==='mouse')explain(true)}
-$('info').onpointerleave=e=>{if(e.pointerType==='mouse')explain(false)}
-$('info').onclick=e=>{
-  explain(e.pointerType==='mouse'||$('formula').hidden)
-  if($('formula').hidden)$('info').blur()
+function controlMode(touch){
+  $('mouseTips').hidden=touch
+  $('touchTips').hidden=!touch
 }
-$('info').onblur=()=>explain(false)
+controlMode(touchScreen)
+for(const button of document.querySelectorAll('.infoButton')){
+  button.onpointerenter=e=>{
+    controlMode(e.pointerType==='touch')
+    if(e.pointerType==='mouse')showTip(button)
+  }
+  button.onpointerleave=e=>{if(e.pointerType==='mouse' && currentTip===button)showTip()}
+  button.onclick=e=>{
+    showTip(e.pointerType==='mouse'||currentTip!==button?button:null)
+    if(!currentTip)button.blur()
+  }
+  button.onblur=()=>{if(currentTip===button)showTip()}
+}
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch' && e.target===$('scene'))return
-  if(!$('formula').hidden && !e.target.closest('.difficulty'))explain(false)
+  if(currentTip && e.target!==currentTip)showTip()
 })
 function updateWind() {
   for(const label of document.querySelectorAll('.wind')) {
@@ -145,27 +163,21 @@ function chooseCity(id,k){
 function select(k) {
   settings.selected = k
   settings.choices[venue.id]=k
-  const h=new Hill(k,venue.id,settings.gates[gateKey(venue.id,k)])
-  $('gate').innerHTML=Array.from({length:h.gates},(_,i)=>
-    '<option value="'+(i+1)+'">'+(i+1)+' / '+h.gates+'</option>').join('')
-  $('gate').value=String(h.gate)
   const best=settings.records[hillKey(venue.id,k)]
   $('best').textContent='Личный рекорд на К-'+k+' · '+(best?decimal(best.distance)+' м':'—')
   for (const card of $('cards').children) card.setAttribute('aria-pressed', Number(card.dataset.k)===k)
   updateWind()
   save()
 }
-function saveGate(){
-  settings.gates[gateKey(venue.id,settings.selected)]=Number($('gate').value)
-  save()
-}
-$('gate').onchange=saveGate
-$('startGate').onchange=()=>{
+function changeGate(number){
   if(jump?.phase!=='ready' || replay || busy)return
-  $('gate').value=$('startGate').value
-  saveGate()
+  const {h}=jump
+  if(number<1 || number>h.gates || number===h.gate)return
+  settings.gates[gateKey(h.city,h.k)]=number
+  save()
   play()
 }
+$('startGate').onchange=e=>changeGate(Number(e.target.value))
 chooseCity(settings.city,settings.selected)
 
 function modal(title,html,close='close') {
@@ -187,7 +199,7 @@ function help() {
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
     <p><b>5. Следующий прыжок.</b> На выкате щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. С начала торможения справа можно выбрать повтор или вернуться в меню.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
-    <p><b>Лавка.</b> В Нижнем Тагиле на К-90 и К-120 выберите старт в меню. Лавки нумеруются снизу вверх. Чем выше старт, тем больше скорость и жёстче может быть приземление.</p>
+    <p><b>Лавка.</b> До старта нажмите Ctrl + ↑ для перехода выше или Ctrl + ↓ для перехода ниже. На телефоне коснитесь номера лавки вверху слева. Лавки нумеруются снизу вверх. Чем выше старт, тем больше скорость и жёстче может быть приземление.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. В Нижнем Тагиле и на ретротрамплинах Альметьевска вращайте вид левой кнопкой мыши и меняйте масштаб колёсиком. Кнопка вверху переключает общий вид и вид эстакады.</p>
     <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
@@ -377,14 +389,14 @@ async function play(restored=null) {
     $('finish').hidden=true
     $('menu').hidden=true
     $('game').hidden=false
-    explain(false)
+    showTip()
     showDifficulty(h,jump.wind)
     $('hill').textContent='К-'+h.k
-    $('startGate').innerHTML=$('gate').innerHTML
+    if(touchScreen)$('startGate').replaceChildren(...Array.from({length:h.gates},(_,i)=>new Option((i+1)+' / '+h.gates,i+1)))
     $('startGate').value=String(h.gate)
     $('activeGate').textContent=h.gate+' / '+h.gates
-    $('startGate').hidden=jump.phase!=='ready'
-    $('activeGate').hidden=jump.phase==='ready'
+    $('startGate').hidden=!touchScreen || jump.phase!=='ready'
+    $('activeGate').hidden=!$('startGate').hidden
     $('cameraName').hidden=true
     keys.clear()
     close()
@@ -548,7 +560,7 @@ const fingers=e=>Array.from(e.targetTouches).sort((a,b)=>a.identifier-b.identifi
 const span=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
 canvas.ontouchstart=e=>{
   e.preventDefault()
-  if(!$('formula').hidden){explain(false);return}
+  if(currentTip){showTip();return}
   if(!jump || dialog.open || drag || replay || overview || busy)return
   const previous=contacts.length
   contacts=fingers(e)
@@ -586,9 +598,15 @@ canvas.ontouchend=canvas.ontouchcancel=e=>{
   if(contacts.length)contacts=fingers(e)
 }
 document.onkeydown=e=>{
-  if (dialog.open || !jump || e.target.closest('#startGate')) return
-  if(e.code==='Escape' && !$('formula').hidden){explain(false);return}
-  if(e.target===$('info') && e.code==='Space' && !$('formula').hidden)return
+  if(dialog.open || !jump)return
+  if(e.ctrlKey && (e.code==='ArrowUp' || e.code==='ArrowDown')){
+    e.preventDefault()
+    if(!e.repeat)changeGate(jump.h.gate+(e.code==='ArrowUp'?1:-1))
+    return
+  }
+  if(e.target.closest('#startGate'))return
+  if(e.code==='Escape' && currentTip){showTip();return}
+  if(currentTip && e.target===currentTip && e.code==='Space')return
   if(!$('finish').hidden){
     if(e.repeat)return
     if(e.code==='Escape')return menu()
