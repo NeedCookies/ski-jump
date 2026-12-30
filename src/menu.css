@@ -160,3 +160,12 @@
 @media (max-height:575px) and (orientation:landscape) {
   #menu[data-city=tagil] #cards {grid-template-columns:repeat(4,1fr)}
 }
+#gateChoice {font-size:14px;font-weight:700;white-space:nowrap;margin-left:auto;margin-right:10px}
+#gate {background:white;color:var(--ink);border:1px solid #becad6;max-width:none;margin-left:6px;padding:8px}
+@media (max-width:740px) {
+  #gateChoice {margin:0;font-size:13px}
+  #gate {padding:5px}
+}
+@media (max-width:620px) and (orientation:landscape) {
+  .launch:has(#gateChoice:not([hidden])) .best {display:none}
+}

@@ -14,7 +14,7 @@ if (analytics) {
 }
 
 const $ = id => document.getElementById(id)
-const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, city:'almet', choices:{}, records:{}}
+const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, city:'almet', choices:{}, gates:{}, records:{}}
 const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди','Вокруг спортсмена']
 const orbitMode=cameraNames.length-1
 const maxOrbitDistance=22
@@ -121,10 +121,21 @@ function chooseCity(id,k){
 function select(k) {
   settings.selected = k
   settings.choices[venue.id]=k
+  const h=new Hill(k,venue.id,settings.gates[k])
+  $('gateChoice').hidden=!h.gate
+  if(h.gate){
+    $('gate').innerHTML=Array.from({length:h.gates},(_,i)=>
+      '<option value="'+(i+1)+'">'+(i+1)+' / '+h.gates+'</option>').join('')
+    $('gate').value=String(h.gate)
+  }
   const best=settings.records[hillKey(venue.id,k)]
   $('best').textContent='Личный рекорд на К-'+k+' · '+(best?decimal(best.distance)+' м':'—')
   for (const card of $('cards').children) card.setAttribute('aria-pressed', Number(card.dataset.k)===k)
   updateWind()
+  save()
+}
+$('gate').onchange=()=>{
+  settings.gates[settings.selected]=Number($('gate').value)
   save()
 }
 chooseCity(settings.city,settings.selected)
@@ -148,6 +159,7 @@ function help() {
     <p><b>4. Телемарк.</b> Перед касанием снега нажмите одну кнопку мыши или пробел. ЛКМ выводит вперёд левую ногу, ПКМ — правую. Лыжник держит разножку до ровного участка и сам тормозит плугом. Без нажатия он приземлится на две лыжи. При потере равновесия прыжок не идёт в рекорды.</p>
     <p><b>5. Следующий прыжок.</b> На выкате щёлкните по экрану или нажмите пробел, чтобы сразу вернуться на старт. Рекорд сохранится. С начала торможения справа можно выбрать повтор или вернуться в меню.</p>
     <p>В настройках можно выбрать ширину V и ветер. Встречный ветер помогает поднять лыжи ближе к корпусу. При попутном они опускаются.</p>
+    <p><b>Лавка.</b> В Нижнем Тагиле на К-90 и К-120 выберите старт в меню. Лавки нумеруются снизу вверх. Чем выше старт, тем больше скорость и жёстче может быть приземление.</p>
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. В Нижнем Тагиле и на ретротрамплинах Альметьевска вращайте вид левой кнопкой мыши и меняйте масштаб колёсиком. Кнопка вверху переключает общий вид и вид эстакады.</p>
     <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
@@ -198,13 +210,13 @@ function preferences() {
 function records() {
   modal('Рекорды · '+venue.name,venue.hills.map(k=>{
     const record = settings.records[hillKey(venue.id,k)]
-    return row('К-'+k+(venue.id==='almet' && k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20</span>' : '—')
+    return row('К-'+k+(venue.id==='almet' && k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20'+(record.gate?' · лавка '+record.gate:'')+'</span>' : '—')
   }).join('')+'<p>Здесь сохраняется самый дальний прыжок с устойчивой посадкой на каждом трамплине в этом браузере.</p><p>К — расчётная точка приземления, отмеченная красной линией.</p>'+(venue.id==='almet'?'<p>К-70 и К-90 — игровые реконструкции недостроенных трамплинов.</p>':''))
 }
 function saveLanding(j) {
   const k=hillKey(j.h.city,j.h.k), best=settings.records[k]
   j.record = !j.unstable && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
-  if(j.record) { settings.records[k] = {distance:j.distance,style:j.style}; save() }
+  if(j.record) { settings.records[k] = {distance:j.distance,style:j.style,gate:j.h.gate??undefined}; save() }
 }
 function result() {
   const j=jump
@@ -319,8 +331,9 @@ async function play(restored=null) {
       const {World}=await import('./world.js')
       view=await World.create($('scene'),jumperUrl)
     }
-    const h = new Hill(restored?.k??settings.selected,venue.id)
-    if(view.h?.k !== h.k || view.h.city!==h.city) view.build(h)
+    const k=restored?.k??settings.selected
+    const h=new Hill(k,venue.id,restored?.gate??settings.gates[k])
+    if(view.h?.k !== h.k || view.h.city!==h.city || view.h.gate!==h.gate) view.build(h)
     resetReplay()
     if(restored){
       historyFrames=restored.frames.map(data=>Object.assign(Object.create(Jump.prototype),data,{h}))
@@ -336,7 +349,7 @@ async function play(restored=null) {
     $('finish').hidden=true
     $('menu').hidden=true
     $('game').hidden=false
-    $('hill').textContent='К-'+h.k
+    $('hill').textContent='К-'+h.k+(h.gate?' · №'+h.gate:'')
     $('cameraName').hidden=true
     keys.clear()
     close()
@@ -739,7 +752,7 @@ function keepFinish(){
   if(jump?.phase!=='result')return
   try {
     const frames=historyFrames.map(({h,...pose})=>pose)
-    sessionStorage.setItem(finishKey,JSON.stringify({city:jump.h.city,k:jump.h.k,frames}))
+    sessionStorage.setItem(finishKey,JSON.stringify({city:jump.h.city,k:jump.h.k,gate:jump.h.gate,frames}))
   } catch {}
 }
 window.addEventListener('pagehide',keepFinish)
