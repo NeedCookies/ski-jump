@@ -47,13 +47,20 @@ export function prepareSki(mesh){
   mesh.updateMorphTargets()
 }
 
-// Load only the unsupported front of the ski. First it trails the rising
-// boot, then springs back once before settling. Time is simulation time.
+// Only the unsupported shovel flexes. Sample from air time for replay seeking.
 export function skiFlex(j,side){
   if(j.phase!=='run' && j.phase!=='air')return 0
   const power=j.phase==='run'?j.leg(j[side]).power:side==='left'?j.pushLeft:j.pushRight
   const t=j.air
-  const bend=(.68+.32*smooth(t/.035))*(1-smooth((t-.035)/.067))
-  const rebound=.23*smooth((t-.102)/.04)*(1-smooth((t-.142)/.075))
-  return power*smooth((j.x+1.35)/1.45)*(bend-rebound)
+  if(t>=.54 || !power)return 0
+  const load=power*smooth((j.x+1.35)/1.45)
+  if(t<=.035)return load*(.68+.32*smooth(t/.035))
+
+  // Start the damped oscillation at maximum bend with zero velocity.
+  // Each half-cycle retains 58% of the previous peak.
+  const halfCycles=(t-.035)/.09
+  const decay=-Math.log(.58)
+  const phase=Math.PI*halfCycles
+  const bend=Math.exp(-decay*halfCycles)*(Math.cos(phase)+decay/Math.PI*Math.sin(phase))
+  return load*bend*(1-smooth((t-.485)/.055))
 }

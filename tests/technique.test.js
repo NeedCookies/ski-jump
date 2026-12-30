@@ -759,7 +759,7 @@ test('На К-90 таз уходит вперёд над ботинками, п�
   }
 })
 
-test('На отрыве прогибаются только носки лыж, после отдачи они выпрямляются',()=>{
+test('Носки лыж трижды прогибаются с затуханием, крепления остаются на месте',()=>{
   const j=takeoff(90)
   const sample=time=>{
     while(j.air<time)j.tick()
@@ -781,12 +781,19 @@ test('На отрыве прогибаются только носки лыж, �
       return tipDrop
     }))
   }
-  const edge=sample(0),peak=sample(.033),bounce=sample(.14),settled=sample(.23)
+  const edge=sample(0),peak=sample(.033)
+  const rebounds=[.125,.215,.305,.395,.485].map(sample)
+  const settled=sample(.54)
   assert.equal(peak.length,4)
   peak.forEach((value,i)=>{
     assert.ok(edge[i]>.04 && edge[i]<value)
     assert.ok(value>.08 && value<.09)
-    assert.ok(bounce[i]<-.01 && bounce[i]>-.025)
+    let previous=value
+    for(const bounce of rebounds){
+      const ratio=bounce[i]/previous
+      assert.ok(ratio<-.52 && ratio>-.64)
+      previous=bounce[i]
+    }
     assert.ok(Math.abs(settled[i])<1e-6)
   })
   const missed=takeoff(90,1.2,1,0)
