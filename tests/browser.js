@@ -84,7 +84,11 @@ try {
     await advance(300)
     assert.equal(await page.textContent('#cue'),'Нажмите для старта')
     await snap('orbit')
-    await key('F1')
+    for(const name of ['Слева у стола','Общий план','С судейской','Со спины']){
+      await key('F1')
+      await advance(50)
+      assert.equal(await page.textContent('#cameraName'),name)
+    }
     await key('Escape')
     await click('close')
     await size(800,500)

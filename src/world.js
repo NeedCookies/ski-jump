@@ -5,6 +5,9 @@ import {aisle,runHalfWidth} from './retroStart.js'
 import {clamp} from './physics.js'
 import {complex} from './terrain.js'
 import {forestHorizon} from './horizon.js'
+import {judge30} from './training.js'
+import {judge} from './k50.js'
+import {towerSite} from './retro.js'
 import {maidan} from './valley.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
@@ -148,6 +151,61 @@ export function orbitCamera(camera,j,site,aspect,{yaw,elevation,distance}){
   camera.lookAt(aim)
 }
 
+// Convert the actual roof or open platform to the active track's frame.
+function judgesEye({origin:o,height,slopes,judges90,judgingBays}){
+  const h=o.h
+  if(h.retro){
+    const {x,z}=towerSite
+    const across=o.across(x,z)
+    return V(o.along(x,z)+.6,height(x,z)+17.8-o.y,across-Math.sign(across)*.65)
+  }
+  if(h.tagil){
+    if(h.k===90){
+      const {x,z,eye,length,width}=judges90
+      return V(x-length/4-o.x,eye+3.45-o.y,z-width/2-o.z)
+    }
+    const {x,z}=judgingBays[h.k===120?1:0]
+    return V(x-o.x,height(x,z)+9.5-o.y,z-o.z-Math.sign(z-o.z)*2.65)
+  }
+  if(h.k===50){
+    const {along,across,deck}=judge
+    return V(along,height(o.x+along,o.z+across)+deck+1.65-o.y,across-.55)
+  }
+  const {x,y,z}=judge30(slopes[1])
+  return V(x-o.x,y+4.15-o.y,z-o.z-Math.sign(z-o.z))
+}
+
+export function spectatorCamera(camera,j,site,mode,aspect){
+  const {h,x,y}=j
+  const aim=V(x,y+.76,0)
+  const eye=mode===6?V(.35,2.1,-3):judgesEye(site)
+  // Keep the eye at table height through takeoff. Once the jumper
+  // clears the table, lift above the convex knoll without cutting the snow.
+  if(mode===6 || (mode===8 && h.retro)){
+    const rise=T.MathUtils.smoothstep(x/h.k,.08,.60)
+    eye.y+=rise*(mode===6?.14*h.k:.25*h.k)
+  }
+  let span
+  if(mode===7){
+    const k=h.k
+    eye.set(.37*k,Math.max(eye.y+8,.49*k+4),Math.sign(eye.z)*(.61*k+8))
+    // Look over the shared judges’ roof and the K40 start platform.
+    if(k===10)eye.set(-2,24,-8)
+    if(k===40)eye.set(5,34,25)
+    const ahead=.105*k*Math.tanh((.39*k-x)/(.31*k))
+    aim.x+=ahead
+    aim.y-=.42*ahead
+    span=(k+12)*Math.max(.30,.52/aspect)
+  }
+  const distance=eye.distanceTo(aim)
+  if(mode!==7)span=(mode===6?3.9+.105*distance:5.8+.14*distance)/Math.min(1,aspect)
+  camera.aspect=aspect
+  camera.position.copy(eye)
+  camera.lookAt(aim)
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(span/(2*distance)))
+  camera.updateProjectionMatrix()
+}
+
 // A detached camera uses the same local coordinates as the skier. Flight
 // controls never change the jumper, the replay clock or the saved F1 view.
 export class FreeCamera {
@@ -283,6 +341,7 @@ export class World {
       // A seek or camera change may still be waiting for the next draw.
       const {camera}=this
       if(orbit)orbitCamera(camera,replay.snapshot,this.track.userData.site,camera.aspect,orbit)
+      else if(replay.camera>=6)spectatorCamera(camera,replay.snapshot,free.site,replay.camera,camera.aspect)
       else followCamera(camera,replay.snapshot,replay.camera,camera.aspect)
       free.eye.copy(camera.position)
       const direction=camera.getWorldDirection(new T.Vector3())
@@ -305,7 +364,12 @@ export class World {
     this.track=course(h)
     this.scene.add(this.track)
     this.h=h
-    this.renderer.localClippingEnabled=h.tagil
+    this.renderer.localClippingEnabled=true
+    // Clear foreground foliage without trimming the landing surface or railings.
+    this.broadcastPlane=new T.Plane(V(0,0,1),10000)
+    this.track.traverse(obj=>{
+      if(obj.userData.foliage || obj.userData.canopy)obj.material.clippingPlanes=[this.broadcastPlane]
+    })
     this.sun.color.set(h.retro?0xffdebc:0xfff6eb)
     this.sun.intensity=h.k===10?1.38:2.1
     this.fill.intensity=h.k===10?2.12:1.87
@@ -334,15 +398,23 @@ export class World {
     if(overview instanceof FreeCamera)overview.apply(this.camera,width/height)
     else if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
     else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
+    else if(mode>=6)spectatorCamera(this.camera,j,this.track.userData.site,mode,width/height)
     else followCamera(this.camera,j,mode,width/height)
+    const broadcast=mode>=6 && !overview && !orbit
+    const cut=this.broadcastPlane
+    if(broadcast){
+      this.camera.getWorldDirection(cut.normal)
+      const clearance=2
+      cut.constant=clearance-cut.normal.dot(V(j.x,j.y+.76,0))
+    }else cut.constant=10000
     if(j.h.tagil){
       // Only clip foreground trees. Keep the table and rails visible in front of the skier.
       const plane=this.track.userData.site.forestPlane
       this.camera.getWorldDirection(plane.normal)
       const depth=orbit && !overview?Math.max(0,orbit.distance-6):0
-      plane.constant=-plane.normal.dot(this.camera.position)-depth
+      plane.constant=broadcast?cut.constant:-plane.normal.dot(this.camera.position)-depth
     }
-    this.scene.fog.density=j.h.tagil?(overview?.00155:.0029):j.h.retro?(overview?.0025:.0041):.00095
+    this.scene.fog.density=broadcast?.001:j.h.tagil?(overview?.00155:.0029):j.h.retro?(overview?.0025:.0041):.00095
     this.sky.position.copy(this.camera.position)
     this.horizon.position.copy(this.camera.position)
     if(overview instanceof FreeCamera){

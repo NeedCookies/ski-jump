@@ -2,13 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Hill,Jump,step,hills,difficulty} from '../src/physics.js'
 import {complex,stairEnd,stairLevel} from '../src/terrain.js'
+import {tagilSite} from '../src/tagil.js'
 import {posture} from '../src/pose.js'
 import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
 import {course} from '../src/course.js'
 import {maidan,race,roadZ,ice} from '../src/valley.js'
 import {gates,judge} from '../src/k50.js'
 import {metreMarks} from '../src/metres.js'
-import {followCamera,orbitCamera,FreeCamera} from '../src/world.js'
+import {followCamera,orbitCamera,FreeCamera,spectatorCamera} from '../src/world.js'
 import {PerspectiveCamera, Vector3, Raycaster} from 'three'
 
 // Only text labels use the DOM. All geometry, joints and projection matrices are real.
@@ -618,5 +619,45 @@ test('Сложность растёт при снижении лавки и пр
       assert.ok(value(n,0)>value(n+1,0))
       assert.ok(value(n,-1)>value(n,0) && value(n,0)>value(n,1))
     }
+  }
+})
+
+test('Камеры у стола, на общем плане и на судейской держат прыгуна в кадре на всех трамплинах',()=>{
+  const camera=new PerspectiveCamera(65,1,.04,2400)
+  for(const [city,sizes] of [['almet',hills],['tagil',[40,60,90,120]]])for(const k of sizes){
+    const h=new Hill(k,city)
+    const site=h.tagil?tagilSite(h):complex(h)
+    const j=new Jump(h)
+    const eyes={}
+    j.start()
+    let n=0
+    while(j.phase!=='result'){
+      if(j.phase==='run' && j.remaining<.16 && j.left===null){
+        j.press('left')
+        j.press('right')
+      }
+      if(j.phase==='air')j.steer(j.optimal-j.target,0)
+      if(n++%8===0){
+        a.pose(j)
+        const points=[point(a.head),...a.limbs.map(tip)]
+        for(const mode of [6,7,8])for(const aspect of [16/9,9/16]){
+          camera.near=.14
+          spectatorCamera(camera,j,site,mode,aspect)
+          camera.updateMatrixWorld()
+          eyes[mode]??=camera.position.clone()
+          assert.equal(eyes[mode].x,camera.position.x)
+          assert.equal(eyes[mode].z,camera.position.z)
+          if(mode===7 || j.x<=0)assert.equal(eyes[mode].y,camera.position.y)
+          for(const pt of points){
+            const v=pt.clone().project(camera)
+            assert.ok(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<1,
+              [city,k,mode,aspect,j.x,v.toArray()].join(' '))
+          }
+        }
+      }
+      j.tick()
+    }
+    assert.equal(eyes[6].z,-3)
+    assert.ok(eyes[7].y>eyes[8].y && Math.abs(eyes[7].z)>Math.abs(eyes[8].z))
   }
 })

@@ -51,6 +51,7 @@ export function woodland(group,ground,random,b,largeZ){
     const trees=new T.InstancedMesh(pine(random,tiers,branches),material,capacity)
     trees.count=0
     trees.castShadow=trees.receiveShadow=true
+    trees.userData.foliage=true
     group.add(trees)
     return trees
   }
@@ -138,6 +139,7 @@ function deciduous(group,ground,random,plant){
   const trees=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,5,1,true),bark,stems.length)
   stems.forEach((m,i)=>trees.setMatrixAt(i,m))
   trees.castShadow=true
+  trees.userData.foliage=true
   group.add(trees)
 }
 
@@ -145,6 +147,7 @@ export function historicForest(group,ground,random,site,b){
   const trees=new T.InstancedMesh(pine(random,6,6,true),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),1600)
   trees.castShadow=trees.receiveShadow=true
   trees.count=0
+  trees.userData.foliage=true
   group.add(trees)
   deciduous(group,ground,random,bare=>{
     for(let i=0;i<1600;i++){

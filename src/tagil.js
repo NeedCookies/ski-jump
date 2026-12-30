@@ -72,7 +72,8 @@ export function tagilSite(selected){
   ]
   // The K-90 judging windows are on the piste side of the lift corridor.
   const judges90={x:65,z:11.35,eye:47.2,length:12.4,width:3.6}
-  return {lanes,origin,height,finish,crest,coaches,outrun,judges90}
+  const judgingBays=[{x:105,z:62,n:2},{x:22,z:-65,n:4}]
+  return {lanes,origin,height,finish,crest,coaches,outrun,judges90,judgingBays}
 }
 
 function terrain(group,site,random,Beams){
@@ -198,6 +199,7 @@ function fittingCanopy(b,group,h,start,last){
   canvas.computeVertexNormals()
   const fabric=new T.Mesh(canvas,new T.MeshLambertMaterial({color:0xe9dfc3,side:T.DoubleSide}))
   fabric.castShadow=fabric.receiveShadow=true
+  fabric.userData.canopy=true
   group.add(fabric)
 }
 
@@ -435,7 +437,7 @@ function judgingBox90(b,site){
 function stadium(b,group,site,label){
   const {height}=site
   judgingBox90(b,site)
-  for(const [x,z,n] of [[105,62,2],[22,-65,4]]){
+  for(const {x,z,n} of site.judgingBays){
     const y=height(x,z)
     for(let i=0;i<n;i++){
       const a=x+i*4,l=y-i*1.35
