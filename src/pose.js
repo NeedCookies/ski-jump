@@ -7,11 +7,30 @@ const mix = (a,b,t)=>a+(b-a)*t
 export const releaseFrame=14, flightFrame=48
 // Raise the flight pose about the bindings, keeping the previous sight line.
 export const glideLift=.121
+// Settle into the tuck after leaving the bar. Reuse the attempt seed
+// so seeking in a replay needs neither a clock nor a new random sample.
+function startPose(time,seed){
+  if(time>=1.38)return {seat:0,rise:0,settle:0}
+  const pace=seed*1.73%1
+  const lift=.24+.055*pace
+  const tuck=.64+.13*pace
+  const seat=1-smooth((time-.04)/(tuck-.04))
+  const push=(.107+.02*(seed*2.39%1))*smooth(time/lift)*(1-smooth((time-lift)/(tuck-lift)))
+  // Some starts settle directly. Others briefly load and unload the
+  // knees while the skis keep sliding along the same grooves.
+  const depth=clamp((seed*3.17%1-.2)/.8)
+  const t=time-tuck
+  const dip=smooth((t+.20)/.20)*(1-smooth(t/.15))
+  const rebound=smooth(t/.19)*(1-smooth((t-.19)/.36))
+  // Shoulders follow the legs a fraction later.
+  const settle=.034*depth*smooth((t-.05)/.19)*(1-smooth((t-.24)/.36))
+  return {seat,rise:push+depth*(.034*rebound-.018*dip),settle}
+}
+
 export function posture(j) {
   const running=j.phase==='ready'||j.phase==='run'
   const out=j.phase==='out'||j.phase==='result'
-  const seat=1-smooth((j.time-.04)/.65)
-  const rise=.115*smooth(j.time/.26)*(1-smooth((j.time-.26)/.43))
+  const {seat,rise,settle}=startPose(j.time,j.motionSeed??0)
   const slope=Math.atan(j.h.grade(j.x)), table=Math.atan(j.h.runGrade(j.x))
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
@@ -91,7 +110,7 @@ export function posture(j) {
   const stroke=clamp(frame/releaseFrame)
   const shoulders=.073*smooth(stroke)*(1-smooth((frame-releaseFrame)/15))
   const chest=7*Math.PI/180*smooth((stroke-.42)/.58)*(1-smooth((frame-releaseFrame)/20))
-  const hinge=shoulders+chest-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
+  const hinge=settle+shoulders+chest-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
   // Stretch the return only. Keep the push and the elbow bend in sync.
   // Four attempts in ten share a tempo, the rest favour either arm equally.
   const variant=Math.floor(j.motionSeed??0)%10

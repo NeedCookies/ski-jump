@@ -909,3 +909,29 @@ test('После замаха руки возвращаются вместе и�
     assert.equal(posture(j).leftSweep+posture(j).rightSweep,0)
   }
 })
+
+test('После схода с лавки прыгун может чуть привстать и снова сесть, сохраняя скорость и контакт лыж',()=>{
+  function sample(seed){
+    const j=new Jump(new Hill(50))
+    j.motionSeed=seed
+    j.start()
+    const bends=[]
+    for(let i=0;i<=168;i++){
+      athlete.pose(j)
+      const pitch=posture(j).pitch
+      for(const leg of athlete.limbs){
+        const pin=point(leg.ski).sub(athlete.position)
+        assert.ok(Math.abs(pin.y*Math.cos(pitch)-pin.x*Math.sin(pitch)-.032)<.002)
+      }
+      bends.push(kneeAngle(athlete.limbs[0]))
+      j.tick()
+    }
+    return {bends,speed:j.speed}
+  }
+  const direct=sample(0),settle=sample(.31)
+  assert.ok(Math.abs(direct.bends[108]-direct.bends[84])<.001)
+  assert.ok(settle.bends[108]-settle.bends[84]>.09)
+  assert.equal(settle.bends.at(-1),direct.bends.at(-1))
+  assert.equal(settle.speed,direct.speed)
+  assert.deepEqual(settle,sample(.31))
+})
