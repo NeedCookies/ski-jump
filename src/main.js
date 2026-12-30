@@ -17,6 +17,7 @@ const $ = id => document.getElementById(id)
 const settings = {sound:true, sensitivity:100, camera:0, windMode:"auto", spread:1, selected:10, city:'almet', choices:{}, records:{}}
 const cameraNames = ['Со спины','Сбоку','От первого лица','У стола','Спереди','Вокруг спортсмена']
 const orbitMode=cameraNames.length-1
+const maxOrbitDistance=22
 const orbit={yaw:.5,elevation:.22,distance:4.1}
 try {
   const saved=JSON.parse(localStorage.getItem('ski-jump-1'))
@@ -150,7 +151,7 @@ function help() {
     <p><b>Камера.</b> F1 меняет ракурс. Для вращения зажмите колёсико или Shift и левую кнопку мыши. Прокрутка меняет расстояние. На старте в режиме «Вокруг спортсмена» и в повторе можно просто перетаскивать мышью или пальцем.</p>
     <p><b>Обзор комплекса.</b> Нажмите V перед стартом. В Нижнем Тагиле и на ретротрамплинах Альметьевска вращайте вид левой кнопкой мыши и меняйте масштаб колёсиком. Кнопка вверху переключает общий вид и вид эстакады.</p>
     <p><b>Повтор.</b> Пробел ставит повтор на паузу и продолжает его. Ползунками внизу можно выбрать момент прыжка и скорость от 0,2× до 2×. Esc возвращает к результату.</p>
-    <p><b>Свободная камера.</b> До старта или в повторе нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость камеры. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну. Камера работает и на паузе повтора.</p>
+    <p><b>Свободная камера.</b> До старта или в повторе нажмите F2. Для поворота тяните мышь с зажатой ЛКМ. WASD — полёт, E и Q — вверх и вниз, Shift — ускорение, колесо — скорость камеры, Shift + колесо — угол обзора. На клавишах 1–5 доступны старт, середина разгона, стол, вид снизу и верхняя площадка. F2 возвращает к прыгуну. Камера работает и на паузе повтора.</p>
     <p><b>Панорама учебного комплекса.</b> В свободной камере нажмите 6 для вида налево со своего старта, 7 для вида на Майдан со склона, 8 для вида сверху. Клавиши 9 и 0 переносят на К-50, откуда можно посмотреть назад и влево или разглядеть город вблизи.</p>
     <p>R — заново · Esc — пауза</p>
     ${button('close','Понятно',true)}`)
@@ -472,7 +473,8 @@ canvas.onwheel=e=>{
   if(!jump || dialog.open)return
   if(overview.free){
     e.preventDefault()
-    overview.speed=clamp(overview.speed*Math.exp(-e.deltaY*.0018),.6,55)
+    if(e.shiftKey)overview.fov=clamp(overview.fov*Math.exp((e.deltaY||e.deltaX)*.001),30,90)
+    else overview.speed=clamp(overview.speed*Math.exp(-e.deltaY*.0018),.6,55)
     return
   }
   if(overview && (jump.h.retro||jump.h.tagil)){
@@ -482,7 +484,7 @@ canvas.onwheel=e=>{
   }
   if(overview || (replay||settings).camera!==orbitMode)return
   e.preventDefault()
-  orbit.distance=clamp(orbit.distance*Math.exp(e.deltaY*.001),2.2,10)
+  orbit.distance=clamp(orbit.distance*Math.exp(e.deltaY*.001),2.2,maxOrbitDistance)
 }
 canvas.onmousedown=e=>{ if(!drag && (e.button===0 || e.button===2))press(e.button===0?'left':'right') }
 function steer(dx,dy,scale=1) {
@@ -517,7 +519,7 @@ canvas.ontouchmove=e=>{
   if(!contacts.length || contacts.length!==prev.length ||
      contacts.some((p,i)=>p.identifier!==prev[i].identifier))return
   if(contacts.length===2 && adjusting){
-    orbit.distance=clamp(orbit.distance*Math.max(1,span(prev))/Math.max(1,span(contacts)),2.2,10)
+    orbit.distance=clamp(orbit.distance*Math.max(1,span(prev))/Math.max(1,span(contacts)),2.2,maxOrbitDistance)
   }
   if(contacts.length!==1)return
   const dx=contacts[0].clientX-prev[0].clientX, dy=contacts[0].clientY-prev[0].clientY

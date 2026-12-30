@@ -136,6 +136,14 @@ export function orbitCamera(camera,j,site,aspect,{yaw,elevation,distance}){
   camera.fov=2*Math.atan(Math.tan(Math.PI/7)/Math.min(aspect,1))*180/Math.PI
   camera.updateProjectionMatrix()
   camera.position.copy(aim).add(offset)
+  // Pan ahead at wide zoom while keeping the eye on the same orbit.
+  // Fade back to the athlete during flight, including an early release.
+  const ahead=.18*distance*T.MathUtils.smoothstep(distance,8,22)*
+    (1-T.MathUtils.smoothstep(j.air,0,.85))
+  if(ahead>0){
+    aim.x+=ahead
+    aim.y+=j.h.inrun(Math.min(0,j.x+ahead))-j.h.inrun(Math.min(0,j.x))
+  }
   camera.lookAt(aim)
 }
 
@@ -291,6 +299,7 @@ export class World {
     this.track=course(h)
     this.scene.add(this.track)
     this.h=h
+    this.renderer.localClippingEnabled=h.tagil
     this.sun.color.set(h.retro?0xffdebc:0xfff6eb)
     this.sun.intensity=h.k===10?1.38:2.1
     this.fill.intensity=h.k===10?2.12:1.87
@@ -325,6 +334,13 @@ export class World {
     else if(overview) overviewCamera(this.camera,this.track.userData.site,width/height,overview)
     else if(orbit) orbitCamera(this.camera,j,this.track.userData.site,width/height,orbit)
     else followCamera(this.camera,j,mode,width/height)
+    if(j.h.tagil){
+      // Only clip foreground trees. Keep the table and rails visible in front of the skier.
+      const plane=this.track.userData.site.forestPlane
+      this.camera.getWorldDirection(plane.normal)
+      const depth=orbit && !overview?Math.max(0,orbit.distance-6):0
+      plane.constant=-plane.normal.dot(this.camera.position)-depth
+    }
     this.scene.fog.density=j.h.tagil?(overview?.00155:.0029):j.h.retro?(overview?.0025:.0041):.00095
     this.sky.position.copy(this.camera.position)
     if(overview instanceof FreeCamera){

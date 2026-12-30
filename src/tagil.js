@@ -59,7 +59,7 @@ export function tagilSite(selected){
   return {lanes,origin,height,finish,crest,coaches}
 }
 
-function terrain(group,site,random,b){
+function terrain(group,site,random,Beams){
   const geo=new T.PlaneGeometry(700,380,350,190).rotateX(-Math.PI/2)
   const p=geo.attributes.position,colors=[]
   function surface(x,z){
@@ -80,6 +80,7 @@ function terrain(group,site,random,b){
   group.add(mesh)
   const road=roadPath(site).getSpacedPoints(90)
   const trees=new T.InstancedMesh(pine(random,5,6,true),new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),2080)
+  const trunks=new Beams()
   trees.count=0
   for(let i=0;i<2080;i++){
     let x=random()*419-158,z=(random()<.5?1:-1)*(78+random()*54)
@@ -95,9 +96,14 @@ function terrain(group,site,random,b){
     const h=7+random()*13,y=surface(x,z)-1
     const m=new T.Matrix4().makeRotationY(random()*6.28).scale(new T.Vector3(h,h,h)).setPosition(x,y,z)
     trees.setMatrixAt(trees.count++,m)
-    b.box(0x584e45,x,y+h*.16,z,h*.022,h*.63,h*.022)
+    trunks.box(0x584e45,x,y+h*.16,z,h*.022,h*.63,h*.022)
   }
-  group.add(trees)
+  const forest=new T.Group()
+  forest.add(trees)
+  trunks.finish(forest)
+  group.add(forest)
+  site.forestPlane=new T.Plane(new T.Vector3(1,0,0),10000)
+  for(const mesh of forest.children)mesh.material.clippingPlanes=[site.forestPlane]
 }
 
 // Vertical lattice core and alternating stair flights, viewed from the rear.
@@ -349,7 +355,7 @@ export function tagilCourse(h,Beams,label){
   group.position.set(-origin.x,-origin.y,-origin.z)
   group.userData.site=site
   let seed=120
-  terrain(group,site,()=> (seed=seed*16807%2147483647)/2147483647,b)
+  terrain(group,site,()=> (seed=seed*16807%2147483647)/2147483647,Beams)
   stadium(b,group,site,label)
   for(const platform of site.coaches){
     const {lane,x,z,deck,base}=platform

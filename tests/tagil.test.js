@@ -1,3 +1,5 @@
+import {PerspectiveCamera,Vector3} from 'three'
+import {orbitCamera} from '../src/world.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Hill,Jump} from '../src/physics.js'
@@ -75,4 +77,21 @@ test('Тренерские площадки обращены к своим ст�
   assert.equal(normal.levels,2)
   assert.ok(large.z<lanes[3].z && large.levels>normal.levels)
   for(const c of coaches)assert.ok(Math.abs(c.deck+1.6-c.lane.y)<.001)
+})
+
+test('На дальнем ракурсе перед зоной толчка видны спортсмен и край стола',()=>{
+  for(const k of tagilHills){
+    const h=new Hill(k,'tagil'),j=new Jump(h),site=tagilSite(h)
+    j.start()
+    while(j.remaining>.55)j.tick()
+    for(const aspect of [16/9,9/16]){
+      const camera=new PerspectiveCamera()
+      orbitCamera(camera,j,site,aspect,{yaw:.5,elevation:.22,distance:22})
+      camera.updateMatrixWorld()
+      for(const point of [new Vector3(j.x,j.y+1,0),new Vector3(0,0,0)]){
+        point.project(camera)
+        assert.ok(Math.abs(point.x)<1 && Math.abs(point.y)<1 && point.z<1)
+      }
+    }
+  }
 })
