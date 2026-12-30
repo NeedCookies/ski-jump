@@ -193,7 +193,7 @@ export class Athlete extends T.Group {
     move(this.body,point(this.body).add(ankle.sub(point(foot))))
   }
 
-  swing(leg,p){
+  swing(leg,p,weight){
     // Measure lift in the table plane. The elbow rises first while the
     // forearm stays along the track, then the wrist catches up at release.
     const reach=point(leg.hand).sub(point(leg.arm)).normalize()
@@ -204,7 +204,7 @@ export class Athlete extends T.Group {
     const guide=(joint,end,angle)=>{
       const direction=point(end).sub(point(joint)).normalize()
       const target=reach.clone().applyAxisAngle(Z,angle)
-      rotate(joint,Q().slerp(Q().setFromUnitVectors(direction,target),p.sweep))
+      rotate(joint,Q().slerp(Q().setFromUnitVectors(direction,target),weight))
     }
     guide(leg.arm,leg.elbow,lift-forearm-p.elbow)
     guide(leg.elbow,leg.hand,lift-forearm)
@@ -255,7 +255,8 @@ export class Athlete extends T.Group {
     if(p.twist)rotate(this.spine,turn(X,p.twist))
     if(p.hinge)rotate(this.neck,turn(Z,-p.hinge))
     for(const leg of this.limbs){
-      if(p.sweep)this.swing(leg,p)
+      const sweep=leg.s<0?p.leftSweep:p.rightSweep
+      if(sweep)this.swing(leg,p,sweep)
       if(p.correction)this.balanceArm(leg,p,j)
       if(j.armDelay && j.phase==='air')this.releaseArm(leg,p,j)
       // Fan out from the hip, leaving the straight knee and toe pin intact.
@@ -355,7 +356,7 @@ export class Athlete extends T.Group {
     if(p.seat||p.load||p.rise)this.crouch(p)
     if(p.frame>0 && p.frame<releaseFrame+20)this.extend(p.frame)
     if(p.lean)rotate(this.spine,turn(X,-p.lean))
-    if(p.sweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p,j)
+    if(p.leftSweep || p.rightSweep || p.hinge || p.boot!==p.pitch || p.flight)this.fly(p,j)
     if(j.phase==='air' && p.flight){
       // Adjust the authored gaze by up to one degree as the descent steepens.
       const descent=T.MathUtils.radToDeg(Math.atan2(-j.vy,j.vx))

@@ -92,9 +92,17 @@ export function posture(j) {
   const shoulders=.073*smooth(stroke)*(1-smooth((frame-releaseFrame)/15))
   const chest=7*Math.PI/180*smooth((stroke-.42)/.58)*(1-smooth((frame-releaseFrame)/20))
   const hinge=shoulders+chest-.195*smooth((frame-8)/12)*(1-smooth((frame-20)/22))
-  const sweep=(1-seat)*(1-smooth((frame-16)/16))
+  // Stretch the return only. Keep the push and the elbow bend in sync.
+  // Four attempts in ten share a tempo, the rest favour either arm equally.
+  const variant=Math.floor(j.motionSeed??0)%10
+  const tempo=((j.motionSeed??0)*7.31)%1
+  const duration=18+4*tempo
+  const lag=5+4*tempo
+  const sweep=extra=>(1-seat)*(1-smooth((frame-16)/(duration+extra)))
+  const leftSweep=sweep(variant>=4 && variant<7?lag:0)
+  const rightSweep=sweep(variant>=7?lag:0)
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,sweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
+  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,forwardLean,close,extraLoad,wobble,drift,slip}
 }

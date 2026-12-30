@@ -889,3 +889,23 @@ test('После касания плечи ещё немного идут впе
   assert.ok(contact-knees>.06 && knees-lean>.01)
   assert.ok(lean<rise && rise<angle(.58))
 })
+
+test('После замаха руки возвращаются вместе или с задержкой любой из рук',()=>{
+  const j=takeoff(90)
+  function difference(seed){
+    j.motionSeed=seed
+    athlete.pose(j)
+    const [left,right]=athlete.limbs
+    return point(left.hand).y-point(right.hand).y
+  }
+  for(const seed of [0,6,9])assert.ok(Math.abs(difference(seed))<.001)
+  while(j.air<.26)j.tick()
+  const together=difference(0),left=difference(6),right=difference(9)
+  assert.ok(Math.abs(together)<.02 && left-together>.04 && together-right>.04)
+  assert.ok(Math.abs(difference(6)-left)<1e-6)
+  while(j.air<.56)j.tick()
+  for(const seed of [0,6,9]){
+    j.motionSeed=seed
+    assert.equal(posture(j).leftSweep+posture(j).rightSweep,0)
+  }
+})
