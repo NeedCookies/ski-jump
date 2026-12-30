@@ -316,7 +316,7 @@ export class Athlete extends T.Group {
       if(d>reach)centre.lerp(V(ankle.x,ankle.y,0),1-reach/d)
     }
     move(this.body,centre)
-    rotate(this.spine,turn(Z,(tilt*.83-.22*flex-.14*p.recovery+.18*stand-.09*edging-.14*pressure)*landing))
+    rotate(this.spine,turn(Z,(tilt*.83-.14*flex-.14*p.recovery+.18*stand-.09*edging-.14*pressure)*landing))
     rotate(this.spine,turn(X,j.frontFoot*(.04+.06*flex)*telemark))
     for(const {leg,ankle,boot,blade} of feet){
       this.plant(leg,ankle,boot,blade)

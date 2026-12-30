@@ -28,10 +28,13 @@ export function posture(j) {
   const landing=Math.max(1-smooth(toContact/.36),split)
   const telemark=split*(out&&!j.telemark?1-smooth(j.runout/.24):1-stand)
   const high=j.telemark?j.highLanding:0
-  // Load quickly and release more slowly, with no pause at maximum flex.
-  const peak=.13+.028*high-.015*j.hardness
-  const u=j.runout/peak
-  const compression=u*u*Math.exp(2*(1-u))*(1-smooth((j.runout-.46)/.24))
+  // At contact the body is still moving down. The legs arrest that
+  // motion quickly, then extend over a much longer interval.
+  const peak=.095-.018*j.hardness-.008*high
+  const recoveryTime=.42+.14*high+.035*j.hardness
+  const compression=j.runout<peak
+    ? 1-(1-j.runout/peak)**2
+    : 1-smooth((j.runout-peak)/recoveryTime)
   const extraLoad=high*compression
   const flex=compression*(.59+.38*j.hardness)+.42*extraLoad
 

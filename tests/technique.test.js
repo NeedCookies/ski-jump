@@ -249,6 +249,24 @@ test('Лыжи сходятся до касания, корпус поднима
   }
 })
 
+test('В телемарке колено сразу принимает удар и выпрямляется медленнее',()=>{
+  for(const side of ['left','right'])for(const lead of [.27,.50]){
+    const j=land(takeoff(90),side,lead)
+    const front=athlete.limbs.find(l=>l.s===j.frontFoot)
+    function bendAt(time){
+      while(j.runout<time)j.tick()
+      athlete.pose(j)
+      return kneeAngle(front)
+    }
+    const contact=bendAt(0),early=bendAt(.04),low=bendAt(.10)
+    const halfway=bendAt(.30),recovered=bendAt(.55)
+    assert.ok(contact-low>.16)
+    assert.ok(contact-early>.60*(contact-low))
+    assert.ok(halfway>low && halfway-low<.55*(contact-low))
+    assert.ok(recovered>halfway && j.telemark)
+  }
+})
+
 test('При раннем заходе присед глубже и дольше, задняя лыжа на миг уходит в сторону',()=>{
   for(const k of hills)for(const side of ['left','right']){
     const clean=land(takeoff(k),side),high=land(takeoff(k),side,.45)
