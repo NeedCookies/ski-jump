@@ -237,10 +237,10 @@ export class Jump {
     this.releaseX=this.x
     const table=Math.atan(this.h.runGrade(this.x))
     this.skiAngle=table
-    const forward=v+(.46-.14*smooth((v-14)/6))*this.quality
+    const forward=v+.46*this.quality
     // Keep a shallow downhill path at high speed instead of cancelling
     // all vertical velocity. The impulse still ends at release.
-    const impulse=(-forward*Math.tan(table)+.05-1.60*smooth((v-10)/12))*this.quality
+    const impulse=(-forward*Math.tan(table)-.025-1.72*smooth((v-10)/12))*this.quality
     this.vx=forward*Math.cos(table)-impulse*Math.sin(table)
     this.vy=forward*Math.sin(table)+impulse*Math.cos(table)
     // Above the reference launch speed, taper lift growth to keep the
@@ -278,8 +278,8 @@ export class Jump {
       this.gust=(.16+.075*Math.abs(this.wind))*Math.sin(8*this.air+.6*this.wind)
       const path=Math.atan2(this.vy,this.vx+this.wind)
       const freeTrim=clamp(path+.235+.177*this.support+.034*this.pitch+.055*this.gust,-.47,.205)
-      const trim=this.skiAngle+(freeTrim-this.skiAngle)*clamp((this.x-this.releaseX-.48)/.69)
-      this.skiRate+=((trim-this.skiAngle)*(215+60*pressure)-this.skiRate*23)*dt
+      const trim=this.skiAngle+(freeTrim-this.skiAngle)*smooth((this.x-this.releaseX-.48)/.69)*smooth(this.air/(.12+.09*pressure))
+      this.skiRate+=((trim-this.skiAngle)*(215+60*pressure)-this.skiRate*26)*dt
       this.skiAngle+=this.skiRate*dt
       const open=this.air>.068 ? .8+.2*this.quality : 0
       this.openRate+=((open-this.opening)*236-22*this.openRate)*dt

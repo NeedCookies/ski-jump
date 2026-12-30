@@ -81,7 +81,12 @@ export function posture(j) {
   // Keep the release time and impulse independent of the animation curve.
   const progress=clamp(drive/.78)
   const push=releaseFrame*progress*(1+.48*(1-progress)*smooth(progress/.36))
-  const frame=Math.min(flightFrame,mix(push,releaseFrame,smooth(t/.18))+t*60)
+  // Keep the last degrees of knee extension quick, then take longer
+  // to settle onto the skis. Only the pose clock changes.
+  const armFrame=mix(push,releaseFrame,smooth(t/.18))+t*60
+  const settleTime=Math.max(0,t-.04)
+  const delay=12*settleTime*smooth(settleTime/.12)*smooth((j.h.k-10)/20)
+  const frame=Math.min(flightFrame,armFrame-delay)
   const flight=smooth((frame-24)/(flightFrame-24))
   const bank=j.shoulderBank??j.balance
   const lowerBank=j.skiBank??bank
@@ -122,7 +127,7 @@ export function posture(j) {
   const tempo=((j.motionSeed??0)*7.31)%1
   const duration=18+4*tempo
   const lag=5+4*tempo
-  const sweep=extra=>(1-seat)*(1-smooth((frame-16)/(duration+extra)))
+  const sweep=extra=>(1-seat)*(1-smooth((armFrame-16)/(duration+extra)))
   const leftSweep=sweep(variant>=4 && variant<7?lag:0)
   const rightSweep=sweep(variant>=7?lag:0)
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2

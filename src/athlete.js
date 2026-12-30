@@ -24,7 +24,13 @@ function drift(t,seed){
 
 // Carry the hips forwards over the boots while extending, then hand the
 // legs back to the flight clip as they swing behind the body.
-const driveLean=frame=>-.16*smooth((frame-2)/(releaseFrame-2))*(1-smooth((frame-releaseFrame)/20))
+function driveLean(frame){
+  const lean=-.16*smooth((frame-2)/(releaseFrame-2))*(1-smooth((frame-releaseFrame)/20))
+  // Let the knees travel back as the thigh straightens. Use the same
+  // rotation for the release anchor and the live pose.
+  const finish=smooth((frame-11)/4)*(1-smooth((frame-15)/16))
+  return lean+.08*finish
+}
 const seatedShin=T.MathUtils.degToRad(85)
 
 // Work in the model's metre coordinate system, before placing it on the hill.

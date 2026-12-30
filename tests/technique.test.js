@@ -198,7 +198,7 @@ test('К-10 — загрузка ног, резкое разгибание и з
   for(let n=0;n<27;n++)j.tick()
   athlete.pose(j)
   assert.ok(tip(athlete.limbs[1]).z>.45)
-  assert.ok(posture(j).ski>lip.ski+.24)
+  assert.ok(posture(j).ski>lip.ski+.19)
 })
 
 test('К-10 — ранний, поздний и пропущенный толчок дают разные траектории',()=>{
@@ -375,7 +375,7 @@ test('Fly 2 и Fly 3 — при ровном управлении голова �
     while(j.phase==='air' && j.untilLand>.44){
       j.pointer(0,(j.optimal-j.target)/.006)
       j.tick()
-      if(j.air<.58)continue
+      if(j.air<.71)continue
       assert.ok(Math.abs(j.error)<.05)
       athlete.pose(j)
       const shoulders=point(athlete.limbs[0].arm).lerp(point(athlete.limbs[1].arm),.5)
@@ -497,7 +497,7 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
   const {early,late,cue,drive}=new Hill(k).pushWindow
   assert.ok(early-late>=.35 && cue>early)
   const clean=takeoff(k)
-  assert.ok(clean.vy> -1.55 && clean.vy<.06)
+  assert.ok(clean.vy> -1.76 && clean.vy<.06)
   assert.ok(takeoff(k,1.2,1,0).vy<0)
   for(let i=0;i<=36;i++){
     const lead=late+(early-late)*i/36
@@ -687,7 +687,7 @@ test('На К-50 прыгун привстаёт с лавки, а в толчк
 test('На К-90 плавная тяга мыши на себя продлевает полёт после пологого отрыва',()=>{
   function jump(pull){
     const j=takeoff(90)
-    assert.ok(j.vy> -1.55 && j.vy< -1.4)
+    assert.ok(j.vy> -1.76 && j.vy< -1.65)
     j.pointer(0,(j.optimal-j.target)/.006)
     let peak=0
     while(j.phase==='air'){
@@ -710,7 +710,7 @@ test('На малой скорости и после толчка одной н�
     while(j.remaining>.16)j.tick()
     j.press('left')
     if(!one)j.press('right')
-    while(j.air<.62){
+    while(j.air<.72){
       j.steer(j.optimal-j.target,-j.balance)
       j.tick()
     }
@@ -748,13 +748,13 @@ test('На К-90 таз уходит вперёд над ботинками, п�
   const leg=athlete.limbs[0]
   athlete.pose(j)
   const hip=point(athlete.body),boot=point(leg.foot)
-  assert.ok(hip.x-boot.x>.44 && hip.y-boot.y<.76)
+  assert.ok(hip.x-boot.x>.40 && hip.x-boot.x<.43 && hip.y-boot.y<.78)
   let height=point(leg.arm).y
   while(j.air<.2){
     j.tick()
     athlete.pose(j)
     const next=point(leg.arm).y
-    assert.ok(next<=height+.001 && next>height-.035)
+    assert.ok(next<=height+.001 && next>height-.04)
     height=next
   }
 })
@@ -996,4 +996,29 @@ test('К120 — на выполаживании растёт подсед, на 
   }
   assert.equal(split.speed,0)
   assert.equal(posture(split).fall,1)
+})
+
+test('К90 — колени уходят назад до отрыва, лыжи подходят постепенно',()=>{
+  const j=new Jump(new Hill(90),1.2,1)
+  const leg=athlete.limbs[0]
+  j.start()
+  let knee,hip
+  while(j.phase==='run'){
+    if(j.remaining<=.16 && j.left===null){j.press('left');j.press('right')}
+    if(!knee && posture(j).frame>=11){
+      athlete.pose(j)
+      knee=point(leg.knee).x-point(leg.foot).x
+      hip=point(athlete.body).x-point(leg.foot).x
+    }
+    j.tick()
+  }
+  athlete.pose(j)
+  assert.ok(point(leg.knee).x-point(leg.foot).x<knee-.04)
+  assert.ok(point(athlete.body).x-point(leg.foot).x<hip+.13)
+  while(j.air<.15){j.steer(j.optimal-j.target,0);j.tick()}
+  assert.ok(posture(j).ski<0)
+  while(j.air<.56)j.tick()
+  assert.ok(posture(j).flight<.9)
+  while(j.air<.71)j.tick()
+  assert.equal(posture(j).flight,1)
 })
