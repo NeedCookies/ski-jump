@@ -506,7 +506,7 @@ for(const k of hills)test('К-'+k+' — сильный толчок по все�
     assert.equal(j.y,j.h.inrun(j.x))
     if(lead>drive+.02)assert.ok(j.x<0)
     assert.ok(j.quality>.8,lead+' с до края, сила '+j.quality)
-    assert.ok(posture(j).frame>=13)
+    assert.ok(posture(j).frame>=12.8)
     assert.ok(j.vy<=.35 && j.vx>0)
   }
   for(const lead of [0,.04,.56])assert.ok(takeoff(k,1.2,1,lead).quality<.4)
@@ -532,6 +532,35 @@ test('Клик в начале зелёной зоны сразу загружа
       j.tick()
     }
     assert.ok(j.vy<0)
+  }
+})
+
+test('При раннем толчке лыжи отходят от стола ещё во время разгибания ног',()=>{
+  for(const [city,ks] of [['almet',hills],['tagil',[40,60,90,120]]]){
+    for(const k of ks){
+      const j=new Jump(new Hill(k,city))
+      j.start()
+      while(j.remaining>.42)j.tick()
+      j.press('left')
+      j.press('right')
+      while(j.phase==='run')j.tick()
+      const leg=athlete.limbs[0]
+      function clearance(){
+        athlete.pose(j)
+        const pin=point(leg.ski)
+        return pin.y-j.h.inrun(pin.x)
+      }
+      let gap=clearance()
+      let angle=kneeAngle(leg)
+      assert.ok(angle>2.7 && angle<2.82)
+      for(let i=0;i<4;i++){
+        j.tick()
+        const next=clearance()
+        assert.ok(j.x<0 && next>gap && kneeAngle(leg)>angle,city+' К'+k)
+        gap=next
+        angle=kneeAngle(leg)
+      }
+    }
   }
 })
 
@@ -807,7 +836,7 @@ test('К-90 и К-120 — низкий выход и выигрыш в даль�
       const j=new Jump(new Hill(k,city),0)
       j.start()
       while(j.phase==='run'){
-        if(j.remaining<=.2){j.press('left');j.press('right')}
+        if(j.remaining<=j.h.pushWindow.drive){j.press('left');j.press('right')}
         j.tick()
       }
       let peak=0
@@ -997,7 +1026,7 @@ test('К120 — на выполаживании растёт подсед, на 
     const j=new Jump(new Hill(120,'tagil',gate),0,1)
     j.start()
     while(j.phase==='run'){
-      if(j.remaining<=.2 && j.left===null){ j.press('left'); j.press('right') }
+      if(j.remaining<=j.h.pushWindow.drive && j.left===null){ j.press('left'); j.press('right') }
       j.tick()
     }
     return land(j,'left',lead)

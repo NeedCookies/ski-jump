@@ -5,7 +5,10 @@ export const step = 1 / 120
 const g = 9.81
 export const smooth = t => clamp(t)**2*(3-2*clamp(t))
 // Seconds to the lip. The HUD, audio cue and leg drive use the same window.
-const pushWindow={early:.44,late:.08,cue:.5,drive:.20}
+// The impulse peaks before the last 1/60 s of extension. The knees
+// finish opening in the air when there is still table left under the skis.
+const stroke=.20
+const pushWindow={early:.44,late:.08,cue:.5,drive:stroke-1/60}
 // Approximate counter-slope from the club footage. Ease into the climb
 // and back onto the concrete apron over the first and last three metres.
 const uphillLength=30, blend=3, uphillGrade=Math.tan(5*Math.PI/180)
@@ -215,12 +218,14 @@ export class Jump {
     const {late,drive}=this.h.pushWindow
     const elapsed=this.time-t
     const lead=elapsed+(this.phase==='run'?Math.max(0,this.remaining):(this.releaseRemaining??0)-this.air)
-    const age=.16*elapsed/clamp(lead,late,drive)
+    const duration=clamp(lead,late,stroke)
+    const age=.16*elapsed/duration
     // At first the jumper loads the knees. Most of the travel is
     // concentrated in the last tenth of a second before release.
     const extension=age<.032 ? -.063*age/.032 :
       (-.063+1.063*clamp((age-.032)/.15)**1.39)*(1-smooth((age-.245)/.19))
-    const power=clamp((age-.032)/.126)**1.35*Math.exp(-(Math.max(0,age-.21)**2)/.009)
+    const peak=Math.min(.158,.16*drive/duration)
+    const power=clamp((age-.032)/(peak-.032))**1.35*Math.exp(-(Math.max(0,age-.21)**2)/.009)
     return {extension,power}
   }
   launch() {

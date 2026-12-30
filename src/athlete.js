@@ -395,7 +395,7 @@ export class Athlete extends T.Group {
       const tail=this.position.x-.96*Math.cos(p.ski)
       // Fade the last bit of tail support as the ski clears the lip.
       // Dropping it in a single frame makes an early jump snap down.
-      const support=1-smooth(tail/(.14*j.vx))
+      const support=smooth(j.air/.04)*(1-smooth(tail/(.14*j.vx)))
       if(support){
         const floor=j.h.inrun(tail)+.96*Math.sin(p.ski)+.015
         this.position.y+=support*Math.max(0,floor-this.position.y)
