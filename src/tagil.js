@@ -34,7 +34,8 @@ export function tagilSite(selected){
     const bank=1-smooth((x-201)/(finish-201))
     let last
     for(const lane of lanes){
-      const d=x-lane.x,edge=Math.max(4,lane.width(d)+1.4)
+      const d=x-lane.x
+      const edge=lane.innerSide && x>=merge-3?lane.width(d):Math.max(4,lane.width(d)+1.4)
       const y=lane.y+lane.floor(d)
       if(z>lane.z+edge){
         if(!last)return y+bank*Math.min(14,(z-lane.z-edge)*.26)
@@ -49,6 +50,16 @@ export function tagilSite(selected){
   }
   // Looking downhill, positive Z is on the right. Align eye height with the lip.
   const [small,medium,normal,large]=lanes
+  // Both inside boards end just past their final metre marks. Start the
+  // shared surface in world coordinates once both rows of numbers are clear.
+  const endOfMarks=l=>l.x+l.h.atDistance(l.h.hs+6)+.35
+  const merge=Math.max(endOfMarks(small),endOfMarks(medium))
+  for(const [lane,side] of [[small,-1],[medium,1]]){
+    lane.innerSide=side
+    lane.boardEnd=endOfMarks(lane)-lane.x
+    lane.merge=merge-lane.x
+  }
+  const outrun={small,medium,merge,low:medium.z-medium.h.finishWidth/2,high:small.z+small.h.finishWidth/2}
   function platform(lane,x,z){
     const deck=lane.y-1.6
     const base=height(x,z)-.85
@@ -59,7 +70,7 @@ export function tagilSite(selected){
     platform(normal,normal.x,normal.z-10),
     platform(large,large.x,large.z-12)
   ]
-  return {lanes,origin,height,finish,crest,coaches}
+  return {lanes,origin,height,finish,crest,coaches,outrun}
 }
 
 function terrain(group,site,random,Beams){
@@ -239,16 +250,18 @@ function inrun(b,group,lane,label){
 
 function landing(b,group,lane){
   const {h,width,floor}=lane
-  const stop=h.flatX
+  const stop=h.flatX,boardEnd=lane.boardEnd??stop,merge=lane.merge??stop
   const points=[],indices=[]
   let index=0
   for(let x=0;x<stop;){
-    const u=Math.min(stop,x+1.6)
+    const limit=x<boardEnd?boardEnd:x<merge?merge:stop
+    const u=Math.min(limit,x+1.6)
     const y=h.ground(x),v=h.ground(u),w=width(x),d=width(u)
     points.push(x,y,-w,x,y,w,u,v,-d,u,v,d)
     indices.push(index,index+1,index+2,index+1,index+3,index+2)
     index+=4
     for(const s of sides){
+      if(s===lane.innerSide && x>=boardEnd)continue
       b.rail(white,x,y+.25,s*w,u,v+.25,s*d,.57,.115)
       b.rail(x>h.n&&x<h.n+12?red:trim,x,y+.55,s*w,u,v+.55,s*d,.06,.14)
       b.rail(steel,x,y-.18,s*(w-.08),u,v-.18,s*(d-.08),.34,.19)
@@ -260,6 +273,10 @@ function landing(b,group,lane){
     }
     x=u
   }
+  snowSurface(group,points,indices)
+}
+
+function snowSurface(group,points,indices){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geo.setIndex(indices)
@@ -267,6 +284,30 @@ function landing(b,group,lane){
   const piste=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xf8f8f6}))
   piste.receiveShadow=true
   group.add(piste)
+}
+
+function sharedOutrun(group,{small,medium,merge},finish){
+  // Match the longitudinal sampling of both pistes. The two profiles are
+  // still about a metre apart vertically here and meet at the valley floor.
+  const points=[],indices=[],columns=8
+  function edge(lane,x){
+    const d=x-lane.x
+    return [lane.y+lane.h.ground(d),lane.z+lane.innerSide*lane.width(d)]
+  }
+  for(let x=merge;;x=Math.min(x+1.6,finish)){
+    const [y0,z0]=edge(medium,x),[y1,z1]=edge(small,x)
+    for(let i=0;i<=columns;i++){
+      const t=i/columns,a=points.length/3,b=a+columns+1
+      points.push(x,mix(y0,y1,smooth(t)),mix(z0,z1,t))
+      if(i<columns && x<finish)indices.push(a,a+1,b,a+1,b+1,b)
+    }
+    if(x===finish)break
+  }
+  snowSurface(group,points,indices)
+}
+
+function markings(b,group,lane){
+  const {h,width}=lane
   for(const [m,col] of [[h.k,red],[h.hs,shadow]]){
     const x=h.atDistance(m)
     b.box(col,x,h.ground(x)+.013,0,.17,.035,2*width(x),Math.atan(h.grade(x)))
@@ -330,8 +371,12 @@ function stadium(b,group,site,label){
   b.box(trim,231,base+10,17,12,2.4,6.6)
   b.box(white,231,base+11.3,17,12.3,.28,6.9)
   b.box(glass,237.05,base+10,17,.14,1.3,5.9)
-  const {finish,crest}=site
-  for(const lane of site.lanes){
+  const {finish,crest,outrun}=site
+  const {low,high}=outrun
+  sharedOutrun(group,outrun,finish)
+  b.box(white,finish,crest+.64,(low+high)/2,.2,1.35,high-low)
+  label(group,'НИЖНИЙ ТАГИЛ    /    К-40  ·  К-60',finish-.11,crest+.65,(low+high)/2,16,1.04,'#53554f')
+  for(const lane of site.lanes.slice(2)){
     const w=lane.h.finishWidth
     b.box(white,finish,crest+.64,lane.z,.2,1.35,w)
     label(group,'НИЖНИЙ ТАГИЛ    /    К-'+lane.h.k,finish-.11,crest+.65,lane.z,Math.min(11,w-.2),1.04,'#53554f')
@@ -389,6 +434,7 @@ export function tagilCourse(h,Beams,label){
     section.name='Аист К-'+lane.h.k
     inrun(frame,section,lane,label)
     landing(frame,section,lane)
+    markings(frame,section,lane)
     frame.finish(section)
     group.add(section)
   }

@@ -98,3 +98,20 @@ test('На дальнем ракурсе перед зоной толчка ви
     }
   }
 })
+
+test('К-40 и К-60 — после метража остаются только внешние борта общего выката',()=>{
+  for(const k of [40,60]){
+    const {outrun,lanes,finish}=tagilSite(new Hill(k,'tagil'))
+    const {small,medium,merge,low,high}=outrun
+    assert.deepEqual(lanes.map(l=>l.innerSide),[-1,1,undefined,undefined])
+    for(const lane of [small,medium]){
+      const {h,x}=lane
+      const end=h.atDistance(h.hs+6)
+      assert.ok(lane.boardEnd>end && lane.boardEnd-end<.5)
+      assert.ok(lane.boardEnd<=lane.merge && lane.merge<h.bottomX)
+      assert.equal(x+lane.merge,merge)
+      assert.ok(Math.abs(x+h.flatX-finish)<1e-8)
+    }
+    assert.equal(high-low,30)
+  }
+})
