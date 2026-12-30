@@ -1,4 +1,5 @@
-import {PerspectiveCamera,Vector3} from 'three'
+import {PerspectiveCamera,Vector3,Raycaster} from 'three'
+import {course} from '../src/course.js'
 import {orbitCamera} from '../src/world.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -113,5 +114,27 @@ test('К-40 и К-60 — после метража остаются только
       assert.ok(Math.abs(x+h.flatX-finish)<1e-8)
     }
     assert.equal(high-low,30)
+  }
+})
+
+test('Судейская К-90 стоит вне линии кресел, из обоих окон видны стол и склон',t=>{
+  const h=new Hill(90,'tagil')
+  const previous=globalThis.document
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+  globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
+  const scene=course(h)
+  scene.updateMatrixWorld(true)
+  const {judges90:j,origin}=scene.userData.site
+  const chairEdge=14.9-1.92/2
+  assert.ok(chairEdge-(j.z+j.width/2+.12)>.6)
+  assert.ok(j.z-j.width/2-.16>origin.z+origin.width(j.x+j.length/2-origin.x)+1.15)
+  assert.ok(j.eye<origin.y)
+  for(const s of [-1,1]){
+    const window=new Vector3(j.x+s*j.length/4-origin.x,j.eye-(s+1)*.68-origin.y,j.z-j.width/2-.25-origin.z)
+    for(const x of [0,5,20,40,60,h.n,h.atDistance(h.hs)]){
+      const delta=new Vector3(x,x===0?.12:h.ground(x)+.25,0).sub(window)
+      const ray=new Raycaster(window,delta.clone().normalize(),0,delta.length()-.05)
+      assert.equal(ray.intersectObject(scene).length,0)
+    }
   }
 })

@@ -70,7 +70,9 @@ export function tagilSite(selected){
     platform(normal,normal.x,normal.z-10),
     platform(large,large.x,large.z-12)
   ]
-  return {lanes,origin,height,finish,crest,coaches,outrun}
+  // The K-90 judging windows are on the piste side of the lift corridor.
+  const judges90={x:65,z:11.35,eye:47.2,length:12.4,width:3.6}
+  return {lanes,origin,height,finish,crest,coaches,outrun,judges90}
 }
 
 function terrain(group,site,random,Beams){
@@ -327,10 +329,28 @@ function markings(b,group,lane){
   numbers(group,{...lane,x:0,y:0,z:0,lanes:[lane]},h.k)
 }
 
+function judgingBox90(b,site){
+  const {x,z,eye,length,width}=site.judges90
+  // Two stepped bays with wraparound glazing on the uphill and downhill ends.
+  for(const s of sides){
+    const a=x+s*length/4,y=eye-(s+1)*.68
+    const base=site.height(a+length/4,z)-.85,top=y-2.15
+    b.box(steel,a,(base+top)/2,z,length/2-.45,top-base,width-.45)
+    b.box(cream,a,y-.32,z,length/2,4,width)
+    b.box(trim,a,y+1.79,z,length/2+.24,.22,width+.24)
+    const face=z-width/2-.025
+    b.box(glass,a,y,face,length/2-.25,1.98,.06)
+    for(const t of sides)b.box(white,a+t*length/12,y,face-.04,.08,2,.07)
+    b.box(glass,a+s*(length/4+.025),y,z,.06,1.98,width-.25)
+    b.box(white,a+s*(length/4+.07),y,z,.06,2,.08)
+    b.box(white,a,y-1.04,face,length/2,.12,.27)
+  }
+}
+
 function stadium(b,group,site,label){
   const {height}=site
-  // Judges' booths at the left edge, in the gap and above the right bank.
-  for(const [x,z,n] of [[105,62,2],[58,22,2],[22,-65,4]]){
+  judgingBox90(b,site)
+  for(const [x,z,n] of [[105,62,2],[22,-65,4]]){
     const y=height(x,z)
     for(let i=0;i<n;i++){
       const a=x+i*4,l=y-i*1.35
