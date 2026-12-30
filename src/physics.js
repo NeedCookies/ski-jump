@@ -222,7 +222,7 @@ export class Jump {
     const age=.16*elapsed/duration
     // At first the jumper loads the knees. Most of the travel is
     // concentrated in the last tenth of a second before release.
-    const extension=age<.032 ? -.063*age/.032 :
+    const extension=age<.032 ? -.063*smooth(age/.032) :
       (-.063+1.063*clamp((age-.032)/.15)**1.39)*(1-smooth((age-.245)/.19))
     const peak=Math.min(.158,.16*drive/duration)
     const power=clamp((age-.032)/(peak-.032))**1.35*Math.exp(-(Math.max(0,age-.21)**2)/.009)

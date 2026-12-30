@@ -79,7 +79,8 @@ export function posture(j) {
   // Build extension gradually, keeping the fastest frames near the lip.
   // Keep the release time and impulse independent of the animation curve.
   const progress=clamp(drive/.78)
-  const push=releaseFrame*progress*(1+.48*(1-progress)*smooth(progress/.36))
+  const acceleration=(.30+.18*smooth(progress/.82))*smooth(progress/.38)
+  const push=releaseFrame*progress*(1+acceleration*(1-progress))
   // Keep the last degrees of knee extension quick, then take longer
   // to settle onto the skis. Only the pose clock changes.
   const armFrame=mix(push,releaseFrame,smooth(t/.18))+t*60
