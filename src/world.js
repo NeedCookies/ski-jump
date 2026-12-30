@@ -4,6 +4,7 @@ import {course} from './course.js'
 import {aisle,runHalfWidth} from './retroStart.js'
 import {clamp} from './physics.js'
 import {complex} from './terrain.js'
+import {forestHorizon} from './horizon.js'
 import {maidan} from './valley.js'
 
 const V = (x,y,z)=>new T.Vector3(x,y,z)
@@ -13,9 +14,9 @@ function sky() {
   const geo=new T.SphereGeometry(340,100,64)
   const pos=geo.attributes.position, uv=geo.attributes.uv
   const tint=[]
-  // Wrap a 180° panorama across both camera directions. Mirror behind the course.
+  // Keep the sphere seam continuous at the back of the panorama.
   for(let i=0;i<pos.count;i++) {
-    const a=Math.atan2(pos.getZ(i),pos.getX(i))
+    const a=Math.PI*(1-2*uv.getX(i))
     uv.setXY(i,.72+a/Math.PI,.5+Math.asin(clamp(pos.getY(i)/340,-1,1))*3/Math.PI)
     // Below the panorama fade to haze instead of stretching its last
     // row into vertical stripes during the high aerial view.
@@ -257,6 +258,11 @@ export class World {
     this.camera=new T.PerspectiveCamera(65,1,.04,500)
     this.scene.background=new T.Color(0xaccfe8)
     this.sky=sky()
+    this.tagilSky=new T.TextureLoader().load('/tagil.png')
+    this.tagilSky.wrapS=T.MirroredRepeatWrapping
+    this.tagilSky.colorSpace=T.SRGBColorSpace
+    this.tagilSky.offset.y=-.065
+    this.horizon=forestHorizon(this.tagilSky)
     this.valley=this.sky.material.map
     this.sky.renderOrder=-10
     this.athlete=athlete
@@ -269,7 +275,7 @@ export class World {
     shadow.normalBias=.018
     shadow.bias=-.00015
     this.fill=new T.HemisphereLight(0xc9ddff,0xd4e3ff,1.87)
-    this.scene.add(this.sky,this.athlete,this.fill,this.sun,this.sun.target)
+    this.scene.add(this.sky,this.horizon,this.athlete,this.fill,this.sun,this.sun.target)
   }
   freeCamera(replay,orbit){
     const free=new FreeCamera(this.h,this.track.userData.site)
@@ -306,15 +312,10 @@ export class World {
     this.fill.color.set(h.retro?0xb6cff1:0xc9ddff)
     this.scene.background.set(h.retro?0xc7d8e6:0xaccfe8)
     this.sky.material.color.set(h.retro?0xffeee0:0xffffff)
+    this.horizon.material.color.copy(this.sky.material.color)
     this.sky.scale.setScalar(h.retro?1:6)
     this.camera.far=h.retro?500:2400
     this.scene.fog=new T.FogExp2(h.retro?0xc8d7e6:0xd9e8f6,.008)
-    if(h.tagil && !this.tagilSky){
-      this.tagilSky=new T.TextureLoader().load('/tagil.png')
-      this.tagilSky.wrapS=T.MirroredRepeatWrapping
-      this.tagilSky.colorSpace=T.SRGBColorSpace
-      this.tagilSky.offset.y=-.065
-    }
     this.sky.material.map=h.tagil?this.tagilSky:this.valley
     this.sky.rotation.y=h.tagil?-.58:h.retro?.1:0
   }
@@ -343,6 +344,7 @@ export class World {
     }
     this.scene.fog.density=j.h.tagil?(overview?.00155:.0029):j.h.retro?(overview?.0025:.0041):.00095
     this.sky.position.copy(this.camera.position)
+    this.horizon.position.copy(this.camera.position)
     if(overview instanceof FreeCamera){
       this.camera.getWorldDirection(this.sun.target.position).multiplyScalar(14).add(this.camera.position)
     }else if(overview && j.h.retro)this.sun.target.position.set(-j.h.length*.53,j.y*.36,0)
