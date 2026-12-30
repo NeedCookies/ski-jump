@@ -83,6 +83,13 @@ export class Hill {
   }
 }
 
+// A comparison index for the HUD only. Use the same range on every hill.
+export function difficulty({gate,gates},wind){
+  const bar=.16-.32*(gate-1)/(gates-1)
+  const air=-.05*wind
+  return {bar,air,total:1+bar+air}
+}
+
 export class Jump {
   constructor(hill, wind = 1.2, spread = 1) {
     this.h = hill

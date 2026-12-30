@@ -185,6 +185,28 @@ input[type=range]{width:40%}
 #startGate {pointer-events:auto;max-width:none;padding:5px;font-weight:700}
 @media(max-width:780px){
   #hud header {align-items:flex-start}
-  .hill {flex-wrap:wrap;width:fit-content;max-width:calc(100% - 150px);justify-content:space-between}
-  .conditions {flex-basis:100%}
+  .panel.hill {display:grid;grid-template-columns:auto auto;gap:3px 8px}
+}
+.difficulty {display:flex;align-items:center;gap:6px}
+#factor {color:#ffbd8b;font-variant-numeric:tabular-nums}
+#info {height:30px;width:30px;border:1px solid #ffffff80;border-radius:50%;font:italic 700 17px Georgia,serif}
+#info[aria-expanded=true] {background:white;color:#17334f}
+.hill:has(#formula:not([hidden])) {position:relative;z-index:5}
+#formula {position:absolute;top:calc(100% + 6px);right:0;width:min(345px,90vw);border-radius:12px;padding:16px;background:#10273ff7;box-shadow:0 6px 20px #0003;font:500 14px/1.45 Manrope,sans-serif}
+#calculation {display:block;color:#ffbd8b;margin-bottom:8px;font-size:16px}
+#formula p {margin-top:7px}
+@media(max-width:780px){
+  .conditions {grid-column:1/-1}
+  .difficulty {grid-column:1/-1;justify-content:space-between}
+  #formula {left:0;right:auto}
+}
+@media(max-width:370px){
+  #hud header nav {gap:4px}
+  #hud .round {width:35px}
+  .panel.hill {gap:3px 4px;padding:4px 6px}
+}
+
+@media(max-height:460px){
+  #formula {font-size:12px;line-height:1.3;padding:10px}
+  #calculation {font-size:14px}
 }

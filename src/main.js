@@ -2,7 +2,7 @@ import {inject, pageview} from '@vercel/analytics'
 import {countStart,showStats} from './stats.js'
 import jumperUrl from '../models/jumper.glb?url&inline'
 import {tagilHills} from './tagilProfile.js'
-import {Hill, Jump, step, hills, clamp} from './physics.js'
+import {Hill, Jump, step, hills, clamp, difficulty} from './physics.js'
 import {Replay} from './replay.js'
 import {icon} from './icons.js'
 import {audioOn, windSound, beep, snowContact} from './audio.js'
@@ -39,6 +39,28 @@ let wind=settings.windMode==='auto'?1.2:Number(settings.windMode)
 function windName(value) {
   return value===0?'Штиль':(value>0?'Встречный ':'Попутный ')+decimal(Math.abs(value))+' м/с'
 }
+const factorText=n=>n.toFixed(3).replace('.',',')
+function showDifficulty(h,value){
+  const {bar,air,total}=difficulty(h,value)
+  const term=n=>(n<0?' − ':' + ')+factorText(Math.abs(n))
+  $('factor').textContent=factorText(total)
+  $('calculation').textContent='1'+term(bar)+term(air)+' = '+factorText(total)
+}
+function explain(show){
+  $('formula').hidden=!show
+  $('info').setAttribute('aria-expanded',String(show))
+}
+$('info').onpointerenter=e=>{if(e.pointerType==='mouse')explain(true)}
+$('info').onpointerleave=e=>{if(e.pointerType==='mouse')explain(false)}
+$('info').onclick=e=>{
+  explain(e.pointerType==='mouse'||$('formula').hidden)
+  if($('formula').hidden)$('info').blur()
+}
+$('info').onblur=()=>explain(false)
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch' && e.target===$('scene'))return
+  if(!$('formula').hidden && !e.target.closest('.difficulty'))explain(false)
+})
 function updateWind() {
   for(const label of document.querySelectorAll('.wind')) {
     label.textContent=windName(wind)
@@ -196,7 +218,7 @@ function preferences() {
     settings.windMode=e.target.value
     if(!jump || jump.phase==='ready') {
       nextWind()
-      if(jump) jump.wind=wind
+      if(jump){jump.wind=wind;showDifficulty(jump.h,wind)}
     }
     save()
   }
@@ -216,13 +238,13 @@ function preferences() {
 function records() {
   modal('Рекорды · '+venue.name,venue.hills.map(k=>{
     const record = settings.records[hillKey(venue.id,k)]
-    return row('К-'+k+(venue.id==='almet' && k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20'+(record.gate?' · лавка '+record.gate:'')+'</span>' : '—')
+    return row('К-'+k+(venue.id==='almet' && k>50?' <span>Ретро</span>':''), record ? decimal(record.distance)+' м <span> · '+decimal(record.style)+' / 20'+(record.gate?' · лавка '+record.gate:'')+(record.difficulty?' · сложность '+factorText(record.difficulty)+' · '+windName(record.wind):'')+'</span>' : '—')
   }).join('')+'<p>Здесь сохраняется самый дальний прыжок с устойчивой посадкой на каждом трамплине в этом браузере.</p><p>К — расчётная точка приземления, отмеченная красной линией.</p>'+(venue.id==='almet'?'<p>К-70 и К-90 — игровые реконструкции недостроенных трамплинов.</p>':''))
 }
 function saveLanding(j) {
   const k=hillKey(j.h.city,j.h.k), best=settings.records[k]
   j.record = !j.unstable && (!best || j.distance>best.distance || j.distance===best.distance && j.style>best.style)
-  if(j.record) { settings.records[k] = {distance:j.distance,style:j.style,gate:j.h.gate??undefined}; save() }
+  if(j.record) { settings.records[k] = {distance:j.distance,style:j.style,gate:j.h.gate,wind:j.wind,difficulty:difficulty(j.h,j.wind).total}; save() }
 }
 function result() {
   const j=jump
@@ -355,6 +377,8 @@ async function play(restored=null) {
     $('finish').hidden=true
     $('menu').hidden=true
     $('game').hidden=false
+    explain(false)
+    showDifficulty(h,jump.wind)
     $('hill').textContent='К-'+h.k
     $('startGate').innerHTML=$('gate').innerHTML
     $('startGate').value=String(h.gate)
@@ -524,6 +548,7 @@ const fingers=e=>Array.from(e.targetTouches).sort((a,b)=>a.identifier-b.identifi
 const span=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
 canvas.ontouchstart=e=>{
   e.preventDefault()
+  if(!$('formula').hidden){explain(false);return}
   if(!jump || dialog.open || drag || replay || overview || busy)return
   const previous=contacts.length
   contacts=fingers(e)
@@ -562,6 +587,8 @@ canvas.ontouchend=canvas.ontouchcancel=e=>{
 }
 document.onkeydown=e=>{
   if (dialog.open || !jump || e.target.closest('#startGate')) return
+  if(e.code==='Escape' && !$('formula').hidden){explain(false);return}
+  if(e.target===$('info') && e.code==='Space' && !$('formula').hidden)return
   if(!$('finish').hidden){
     if(e.repeat)return
     if(e.code==='Escape')return menu()

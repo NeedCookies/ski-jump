@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Hill,Jump,step,hills} from '../src/physics.js'
+import {Hill,Jump,step,hills,difficulty} from '../src/physics.js'
 import {complex,stairEnd,stairLevel} from '../src/terrain.js'
 import {posture} from '../src/pose.js'
 import {athlete as a,point,kneeAngle,tip,torsoAngle} from './athlete.js'
@@ -604,6 +604,19 @@ test('На каждом трамплине более высокая лавка 
         assert.ok(j.vx>last,city+' K'+k+' №'+gate)
         last=j.vx
       }
+    }
+  }
+})
+
+test('Сложность растёт при снижении лавки и при попутном ветре',()=>{
+  for(const h of [new Hill(50),new Hill(90,'tagil'),new Hill(120,'tagil')]){
+    const value=(gate,wind)=>difficulty({gate,gates:h.gates},wind).total
+    assert.equal(value((h.gates+1)/2,0),1)
+    assert.equal(value(1,0).toFixed(3),'1.160')
+    assert.equal(value(h.gates,0).toFixed(3),'0.840')
+    for(let n=1;n<h.gates;n++){
+      assert.ok(value(n,0)>value(n+1,0))
+      assert.ok(value(n,-1)>value(n,0) && value(n,0)>value(n,1))
     }
   }
 })

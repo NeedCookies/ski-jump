@@ -54,6 +54,17 @@
           <strong id="hill"></strong>
           <label class="startGate">Лавка <select id="startGate" aria-label="Стартовая лавка"></select><b id="activeGate" hidden></b></label>
           <span class="conditions"><span data-icon="wind"></span><span class="wind"></span></span>
+          <div class="difficulty">
+            <span>Сложность</span><b id="factor"></b>
+            <button id="info" aria-label="Как рассчитывается сложность" aria-describedby="formula" aria-expanded="false">i</button>
+            <div id="formula" role="tooltip" hidden>
+              <b id="calculation"></b>
+              Чем больше число, тем сложнее прыгнуть далеко на этом трамплине.
+              <p>Лавка №1 даёт +0,16, самая высокая −0,16. Между ними поправка меняется равными шагами.</p>
+              <p>Каждый 1 м/с встречного ветра снижает сложность на 0,05, попутного — повышает на 0,05.</p>
+              <p>Коэффициент служит для сравнения и не влияет на очки.</p>
+            </div>
+          </div>
         </div>
         <nav>
           <button data-do="camera" class="round" data-icon="camera" title="Сменить камеру (F1)"></button>
