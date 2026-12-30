@@ -401,20 +401,53 @@ function stadium(b,group,site,label){
     b.box(white,finish,crest+.64,lane.z,.2,1.35,w)
     label(group,'НИЖНИЙ ТАГИЛ    /    К-'+lane.h.k,finish-.11,crest+.65,lane.z,Math.min(11,w-.2),1.04,'#53554f')
   }
+  grandstand(b,finish,crest)
+  accessRoad(b,site)
+  lodge(b,group,site,label)
+}
+
+function grandstand(b,finish,crest){
   // Two banks of seating across the service road, facing only the large hills.
-  for(const z of [-40,-2]){
+  const banks=[-40,-2],bankWidth=36
+  const left=banks[0]-bankWidth/2,right=banks[1]+bankWidth/2
+  const center=(left+right)/2,width=right-left
+  for(const z of banks){
     for(let i=0;i<15;i++){
-      b.box(steel,finish+10.5+i,crest+.21*i-.14,z,1.02,.42*i+.48,36)
-      b.box(i%4===0?red:trim,finish+10.5+i,crest+.42*i+.19,z,.62,.22,35.8)
+      b.box(steel,finish+10.5+i,crest+.21*i-.14,z,1.02,.42*i+.48,bankWidth)
+      b.box(i%4===0?red:trim,finish+10.5+i,crest+.42*i+.19,z,.62,.22,bankWidth-.2)
       for(const aisle of [-15,0,15])b.box(white,finish+10.5+i,crest+.42*i+.31,z+aisle,1,.08,1.4)
     }
   }
-  b.box(cream,finish+29,crest+5,-21,8,11,45)
-  b.box(glass,finish+24.9,crest+8.5,-21,.25,3,44)
-  b.box(trim,finish+28,crest+10.6,-21,12,.5,46)
-  for(let z=-42;z<=0;z+=3)b.box(white,finish+24.6,crest+8.5,z,.23,3.2,.18)
-  accessRoad(b,site)
-  lodge(b,group,site,label)
+
+  // The lower storeys sit behind the seating. Extend the footings into
+  // the falling ground on the road to the lodge.
+  const back=finish+33,front=finish+25
+  b.box(trim,back-4,crest+3.9,center,8,11.8,width)
+  b.box(white,back-4.5,crest+9.92,center,9.5,.32,width+.5)
+  for(let z=left+2;z<right-1;z+=3.5){
+    b.box(glass,front-.04,crest+8.05,z,.1,1.92,3.15)
+    for(const y of [1.85,5,8.05])b.box(glass,back+.04,crest+y,z,.1,1.6,2.4)
+  }
+
+  // From the hills, +Z is the right end. The commentators sit above
+  // the projecting gallery, with uninterrupted views towards the inruns.
+  const span=25,z=right-2-span/2,face=front-5
+  b.box(steel,face+2.5,crest+9.15,z,5,1.65,span)
+  b.box(white,face+2.5,crest+8.3,z,5.4,.28,span+.4)
+  b.box(trim,(face+back)/2,crest+12.15,z,back-face,4.4,span)
+  for(const y of [9.4,12.34]){
+    const h=y<10?1.12:2.55
+    b.box(glass,face-.06,crest+y,z,.14,h,span-.42)
+    for(let i=-4;i<=4;i++)b.box(steel,face-.15,crest+y,z+i*2.5,.08,h,.09)
+    for(const side of sides){
+      const edge=z+side*(span/2+.03)
+      b.box(glass,face+2.2,crest+y,edge,4.2,h,.11)
+      b.box(steel,face+2.2,crest+y,edge+side*.08,.1,h,.09)
+    }
+  }
+  b.box(white,face-.15,crest+10.2,z,.48,.34,span+.46)
+  b.box(shadow,back-7,crest+14.38,z,15,.28,span+1)
+  b.box(white,back-7,crest+14.62,z,15.2,.22,span+1.2)
 }
 
 export function tagilCourse(h,Beams,label){
