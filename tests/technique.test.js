@@ -952,7 +952,7 @@ test('После схода с лавки прыгун может чуть пр�
     j.motionSeed=seed
     j.start()
     const bends=[]
-    for(let i=0;i<=168;i++){
+    for(let i=0;i<=330;i++){
       athlete.pose(j)
       const pitch=posture(j).pitch
       for(const leg of athlete.limbs){
@@ -964,12 +964,32 @@ test('После схода с лавки прыгун может чуть пр�
     }
     return {bends,speed:j.speed}
   }
-  const direct=sample(0),settle=sample(.31)
-  assert.ok(Math.abs(direct.bends[108]-direct.bends[84])<.001)
-  assert.ok(settle.bends[108]-settle.bends[84]>.09)
-  assert.equal(settle.bends.at(-1),direct.bends.at(-1))
+  const direct=sample(0),settle=sample(93.4)
+  const baseline=direct.bends.at(-1)
+  assert.ok(direct.bends.slice(96).every(angle=>Math.abs(angle-baseline)<.001))
+  const peak=Math.max(...settle.bends.slice(96))
+  assert.ok(peak-baseline>.03 && peak-baseline<.08)
+  assert.equal(settle.bends.at(-1),baseline)
   assert.equal(settle.speed,direct.speed)
-  assert.deepEqual(settle,sample(.31))
+  assert.deepEqual(settle,sample(93.4))
+})
+
+test('Повторный подъём на разгоне встречается в 10% попыток в разное время',()=>{
+  const j=new Jump(new Hill(50))
+  j.start()
+  const peaks=[]
+  for(let seed=0;seed<100;seed++){
+    j.motionSeed=seed+.5
+    let peak=0,at=0
+    for(let i=96;i<=330;i++){
+      j.time=i/120
+      const {rise}=posture(j)
+      if(rise>peak){peak=rise;at=j.time}
+    }
+    if(peak)peaks.push(at)
+  }
+  assert.equal(peaks.length,10)
+  assert.ok(Math.max(...peaks)-Math.min(...peaks)>.4)
 })
 
 test('К120 — на выполаживании растёт подсед, на две лыжи можно сесть дальше',()=>{

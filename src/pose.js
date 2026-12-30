@@ -9,28 +9,27 @@ export const releaseFrame=14, flightFrame=48
 export const glideLift=.121
 // Settle into the tuck after leaving the bar. Reuse the attempt seed
 // so seeking in a replay needs neither a clock nor a new random sample.
-function startPose(time,seed){
-  if(time>=1.38)return {seat:0,rise:0,settle:0}
+function startPose(time,seed,k){
+  if(time>=2.75)return {seat:0,rise:0,settle:0}
   const pace=seed*1.73%1
   const lift=.24+.055*pace
   const tuck=.64+.13*pace
   const seat=1-smooth((time-.04)/(tuck-.04))
   const push=(.107+.02*(seed*2.39%1))*smooth(time/lift)*(1-smooth((time-lift)/(tuck-lift)))
-  // Some starts settle directly. Others briefly load and unload the
-  // knees while the skis keep sliding along the same grooves.
-  const depth=clamp((seed*3.17%1-.2)/.8)
-  const t=time-tuck
-  const dip=smooth((t+.20)/.20)*(1-smooth(t/.15))
-  const rebound=smooth(t/.19)*(1-smooth((t-.19)/.36))
-  // Shoulders follow the legs a fraction later.
-  const settle=.034*depth*smooth((t-.05)/.19)*(1-smooth((t-.24)/.36))
-  return {seat,rise:push+depth*(.034*rebound-.018*dip),settle}
+  // motionSeed is uniform in [0,100). One attempt in ten shifts
+  // weight once, after settling into the tuck and before the takeoff.
+  if(seed<90)return {seat,rise:push,settle:0}
+  const delay=.06+(.21+.90*smooth((k-20)/50))*(seed*3.17%1)
+  const t=time-tuck-delay
+  const height=.018+.009*(seed*2.83%1)
+  const shift=t=>smooth(t/.32)*(1-smooth((t-.36)/.39))
+  return {seat,rise:push+height*shift(t),settle:.55*height*shift(t-.05)}
 }
 
 export function posture(j) {
   const running=j.phase==='ready'||j.phase==='run'
   const out=j.phase==='out'||j.phase==='result'
-  const {seat,rise,settle}=startPose(j.time,j.motionSeed??0)
+  const {seat,rise,settle}=startPose(j.time,j.motionSeed??0,j.h.k)
   const slope=Math.atan(j.h.grade(j.x)), table=Math.atan(j.h.runGrade(j.x))
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
