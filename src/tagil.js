@@ -4,8 +4,9 @@ import {tagilHills} from './tagilProfile.js'
 import {numbers} from './metres.js'
 import {pine} from './woodland.js'
 
-const white=0xe6edf3,ice=0xddeefd,steel=0x9caebd,shadow=0x536980,blue=0x175285,
-  red=0xcc3339,glass=0x2a5068,cream=0xe5cf97
+const white=0xf2f1e9,ice=0xf3f4f1,steel=0xadaea7,shadow=0x585956,trim=0xc9cbc1,
+  red=0xcc3339,glass=0x454947,cream=0xe5cf97
+const roadWidth=8.8
 const sides=[-1,1]
 const mix=T.MathUtils.lerp
 
@@ -42,7 +43,9 @@ export function tagilSite(selected){
       if(z>=lane.z-edge)return y
       last={y,z:lane.z-edge}
     }
-    return last.y+bank*Math.min(18,(last.z-z)*.23)
+    // The ground falls away under the K-120 coaching platform.
+    const apron=smooth((last.z-z)/6)*(1-smooth((Math.abs(x-large.x)-4)/12))
+    return last.y+bank*(Math.min(18,(last.z-z)*.23)-3.4*apron)
   }
   // Looking downhill, positive Z is on the right. Align eye height with the lip.
   const [small,medium,normal,large]=lanes
@@ -53,8 +56,8 @@ export function tagilSite(selected){
   }
   const coaches=[
     platform(medium,small.x-9,small.z+11),
-    platform(normal,normal.x+5,normal.z-10),
-    platform(large,large.x+14,large.z-12)
+    platform(normal,normal.x,normal.z-10),
+    platform(large,large.x,large.z-12)
   ]
   return {lanes,origin,height,finish,crest,coaches}
 }
@@ -141,13 +144,13 @@ function inrun(b,group,lane,label){
   const length=large?6.6:3.96,center=rear+length/2-1.98,front=center+length/2
   b.box(white,center,y+1.48,0,length,3,4.6)
   b.box(glass,front+.02,y+1.73,0,.06,1.22,3.9)
-  b.box(blue,center,y+3.06,0,length+.54,.21,5.1)
-  label(group,'К-'+h.k,front+.055,y+.59,0,2.7,.73,'#155286',true)
+  b.box(trim,center,y+3.06,0,length+.54,.21,5.1)
+  label(group,'К-'+h.k,front+.055,y+.59,0,2.7,.73,'#53554f',true)
   if(large){
     // Separate lift core beside the stair tower, opening into the start cabin.
     const bottom=floor(rear)-1.4,roof=y+3.85,z=3.55
     b.box(steel,rear,(bottom+roof)/2,z,2.85,roof-bottom,2.55)
-    b.box(blue,rear,roof,z,3.16,.22,2.89)
+    b.box(trim,rear,roof,z,3.16,.22,2.89)
     b.box(glass,rear,(bottom+roof)/2,z+1.29,1.8,roof-bottom,.06)
     for(let level=y;level>bottom;level-=3.2)
       b.box(white,rear,level,z+1.34,2.8,.14,.12)
@@ -198,11 +201,11 @@ function inrun(b,group,lane,label){
     b.beam(ice,a,Y-.095,end,E-.095,0,.19,h.track)
     b.beam(shadow,a,Y-.29,end,E-.29,0,.22,h.track+2.1)
     for(const s of sides){
-      b.beam(0x91b3c8,a,Y+.016,end,E+.016,s*.16,.019,.136)
-      b.beam(0xcbe4f3,a,Y+.028,end,E+.028,s*.16,.016,.085)
+      b.beam(0x999b97,a,Y+.016,end,E+.016,s*.16,.019,.136)
+      b.beam(0xe0e1dc,a,Y+.028,end,E+.028,s*.16,.016,.085)
       const z=s*(w+1)
       b.beam(white,a,Y+.115,end,E+.115,w*s,.24,.11)
-      b.beam(blue,a,Y+.235,end,E+.235,w*s,.035,.115)
+      b.beam(trim,a,Y+.235,end,E+.235,w*s,.035,.115)
       if(s===-1 && a<start+h.gates*(large?.56:.51))continue
       b.box(white,a,Y+.44,z,.055,1.02,.055)
       for(const r of [.44,.94])b.beam(white,a,Y+r,end,E+r,z,.056)
@@ -215,7 +218,7 @@ function inrun(b,group,lane,label){
   for(let i=0;i<h.gates;i++){
     const a=start+i*(large?.56:.51),v=h.inrun(a)
     b.box(white,a,v-.1,-w-1.55,.56,.19,2.94)
-    b.box(blue,a,v+.1,w-.068,.09,.19,.04)
+    b.box(trim,a,v+.1,w-.068,.09,.19,.04)
     b.box(white,a,v+.48,-w-3,.06,1.04,.06)
     b.beam(white,a,v+.98,a+.56,h.inrun(a+.56)+.98,-w-3,.065)
   }
@@ -229,9 +232,9 @@ function inrun(b,group,lane,label){
     const x=-.25-i*.5,top=h.inrun(x)-.19,base=floor(x)-.3
     b.box(white,x,(top+base)/2,s*(w+.98),.502,top-base,.105)
   }
-  b.box(blue,-.072,-.28,0,.16,.51,h.track+2.1)
+  b.box(trim,-.072,-.28,0,.16,.51,h.track+2.1)
   for(const s of sides)b.box(steel,-.22,-depthAtLip/2,s*(w+1),.46,depthAtLip,.13)
-  label(group,'АИСТ    /    К-'+h.k,.009,-.25,0,3.06,.43,'#155286',true)
+  label(group,'АИСТ    /    К-'+h.k,.009,-.25,0,3.06,.43,'#53554f',true)
 }
 
 function landing(b,group,lane){
@@ -247,7 +250,7 @@ function landing(b,group,lane){
     index+=4
     for(const s of sides){
       b.rail(white,x,y+.25,s*w,u,v+.25,s*d,.57,.115)
-      b.rail(x>h.n&&x<h.n+12?red:blue,x,y+.55,s*w,u,v+.55,s*d,.06,.14)
+      b.rail(x>h.n&&x<h.n+12?red:trim,x,y+.55,s*w,u,v+.55,s*d,.06,.14)
       b.rail(steel,x,y-.18,s*(w-.08),u,v-.18,s*(d-.08),.34,.19)
       if(x<h.k*.48 && index%12===4){
         b.box(steel,x,(floor(x)+y)/2-.32,s*(w-.5),.22,y-floor(x)+.42,.22)
@@ -261,16 +264,16 @@ function landing(b,group,lane){
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  const piste=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xf1f8ff}))
+  const piste=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xf8f8f6}))
   piste.receiveShadow=true
   group.add(piste)
-  for(const [m,col] of [[h.k,red],[h.hs,blue]]){
+  for(const [m,col] of [[h.k,red],[h.hs,shadow]]){
     const x=h.atDistance(m)
     b.box(col,x,h.ground(x)+.013,0,.17,.035,2*width(x),Math.atan(h.grade(x)))
   }
   for(let m=10;m<h.hs+6;m+=5){
     const x=h.atDistance(m)
-    for(const s of sides)b.box(0x6485a2,x,h.ground(x)+.012,s*(width(x)-.85),.11,.025,1.66)
+    for(const s of sides)b.box(0x737772,x,h.ground(x)+.012,s*(width(x)-.85),.11,.025,1.66)
   }
   const side=h.k===40||h.k===90?1:-1
   for(let x=0;x<h.bottomX-3;x+=.38){
@@ -316,7 +319,7 @@ function stadium(b,group,site,label){
       b.rail(shadow,x-36,previous,z,x,y,z,.086)
       const mid=(previous+y)/2
       b.box(steel,x-18,mid-1.42,z,.075,2.84,.075)
-      b.box(blue,x-18,mid-2.95,z,1.04,.22,1.92)
+      b.box(trim,x-18,mid-2.95,z,1.04,.22,1.92)
       b.box(shadow,x-18+(z<17?.4:-.4),mid-2.55,z,.15,.7,1.92)
     }
     previous=y
@@ -324,26 +327,26 @@ function stadium(b,group,site,label){
   // Lower lift terminal by the service road, between the two pairs.
   const base=height(231,17)
   b.box(steel,231,base+4.8,17,2,10.5,2)
-  b.box(blue,231,base+10,17,12,2.4,6.6)
+  b.box(trim,231,base+10,17,12,2.4,6.6)
   b.box(white,231,base+11.3,17,12.3,.28,6.9)
   b.box(glass,237.05,base+10,17,.14,1.3,5.9)
   const {finish,crest}=site
   for(const lane of site.lanes){
     const w=lane.h.finishWidth
     b.box(white,finish,crest+.64,lane.z,.2,1.35,w)
-    label(group,'НИЖНИЙ ТАГИЛ    /    К-'+lane.h.k,finish-.11,crest+.65,lane.z,Math.min(11,w-.2),1.04,'#174778')
+    label(group,'НИЖНИЙ ТАГИЛ    /    К-'+lane.h.k,finish-.11,crest+.65,lane.z,Math.min(11,w-.2),1.04,'#53554f')
   }
   // Two banks of seating across the service road, facing only the large hills.
   for(const z of [-40,-2]){
     for(let i=0;i<15;i++){
       b.box(steel,finish+10.5+i,crest+.21*i-.14,z,1.02,.42*i+.48,36)
-      b.box(i%4===0?red:blue,finish+10.5+i,crest+.42*i+.19,z,.62,.22,35.8)
+      b.box(i%4===0?red:trim,finish+10.5+i,crest+.42*i+.19,z,.62,.22,35.8)
       for(const aisle of [-15,0,15])b.box(white,finish+10.5+i,crest+.42*i+.31,z+aisle,1,.08,1.4)
     }
   }
   b.box(cream,finish+29,crest+5,-21,8,11,45)
   b.box(glass,finish+24.9,crest+8.5,-21,.25,3,44)
-  b.box(blue,finish+28,crest+10.6,-21,12,.5,46)
+  b.box(trim,finish+28,crest+10.6,-21,12,.5,46)
   for(let z=-42;z<=0;z+=3)b.box(white,finish+24.6,crest+8.5,z,.23,3.2,.18)
   accessRoad(b,site)
   lodge(b,group,site,label)
@@ -362,18 +365,20 @@ export function tagilCourse(h,Beams,label){
     const stand=new T.Group(),coach=new Beams()
     stand.name='Тренерская '+(lane.h.k===60?'К-40 / К-60':'К-'+lane.h.k)
     stand.position.set(x,0,z)
-    stand.rotation.y=Math.atan2(lane.x-x,lane.z-z)
+    stand.rotation.y=lane.z>z?0:Math.PI
     tower(coach,0,base,deck,3.6,true,platform.levels)
-    coach.box(blue,0,deck-.24,0,4,.46,4)
+    coach.box(steel,0,deck-.14,0,4,.27,4)
     for(const s of sides){
-      for(const t of sides)coach.box(white,1.86*s,deck+1.46,1.86*t,.1,2.95,.1)
+      for(const t of sides)coach.box(white,1.86*s,deck+.53,1.86*t,.08,1.06,.08)
       for(const y of [.5,1.03]){
         coach.box(white,1.86*s,deck+y,0,.08,.08,3.8)
         if(s===1)coach.box(white,0,deck+y,1.86,3.8,.08,.08)
       }
     }
-    coach.box(blue,0,deck+2.93,0,4.7,.21,4.7)
-    coach.box(blue,0,deck+.8,1.92,2.9,.46,.085)
+    // Rear rail leaves the stair landing open.
+    const entry=platform.levels%2?1:-1
+    coach.box(white,-.55*entry,deck+.52,-1.86,.08,1.05,.08)
+    for(const y of [.5,1.03])coach.box(white,-.55*entry,deck+y,-1.86,2.62,.08,.08)
     coach.finish(stand)
     group.add(stand)
   }
@@ -405,17 +410,18 @@ function accessRoad(b,site){
   for(let i=1;i<points.length;i++){
     const a=points[i-1],p=points[i]
     const end=p.clone().lerp(a,-.42)
-    b.rail(0x697683,a.x,a.y,a.z,end.x,end.y,end.z,.14,6.6)
+    b.rail(0x747474,a.x,a.y,a.z,end.x,end.y,end.z,.14,roadWidth)
     if(i%3===0)b.rail(white,a.x,a.y+.076,a.z,p.x,p.y+.076,p.z,.015,.11)
     const angle=Math.atan2(p.z-a.z,p.x-a.x)
     for(const s of sides){
-      const dx=-3.52*s*Math.sin(angle),dz=3.52*s*Math.cos(angle)
-      b.rail(white,a.x+dx,a.y,a.z+dz,p.x+dx,p.y,p.z+dz,.36,.56)
+      const edge=s*(roadWidth/2+.18)
+      const dx=-edge*Math.sin(angle),dz=edge*Math.cos(angle)
+      b.rail(white,a.x+dx,a.y,a.z+dz,p.x+dx,p.y,p.z+dz,.32,.36)
       if(i%9===0)b.box(steel,p.x+dx,p.y+.47,p.z+dz,.13,1.1,.13)
     }
   }
   const y=site.height(x+107,-82)
-  b.box(0x84939d,x+107,y+.09,-82,20,.2,24)
+  b.box(0x92928d,x+107,y+.09,-82,20,.2,24)
 }
 
 function lodge(b,group,site,label){

@@ -27,7 +27,7 @@ export function tagilProfile(k){
   const transition=2*(m*n-height+drop)/(m-initial)
   const bottomX=n+2*(total-height)/m
   // Estimated common counter-slope, with eased entry and exit.
-  const lengthUp=95,blend=8,up=Math.tan(4.5*rad),flatX=bottomX+lengthUp
+  const lengthUp=95,blend=8,up=Math.tan(8.5*rad),flatX=bottomX+lengthUp
   function grade(x){
     if(x>=bottomX)return up*Math.max(0,Math.min(1,(x-bottomX)/blend,(flatX-x)/blend))
     if(x<n)return -initial-(m-initial)*Math.min(1,Math.max(0,x)/transition)

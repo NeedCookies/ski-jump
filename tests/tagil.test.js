@@ -54,7 +54,9 @@ for(const k of tagilHills){
 
 test('Аист — все четыре выката поднимаются к одной дороге, за трибунами склон уходит вниз',()=>{
   const site=tagilSite(new Hill(120,'tagil'))
+  assert.ok(site.crest>12.9 && site.crest<13.1)
   for(const {h,x,z,y} of site.lanes){
+    assert.ok(Math.abs(Math.atan(h.grade(h.bottomX+40))*180/Math.PI-8.5)<.001)
     assert.equal(h.grade(h.bottomX),0)
     assert.equal(h.grade(h.flatX),0)
     assert.ok(Math.abs(x+h.flatX-site.finish)<1e-8)
@@ -75,6 +77,7 @@ test('Тренерские площадки обращены к своим ст�
   assert.ok(shared.z>lanes[0].z)
   assert.ok(normal.z<lanes[2].z && normal.z>lanes[3].z)
   assert.equal(normal.levels,2)
+  for(const c of [normal,large])assert.equal(c.x,c.lane.x)
   assert.ok(large.z<lanes[3].z && large.levels>normal.levels)
   for(const c of coaches)assert.ok(Math.abs(c.deck+1.6-c.lane.y)<.001)
 })
