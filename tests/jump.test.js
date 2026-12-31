@@ -648,9 +648,18 @@ test('Камеры у стола, на общем плане и на судей�
           spectatorCamera(camera,j,site,mode,aspect)
           camera.updateMatrixWorld()
           eyes[mode]??=camera.position.clone()
-          assert.equal(eyes[mode].x,camera.position.x)
-          assert.equal(eyes[mode].z,camera.position.z)
-          if(mode===7 || j.x<=0)assert.equal(eyes[mode].y,camera.position.y)
+          if(mode===7 && k>=70){
+            assert.ok(camera.position.distanceTo(points[0])<10)
+            assert.ok(Math.abs(camera.position.y-j.y)<3)
+          }else{
+            assert.equal(eyes[mode].x,camera.position.x)
+            assert.equal(eyes[mode].z,camera.position.z)
+            if(mode===7 || j.x<=0)assert.equal(eyes[mode].y,camera.position.y)
+          }
+          if(k>=70 && mode>=7 && aspect>1){
+            const span=2*camera.position.distanceTo(points[0])*Math.tan(camera.fov*Math.PI/360)
+            assert.ok(span<13)
+          }
           for(const pt of points){
             const v=pt.clone().project(camera)
             assert.ok(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<1,
@@ -667,6 +676,11 @@ test('Камеры у стола, на общем плане и на судей�
       a.pose(seated)
       spectatorCamera(camera,seated,start.tagil?tagilSite(start):complex(start),7,16/9)
       assert.ok(Math.abs(camera.position.y-point(a.head).y)<.05)
+      if(k>=70){
+        const free=new FreeCamera(start,start.tagil?tagilSite(start):complex(start))
+        assert.ok(free.eye.distanceTo(point(a.head))<10)
+        assert.ok(Math.abs(free.eye.y-point(a.head).y)<.05)
+      }
     }
   }
 })

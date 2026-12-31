@@ -188,24 +188,32 @@ export function spectatorCamera(camera,j,site,mode,aspect){
     eye.y+=rise*(mode===6?.14*h.k:.25*h.k)
   }
   let span
-  if(mode===7){
+  if(mode===7 && h.k>=70){
+    // Track the descent so the view stays low even at the bottom of the hill.
+    const moving=T.MathUtils.smoothstep(j.time,0,1.3)
+    const flight=T.MathUtils.smoothstep(j.air,0,.6)
+    eye.set(x+4,y+1.42+moving*(1.4-flight),7.5)
+    aim.x+=.2+1.8*moving
+    aim.y+=.75*(1-moving)
+    aim.y+=h.inrun(Math.min(0,aim.x))-h.inrun(Math.min(0,x))
+    span=(7+2*moving)/Math.min(1,aspect)
+  }else if(mode===7){
     const k=h.k
     // Keep the side view level with the seated jumper at the selected gate.
     // Move around the towers and neighbouring inruns in plan, not upwards.
     const height=h.inrun(h.startX)+1.42
-    const along=k===20 || (h.tagil && k>=90) ? .67 : .37
+    const along=k===20 ? .67 : .37
     eye.set(along*k,height,Math.sign(eye.z)*(.61*k+8))
     if(k===10)eye.set(-2,height,-8)
     if(k===40)eye.set(11,height,21.25)
-    if(k===70)eye.set(.52*k,height,-35.5)
-    if(k===120)eye.z*=.7
     const ahead=.105*k*Math.tanh((.39*k-x)/(.31*k))
     aim.x+=ahead
     aim.y-=.42*ahead
     span=(k+12)*Math.max(.30,.52/aspect)
   }
   const distance=eye.distanceTo(aim)
-  if(mode!==7)span=(mode===6?3.9+.105*distance:5.8+.14*distance)/Math.min(1,aspect)
+  if(mode===8 && h.k>=70)span=Math.min(11,5.8+.08*distance)/Math.min(1,aspect)
+  else if(mode!==7)span=(mode===6?3.9+.105*distance:5.8+.14*distance)/Math.min(1,aspect)
   camera.aspect=aspect
   camera.position.copy(eye)
   camera.lookAt(aim)
@@ -229,7 +237,11 @@ export class FreeCamera {
     this.fov=59
     const target=V(top+3.2,h.inrun(top)-2.4,-2.25)
     this.eye.set(top+11,h.inrun(top)+8.4,-14)
-    if(spot===2){
+    if(spot===1 && h.k>=70){
+      const y=h.inrun(h.startX)
+      this.eye.set(h.startX+4,y+1.42,7.5)
+      target.set(h.startX+1,y+.65,0)
+    }else if(spot===2){
       const x=top*.75
       target.set(x,h.inrun(x)-(h.k===90?7:3),0)
       this.eye.set(x+6,target.y+1.6,h.k===90?18:13)

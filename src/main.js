@@ -433,6 +433,9 @@ function camera(mode) {
   timer=setTimeout(()=>$('cameraName').hidden=true,1300)
 }
 function retroView(both){
+  if(!both && jump.h.k>=70){
+    return {yaw:jump.h.k===120?Math.PI-.31:.31,elevation:.22,zoom:.82,both}
+  }
   if(jump.h.tagil){
     const farSide=[60,120].includes(jump.h.k)
     return both?{yaw:Math.PI/2,elevation:-.12,zoom:1,both}:
@@ -461,7 +464,7 @@ function fly(){
 function toggleOverview(){
   adjusting=false
   if(jump?.phase!=='ready')return
-  overview=overview?false:jump.h.tagil?retroView(true):jump.h.retro?retroView(false):true
+  overview=overview?false:jump.h.tagil?retroView(jump.h.k<70):jump.h.retro?retroView(false):true
 }
 const actions={angleTouch,stats(){showStats(modal)},fly,overview:toggleOverview,aerial(){overview=retroView(!overview.both)},play,records,help,settings:preferences,close,menu,pause,camera,retry:play,replay:replayJump,
   toggleReplay,endReplay:finishReplay,
