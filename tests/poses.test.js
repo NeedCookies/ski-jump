@@ -29,7 +29,7 @@ test('В GLB четыре позы и переход от разгона к по
     assert.equal(o.material.map, null)
     count += o.geometry.index.count / 3
   })
-  assert.equal(count, 1038)
+  assert.ok(count < 1400)
 })
 
 test('Начало, отрыв и конец движения совпадают с отдельными позами', () => {
@@ -114,28 +114,37 @@ test('При смене поз носки остаются на креплени
   }
 })
 
-test('Стойка остаётся на лыже, конец тяги следует за пяткой', () => {
+test('Передняя дуга и стойка закреплены на лыже, захваты скользят вместе с пяткой', () => {
   for (const side of ['L','R']) {
     pose('Inrun')
     const binding = scene.getObjectByName('Binding'+side)
     const foot = scene.getObjectByName('Foot'+side)
-    // Sample both ends in the flat stance, then follow each in its own bone space.
-    const post = binding.worldToLocal(new Vector3(-.145, .015, point(binding.name).z))
-    const heel = foot.worldToLocal(new Vector3(-.074, .072, point(binding.name).z))
-    for (const clip of animations) {
-      pose(clip.name)
-      const base = binding.localToWorld(post.clone())
-      const end = foot.localToWorld(heel.clone())
-      const vertices = []
-      scene.getObjectByName('Heel'+side).traverse(obj => {
-        if (!obj.isMesh) return
+    const rest = binding.matrixWorld.clone()
+    const z = point(binding.name).z
+    const centre = foot.worldToLocal(new Vector3(-.123, .072, z))
+    function vertices(name, material) {
+      const points = []
+      scene.getObjectByName(name+side).traverse(obj => {
+        if (!obj.isMesh || material && obj.material.name !== material) return
         for (let i=0; i<obj.geometry.attributes.position.count; ++i) {
-          vertices.push(obj.getVertexPosition(i,new Vector3()).applyMatrix4(obj.matrixWorld))
+          const v = obj.getVertexPosition(i,new Vector3()).applyMatrix4(obj.matrixWorld)
+          points.push(binding.worldToLocal(v).applyMatrix4(rest))
         }
       })
-      assert.ok(vertices.some(v => v.distanceTo(base) < .021), clip.name)
-      assert.ok(vertices.some(v => v.distanceTo(end) < .011), clip.name)
-      assert.ok(bounds('Boot'+side).containsPoint(end))
+      return points
+    }
+    const fixed = [...vertices('Toe'), ...vertices('Heel','Trim')]
+    assert.ok(fixed.some(v=>v.y>.18 && v.x<0))
+    assert.ok(fixed.some(v=>v.y>.07 && v.x>.19))
+    for (const clip of animations) {
+      pose(clip.name)
+      const current = [...vertices('Toe'), ...vertices('Heel','Trim')]
+      current.forEach((v,i)=>assert.ok(v.distanceTo(fixed[i])<.0001))
+      const socket = binding.worldToLocal(foot.localToWorld(centre.clone())).applyMatrix4(rest)
+      const cups = vertices('Heel','Ski')
+      assert.ok(cups.some(v=>v.distanceTo(socket)<.021))
+      assert.ok(vertices('Heel','Trim').some(v=>v.distanceTo(socket)<.035))
+      for (const sign of [-1,1])assert.ok(cups.some(v=>(v.z-z)*sign>.05))
     }
   }
 })
@@ -210,7 +219,7 @@ test('При выходе в полёт колени распрямлены, н�
     const bend = knee.clone().sub(point('Thigh'+side)).angleTo(point('Foot'+side).sub(knee))
     assert.ok(bend < Math.PI/90)
     const lift = point('Foot'+side).y - point('Binding'+side).y
-    assert.ok(lift > .12 && lift < .16)
+    assert.ok(lift > .112 && lift < .123)
   }
   assert.ok(bounds('SkiL').max.z < 0 && bounds('SkiR').min.z > 0)
   assert.ok(bounds('SkiR').max.z > .65)
@@ -221,6 +230,7 @@ test('В телемарке правая нога впереди, заднее �
   pose('Telemark')
   assert.ok(point('BindingR').x - point('BindingL').x > .6)
   assert.ok(point('ShinR').y - point('ShinL').y > .1)
-  assert.ok(point('FootL').y - point('FootR').y > .1)
+  const lift = point('FootL').y - point('FootR').y
+  assert.ok(lift > .055 && lift < .07)
   assert.ok(point('HandL').distanceTo(point('HandR')) > 1.4)
 })

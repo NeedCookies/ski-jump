@@ -387,30 +387,54 @@ def equipment(scene, materials, sign, side):
     p.weight(list(range(len(p.points))), 'Binding.'+side)
     p.finish(scene, 'Ski.'+side, materials, (0,y,0), 35)
 
-    # The post stays on the ski. Only the end of the tether moves with
-    # the heel. Mitre the bend so the two sections share a single ring.
+    # The receiver on the boot slides up the slightly curved post.
+    # Its centre traces the arc of the heel about the toe pin.
     p = Mesh()
+    def sweep(sections, material, bone):
+        last = None
+        for ring in sections:
+            loop = [p.v(x, y+dy, z) for x,dy,z in ring]
+            p.weight(loop, bone+'.'+side)
+            if last:
+                p.join(last, loop, material)
+            else:
+                p.cap(loop, material)
+            last = loop
+        p.cap(last, material)
 
-    def section(x1, z1, x2, z2, width):
-        return [p.v(x1, y-width, z1), p.v(x2, y-width, z2),
-                p.v(x2, y+width, z2), p.v(x1, y+width, z1)]
+    def post(x, z, depth, width):
+        return [(x+dx*depth, dy*width, z) for dx,dy in [(-1,-1),(1,-1),(1,1),(-1,1)]]
 
-    base = section(-157, 15, -133, 15, 15)
-    joint = section(-150, 94, -137, 83, 8)
-    heel = section(-79, 77, -69, 67, 6)
-    p.cap(base, 'Trim')
-    p.join(base, joint, 'Trim')
-    p.join(joint, heel, 'Ski')
-    p.cap(heel, 'Ski')
-    p.weight(base + joint, 'Binding.'+side)
-    p.weight(heel, 'Foot.'+side)
+    sweep([post(-124,14,26,27), post(-124,26,26,27), post(-124,34,11,12),
+           post(-122,76,8,8), post(-111,130,8,8), post(-96,174,9,9),
+           post(-92,188,6,6)], 'Trim', 'Binding')
+
+    # Two short cheeks wrap around the heel rather than stretching a
+    # diagonal strap between the ski and the raised foot.
+    for sign in (-1,1):
+        cheeks = []
+        for x,dy,dx,d,h in [(-123,0,14,0,13),(-111,30,10,-6,15),
+                             (-85,46,5,-8,17),(-53,49,0,-6,11)]:
+            cheeks.append([(x+a*dx,sign*(dy+a*d),72+b*h)
+                           for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+        sweep(cheeks, 'Ski', 'Foot')
     p.finish(scene, 'Heel.'+side, materials, (0,y,0), 35)
+
+    # The curved toe bail straddles the sole at the fixed hinge.
+    p = Mesh()
+    bail = []
+    for angle in range(0,181,30):
+        c,s = cos(radians(angle)),sin(radians(angle))
+        bail.append([(x,r*c,30+height*s) for x,r,height in
+                     [(180,46,34),(209,46,34),(209,55,44),(180,55,44)]])
+    sweep(bail, 'Ski', 'Binding')
+    p.finish(scene, 'Toe.'+side, materials, (0,y,0), 35)
 
     p = Mesh()
     last = None
     for k, row in enumerate([
         [(199, 38, 32), (165, 56, 32), (-86, 46, 32)],
-        [(197, 40, 57), (159, 58, 60), (-86, 48, 55)],
+        [(203, 40, 57), (159, 58, 60), (-86, 48, 55)],
         [(183, 41, 87), (144, 58, 95), (-81, 50, 95)],
         [(84, 40, 126), (42, 59, 130), (-78, 51, 129)],
         [(70, 43, 192), (36, 63, 196), (-76, 52, 199)]
@@ -421,8 +445,13 @@ def equipment(scene, materials, sign, side):
         else:
             p.cap(loop, 'Trim')
         last = loop
-        # Keep the sole rigid about the toe while the cuff follows the shin.
-        p.weight(loop, 'Foot.'+side, 'Shin.'+side, (0, 0, 0, .14, .52)[k])
+        # Bend the forefoot under the bail. Let the cuff follow the shin.
+        if k<2:
+            for i,vertex in enumerate(loop):
+                amount = (1, .48, 0)[min(i,5-i)] * (1 if k==0 else .65)
+                p.weight([vertex], 'Foot.'+side, 'Binding.'+side, amount)
+        else:
+            p.weight(loop, 'Foot.'+side, 'Shin.'+side, (0, 0, 0, .18, .65)[k])
     p.cap(last, 'Trim')
     p.finish(scene, 'Boot.'+side, materials, (196,y,33), 46)
 
@@ -443,7 +472,7 @@ def build():
     poses.build(scene, source)
     bpy.data.objects.remove(source, do_unlink=True)
     bpy.data.scenes.remove(reference)
-    assert sum(len(o.data.loop_triangles) for o in scene.objects if o.type == 'MESH') < 1100
+    assert sum(len(o.data.loop_triangles) for o in scene.objects if o.type == 'MESH') < 1400
     bpy.context.view_layer.update()
     for area in bpy.context.screen.areas:
         if area.type != 'VIEW_3D':

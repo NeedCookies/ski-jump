@@ -143,7 +143,7 @@ export class Athlete extends T.Group {
   }
 
   // Solve the two bone lengths from the planted toe back to the hip.
-  // This keeps the boot and heel cable on the same binding during a split.
+  // This keeps the boot and heel cup on the same binding during a split.
   plant(leg,ankle,boot,blade){
     const {thigh,knee,foot,ski,upper,lower,a,b}=leg
     const hip=point(thigh),axis=hip.clone().sub(ankle)
@@ -302,7 +302,7 @@ export class Athlete extends T.Group {
       const wedge=edging*(1+(front?-1:1)*.34*(1-plough))
       const z=leg.s*(.145-.017*telemark+.23*wedge+.036*slip)
       const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-(front?0:.036*p.wobble)))
-      const heel=turn(Z,front?0:-T.MathUtils.degToRad(54)*stride)
+      const heel=turn(Z,front?0:-T.MathUtils.degToRad(20)*stride)
       const pin=V(.199,.032,0).applyQuaternion(yaw).add(V(x,0,z))
       const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing+(front?.16:-.16)*telemark*(1-landing))
       const boot=orientation(leg.foot).multiply(leg.footRest.clone().invert()).slerp(yaw.multiply(heel),landing)
