@@ -1103,6 +1103,7 @@ test('К120 — на выполаживании растёт подсед, на 
   assert.ok(posture(deep).flex>.4 && posture(split).flex>posture(deep).flex)
   while(split.runout<.55)split.tick()
   athlete.pose(split)
+  assertFallStance()
   assert.ok(point(athlete.body).y-athlete.position.y<.5)
   assert.ok(!split.canRestart)
   while(split.phase==='out'){
@@ -1183,12 +1184,29 @@ test('Две кнопки с разницей до 60 мс дают паралл
   }
 })
 
+function assertFallStance(){
+  for(const leg of athlete.limbs){
+    const lateral=bone=>point(bone).z*leg.s
+    assert.ok(lateral(leg.thigh)<lateral(leg.knee))
+    assert.ok(lateral(leg.knee)<lateral(leg.foot))
+    assert.ok(lateral(leg.ski)>.32 && tip(leg).z*leg.s>.55)
+    assert.ok(kneeAngle(leg)>Math.PI/2)
+  }
+}
+
 test('Без команды посадки прыгун падает вперёд и скользит до остановки',()=>{
   for(const k of hills){
     const j=land(takeoff(k),'left',0)
     assert.ok(j.missedLanding && j.fallen && j.unstable && !j.telemark)
-    while(j.runout<.45)j.tick()
-    athlete.pose(j)
+    while(j.runout<.45){
+      j.tick()
+      athlete.pose(j)
+      for(const leg of athlete.limbs){
+        assert.ok(athlete.worldToLocal(point(leg.knee)).y>.05)
+        assert.ok(point(leg.ski).z*leg.s>.1)
+      }
+    }
+    assertFallStance()
     const head=point(athlete.head)
     assert.ok(head.x>point(athlete.body).x+.4)
     for(const leg of athlete.limbs)assert.ok(point(leg.hand).x>head.x)

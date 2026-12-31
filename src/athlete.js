@@ -294,15 +294,20 @@ export class Athlete extends T.Group {
     const feet=this.limbs.map(leg=>{
       const front=leg.s===j.frontFoot
       // Let the leading binding move out first, then bring the heel up.
-      const stride=telemark*(1+(front?.52:-.22)*(1-telemark))
+      const stride=telemark*(1-fall)*(1+(front?.52:-.22)*(1-telemark))
       const x=(front?.22:-.49)*stride+(front?0:.026*p.drift)
       const slip=front?0:p.slip
       // The trailing foot opens first. Pull the tails back in as the
       // pressure on the edges falls, keeping the tips apart.
       const wedge=edging*(1+(front?-1:1)*.34*(1-plough))
-      const z=leg.s*(.145-.017*telemark+.23*wedge+.036*slip)
-      const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-(front?0:.036*p.wobble)))
-      const heel=turn(Z,-T.MathUtils.degToRad(20)*(front?dive:stride+dive))
+      // Slide apart from the hips before the tips fan out. Keep each
+      // boot aligned with its ski and leave clearance between the tails.
+      const slide=(dive+fall)*(front?.94:1)
+      const z=leg.s*(.145-.017*telemark+.23*wedge+.036*slip+.24*slide)
+      const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-.16*slide*slide-(front?0:.036*p.wobble)))
+      // As the shin rolls forward the heel must follow, pivoting at the toe.
+      const heelAngle=j.missedLanding?66*smooth(j.runout/.27):front?0:20*stride
+      const heel=turn(Z,-T.MathUtils.degToRad(heelAngle))
       const pin=V(.199,.032,0).applyQuaternion(yaw).add(V(x,0,z))
       const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing+(front?.16:-.16)*telemark*(1-landing))
       const boot=orientation(leg.foot).multiply(leg.footRest.clone().invert()).slerp(yaw.multiply(heel),landing)
@@ -319,8 +324,8 @@ export class Athlete extends T.Group {
     }
     // Roll over the boots before stretching out along the snow.
     if(dive){
-      target.lerp(V(.94,.13,0),dive)
-      target.x+=.11*Math.sin(Math.PI*dive)
+      target.lerp(V(.977,.14,0),dive)
+      target.x+=.16*Math.sin(Math.PI*dive)
       target.y+=.12*Math.sin(Math.PI*dive)
     }
     if(fall)target.lerp(V(-.61,.14,0),fall)
