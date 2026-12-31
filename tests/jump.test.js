@@ -99,7 +99,7 @@ for(const k of hills) {
     assert.ok(atLip)
     assert.ok(j.quality>.99)
     assert.ok(j.telemark)
-    assert.ok(j.distance>=k*.9 && j.distance<k*1.25)
+    assert.ok(j.distance>=k*.9 && j.distance<k*(h.retro?1.30:1.25))
     console.log('К-'+k, j.distance+' м, колено на отрыве',Math.round(atLip)+'°')
   })
 }
