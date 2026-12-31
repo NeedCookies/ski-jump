@@ -146,8 +146,11 @@ export class Jump {
   get efficiency() {
     // Small corrections inside the HUD band cost little. Sustained errors
     // outside it increase drag and reduce lift together.
-    const pitch=Math.abs(this.error), bank=Math.abs(this.balance)
-    const loss=1.15*pitch**2+1.1*bank**2+12*Math.max(0,pitch-.15)**2+8*Math.max(0,bank-.19)**2
+    // Give the player time to trim after leaving the K120 table.
+    const large=this.h.tagil && this.h.k===120
+    const response=large?.6+.4*smooth((this.air-.12)/.3):1
+    const pitch=Math.abs(this.error)*response, bank=Math.abs(this.balance)
+    const loss=(large?.45:1.15)*pitch**2+1.1*bank**2+12*Math.max(0,pitch-.15)**2+8*Math.max(0,bank-.19)**2
     return Math.exp(-loss)
   }
   get untilLand() {
@@ -333,6 +336,13 @@ export class Jump {
       const windTrim=h.glideSpeed ? .007*this.liftFactor**6 : .015-.005*speedFactor
       const liftScale=1-.14*this.quality+form*(.317-.042*speedFactor-windTrim*this.wind)*glide
       let efficiency=h.glideSpeed?this.liftFactor*(1+.068*glide*form):1
+      if(h.tagil && h.k===120){
+        // An early release spends some of the glide above the table.
+        // Restore support progressively, easing the speed cap only in flight.
+        const early=.42*this.releaseRemaining*this.liftFactor**2
+        const carry=.52*(1-this.liftFactor)*smooth((this.air-.7)/.8)
+        efficiency+=form*this.quality*smooth(this.air/.42)*(.011+early+carry)
+      }
       if(h.retro){
         // Build support after takeoff on the slower Almet inruns.
         // Taper it with speed so the highest gate still has a low arc.

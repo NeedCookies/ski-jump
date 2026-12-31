@@ -50,7 +50,7 @@ export function tagilProfile(k,requestedGate){
     if(x>=transition)return -height+(n-x)*m
     return -drop-initial*x-.5*(m-initial)*x*x/transition
   }
-  const lastMark=k>=90?k+30:hs+6
+  const lastMark=k===120?170:k===90?120:hs+6
   return {hs,lastMark,track,gates,gate,gateSpacing,seatOffset,glideSpeed,n,total,length,fullLength,inrun,runGrade,grade,ground,transition,drop,
     bottomX,flatX,brakeX:bottomX+18,width:w,finishWidth:u,landingScale:k}
 }

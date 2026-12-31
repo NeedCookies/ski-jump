@@ -1083,8 +1083,9 @@ test('К120 — на выполаживании растёт подсед, на 
     }
     return land(j,'left',lead)
   }
-  const normal=attempt(6,.17),deep=attempt(22,.17)
-  const split=attempt(32,.17),parallel=attempt(32,0)
+  const normal=attempt(6,.17),deep=attempt(16,.17)
+  const split=attempt(20,.17),parallel=attempt(20,0)
+  assert.ok(attempt(32,0).fallen)
   assert.ok(normal.telemark && deep.telemark)
   assert.ok(normal.landingLoad<deep.landingLoad && deep.landingLoad<1)
   assert.ok(split.fallen && split.unstable && split.landingLoad>1)

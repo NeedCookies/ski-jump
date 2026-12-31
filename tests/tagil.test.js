@@ -47,7 +47,7 @@ for(const k of tagilHills){
         j.tick()
       }
       assert.equal(j.phase,'result')
-      assert.ok(j.distance>=k*.95 && j.distance<h.hs+6)
+      assert.ok(j.distance>=k*.95 && j.distance<h.hs+(k===120?10:6))
       assert.ok(j.x>h.bottomX && site.origin.x+j.x<site.finish)
     }
   })
@@ -221,5 +221,29 @@ test('Навес стоит на четырёх трубах только над
       assert.ok(covered(-h.track/2-1.55))
       for(const z of [0,-h.track/2+.05,h.track/2-.05])assert.ok(!covered(z),[h.k,i,z].join(' '))
     }
+  }
+})
+
+test('К120 — при плавной тяге мыши ранний толчок не обрывает полёт',()=>{
+  function distance(gate,lead){
+    const j=new Jump(new Hill(120,'tagil',gate),0)
+    j.start()
+    while(j.phase==='run'){
+      if(j.remaining<=lead && j.left===null){j.press('left');j.press('right')}
+      j.tick()
+    }
+    while(j.phase==='air'){
+      if(j.air>=.18 && j.air<.31)j.pointer(0,3)
+      else if(j.air>.45 && j.untilLand>.5)j.pointer(0,.32)
+      if(j.untilLand<.27)j.press('left')
+      j.tick()
+    }
+    return j.distance
+  }
+  for(const lead of [.18,.32,.42]){
+    const low=distance(6,lead),high=distance(20,lead),top=distance(32,lead)
+    assert.ok(low>=133 && low<=139)
+    assert.ok(high>=150 && high>low)
+    assert.ok(top>high && top>=158)
   }
 })
