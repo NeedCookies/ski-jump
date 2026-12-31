@@ -658,6 +658,12 @@ test('Камеры у стола, на общем плане и на судей�
       j.tick()
     }
     assert.equal(eyes[6].z,-3)
-    assert.ok(eyes[7].y>eyes[8].y && Math.abs(eyes[7].z)>Math.abs(eyes[8].z))
+    for(const gate of [1,h.gates]){
+      const start=new Hill(k,city,gate)
+      const seated=new Jump(start)
+      a.pose(seated)
+      spectatorCamera(camera,seated,start.tagil?tagilSite(start):complex(start),7,16/9)
+      assert.ok(Math.abs(camera.position.y-point(a.head).y)<.05)
+    }
   }
 })

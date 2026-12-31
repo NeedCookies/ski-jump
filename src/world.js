@@ -188,10 +188,15 @@ export function spectatorCamera(camera,j,site,mode,aspect){
   let span
   if(mode===7){
     const k=h.k
-    eye.set(.37*k,Math.max(eye.y+8,.49*k+4),Math.sign(eye.z)*(.61*k+8))
-    // Look over the shared judges’ roof and the K40 start platform.
-    if(k===10)eye.set(-2,24,-8)
-    if(k===40)eye.set(5,34,25)
+    // Keep the side view level with the seated jumper at the selected gate.
+    // Move around the towers and neighbouring inruns in plan, not upwards.
+    const height=h.inrun(h.startX)+1.42
+    const along=k===20 || (h.tagil && k>=90) ? .67 : .37
+    eye.set(along*k,height,Math.sign(eye.z)*(.61*k+8))
+    if(k===10)eye.set(-2,height,-8)
+    if(k===40)eye.set(11,height,21.25)
+    if(k===70)eye.set(.52*k,height,-35.5)
+    if(k===120)eye.z*=.7
     const ahead=.105*k*Math.tanh((.39*k-x)/(.31*k))
     aim.x+=ahead
     aim.y-=.42*ahead
