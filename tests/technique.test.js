@@ -1219,3 +1219,36 @@ test('Без команды посадки прыгун падает вперё�
     assert.equal(posture(j).dive,1)
   }
 })
+
+test('После срыва тело разворачивается, лыжи скользят отдельно и перематываются вместе с повтором',()=>{
+  const j=land(takeoff(90),'left',0)
+  const frame=()=>Object.assign(Object.create(Jump.prototype),j)
+  const sample=f=>{
+    athlete.pose(f)
+    return [point(athlete.head),...athlete.limbs.map(l=>point(l.ski))]
+  }
+  const impact=frame(),start=sample(impact)
+  while(j.runout<.41)j.tick()
+  assert.equal(j.looseSkis.filter(Boolean).length,1)
+  while(j.runout<1.4)j.tick()
+  const slide=frame(),points=sample(slide)
+  assert.ok(Math.abs(points[0].z-point(athlete.body).z)>.3)
+  for(const [i,leg] of athlete.limbs.entries()){
+    const ski=points[i+1]
+    assert.ok(leg.boots.length)
+    for(const {mesh} of leg.boots){
+      const binding=mesh.skeleton.bones.indexOf(leg.ski)
+      assert.ok(!mesh.geometry.attributes.skinIndex.array.includes(binding))
+    }
+    assert.ok(ski.distanceTo(point(leg.foot))>1)
+    assert.ok(Math.abs(ski.y-j.h.ground(ski.x))<.06)
+  }
+  while(j.phase==='out' && j.time<25)j.tick()
+  assert.equal(j.phase,'result')
+  assert.ok(j.looseSkis.every(s=>s.speed===0))
+  assert.ok(Math.abs(j.looseSkis[0].x-j.looseSkis[1].x)>2)
+  sample(j)
+  for(const [f,expected] of [[impact,start],[slide,points]]){
+    sample(f).forEach((v,i)=>assert.ok(v.distanceTo(expected[i])<1e-6))
+  }
+})

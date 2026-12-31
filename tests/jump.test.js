@@ -642,7 +642,7 @@ test('Камеры у стола, на общем плане и на судей�
       if(j.phase==='air')j.steer(j.optimal-j.target,0)
       if(n++%8===0){
         a.pose(j)
-        const points=[point(a.head),...a.limbs.map(tip)]
+        const points=[point(a.head),...a.limbs.map((leg,i)=>j.looseSkis[i]?point(leg.foot):tip(leg))]
         for(const mode of [6,7,8])for(const aspect of [16/9,9/16]){
           camera.near=.14
           spectatorCamera(camera,j,site,mode,aspect)

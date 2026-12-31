@@ -106,6 +106,8 @@ export class Jump {
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.brakeTime = this.stopped = this.hardness = this.crossing = 0
     this.landingLoad = 0
+    this.slideDistance=0
+    this.looseSkis=[null,null]
     this.fallen = this.missedLanding = this.parallel = false
     this.lowLanding = this.highLanding = 0
     this.phase = 'ready'
@@ -285,6 +287,31 @@ export class Jump {
     this.phase = 'air'
     this.clearance = this.y+this.h.drop
   }
+  slideAfterFall(dt){
+    const t=this.runout-(this.missedLanding?.38:.49)
+    if(t<0)return
+    this.slideDistance+=dt*this.speed*smooth((t-.07)/.24)
+    // New values per tick: replay frames share the old array.
+    this.looseSkis=this.looseSkis.map((ski,i)=>{
+      const side=i?1:-1,first=side===this.frontFoot
+      if(!ski){
+        if(!first && t<.07)return null
+        const scale=first?.94:1
+        const yaw=side*.16*scale**2
+        return {x:this.x+.199/Math.hypot(1,this.h.grade(this.x)),
+          z:side*(.145+.24*scale)+.199*Math.sin(yaw),speed:this.speed,yaw}
+      }
+      if(!ski.speed)return ski
+      const {x,z,yaw,speed}=ski
+      const grade=this.h.grade(x),cos=1/Math.hypot(1,grade)
+      const travel=speed*dt
+      const edge=first?.63:1.04
+      const brake=g*(edge+.24*Math.abs(Math.sin(yaw))+grade*cos)+.005*speed**2
+      return {x:x+travel*cos,z:z+side*travel*.14*Math.exp(-.6*(t-.07)),
+        yaw:yaw+side*travel*(first?.034:.092)*Math.exp(-t),
+        speed:Math.max(0,speed-dt*brake)}
+    })
+  }
   tick(dt = step) {
     const h = this.h
     if (this.phase === 'ready' || this.phase === 'result') return
@@ -409,7 +436,8 @@ export class Jump {
       this.speed = Math.max(0, this.speed + dt*(-g*m/Math.hypot(1,m)-brake-.004*this.speed**2))
       this.x += this.speed*dt / Math.hypot(1,h.grade(this.x))
       this.y = h.ground(this.x)
-      if(this.speed===0) this.stopped+=dt
+      if(this.fallen)this.slideAfterFall(dt)
+      if(this.speed===0 && !this.looseSkis.some(s=>s?.speed)) this.stopped+=dt
       if(this.stopped>.5) this.phase='result'
     }
   }

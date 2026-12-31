@@ -117,8 +117,18 @@ export class Athlete extends T.Group {
       const thigh=joint('Thigh'),knee=joint('Shin'),foot=joint('Foot'),ski=joint('Binding')
       const blades=bone(s<0?'SkiL':'SkiR').children.filter(m=>m.isSkinnedMesh)
       blades.forEach(prepareSki)
+      // The boot toe normally flexes against the binding. Once released
+      // those vertices must follow the foot, or they stretch after the ski.
+      const boots=bone(s<0?'BootL':'BootR').children.filter(m=>m.isSkinnedMesh).map(mesh=>{
+        const attached=mesh.geometry,free=attached.clone()
+        const indices=free.attributes.skinIndex.array
+        const binding=mesh.skeleton.bones.indexOf(ski)
+        const ankle=mesh.skeleton.bones.indexOf(foot)
+        for(let i=0;i<indices.length;i++)if(indices[i]===binding)indices[i]=ankle
+        return {mesh,attached,free}
+      })
       const upper=point(knee).sub(point(thigh)),lower=point(foot).sub(point(knee))
-      return {s,thigh,knee,foot,ski,blades,arm:joint('UpperArm'),armRest:joint('UpperArm').position.clone(),elbow:joint('Forearm'),hand:joint('Hand'),
+      return {s,thigh,knee,foot,ski,pinRest:ski.position.clone(),boots,blades,arm:joint('UpperArm'),armRest:joint('UpperArm').position.clone(),elbow:joint('Forearm'),hand:joint('Hand'),
         upper,lower,a:upper.length(),b:lower.length(),toe:point(ski).sub(point(foot)),
         thighRest:orientation(thigh),shinRest:orientation(knee),
         footRest:orientation(foot),skiRest:orientation(ski)}
@@ -376,10 +386,47 @@ export class Athlete extends T.Group {
     }
   }
 
+  slide(j,p){
+    // Work in the slope plane. The hips carry the turn, shoulders and
+    // limbs lag behind it. Distance stops accumulating when the body stops.
+    const d=j.slideDistance
+    const seed=j.motionSeed??0
+    const side=Math.abs(j.balance)>.08?Math.sign(j.balance):Math.cos(seed)>0?1:-1
+    const spin=side*(1.9+.45*Math.sin(seed)+.45*j.hardness)*(1-Math.exp(-d/16))
+    const drag=(1-Math.exp(-d/2))*Math.exp(-d/23)
+    const pivot=point(this.body)
+    pivot.z+=side*.54*(1-Math.exp(-d/14))
+    move(this.body,pivot)
+    rotate(this.spine,turn(Y,-side*.35*drag))
+    for(const leg of this.limbs){
+      const swing=Math.sin(.48*d+leg.s)*drag
+      rotate(leg.arm,turn(Y,-leg.s*(.65*drag+.2*swing)))
+      rotate(leg.elbow,turn(Y,-leg.s*.36*drag))
+      rotate(leg.knee,turn(Z,(j.missedLanding?-1:1)*(.46*drag+.17*swing)))
+      rotate(leg.foot,turn(Z,.32*drag))
+    }
+    rotate(this.body,turn(Y,spin))
+    // Binding bones are children of the boots. Override their transforms
+    // after moving the body so each blade follows its own patch of snow.
+    j.looseSkis.forEach((ski,i)=>{
+      if(!ski)return
+      const leg=this.limbs[i]
+      const pos=V(ski.x-j.x,j.h.ground(ski.x)-j.y,ski.z).applyAxisAngle(Z,-p.pitch)
+      pos.y+=.032
+      move(leg.ski,pos)
+      const pitch=Math.atan(j.h.grade(ski.x))-p.pitch
+      orient(leg.ski,turn(Z,pitch).multiply(turn(Y,-ski.yaw)).multiply(leg.skiRest))
+    })
+  }
+
   pose(j,firstPerson=false) {
     const p=posture(j)
     this.position.set(0,0,0)
     this.rotation.set(0,0,0)
+    this.limbs.forEach((leg,i)=>{
+      leg.ski.position.copy(leg.pinRest)
+      for(const {mesh,attached,free} of leg.boots)mesh.geometry=j.looseSkis?.[i]?free:attached
+    })
     this.sample(p)
     for(const leg of this.limbs)leg.arm.position.copy(leg.armRest)
     for(const leg of this.limbs){
@@ -412,6 +459,7 @@ export class Athlete extends T.Group {
       for(const {arm} of this.limbs)move(arm,point(arm).add(lift))
     }
     if(p.landing)this.land(j,p)
+    if(j.fallen)this.slide(j,p)
     this.helmet.visible=this.suit.visible=!firstPerson
     // Bank around the longitudinal ski axis even when the boots pitch up.
     this.rotation.set(p.roll,0,p.boot,'ZXY')
