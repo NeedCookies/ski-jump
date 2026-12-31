@@ -287,11 +287,14 @@ test('Fly 5 — на К-90 после 60 м обе лыжи выше гориз�
   }
 })
 
-test('Потеря равновесия и пропуск посадки — опора на две лыжи и выкат до равнины',()=>{
+test('Посадка на две лыжи и потеря равновесия с выкатом до равнины',()=>{
   for(const k of hills)for(const [dx,dy,click] of [[0,0,false],[220,-190,false],[-210,90,true]]){
     const j=attempt(k,.16,dx,dy,1.2,1)
     while(j.phase==='air'){
-      if(click&&j.untilLand<.27)j.press('right')
+      if(j.untilLand<.27){
+        j.press('right')
+        if(!click)j.press('left')
+      }
       j.tick()
     }
     if(dx!==0)assert.ok(j.unstable)

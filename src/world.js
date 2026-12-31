@@ -51,7 +51,9 @@ export function followCamera(camera,j,mode,aspect) {
     // Reduce perspective tilt of the near ski in the side view.
     const glide=flight*(1-T.MathUtils.smoothstep(j.runout,0,.65))
     eye=V(x+.78,y+1.01-.60*glide,3.42*scale)
-    aim=V(x+.56,y+.28+.34*stop,0)
+    // Keep the outstretched hands above the landing message on a fall.
+    const dive=j.missedLanding?T.MathUtils.smoothstep(j.runout,0,.42):0
+    aim=V(x+.56+.15*dive,y+.28+.34*stop-dive*(.27+.34*stop+.60*incline),0)
     // On narrow screens widen the lens instead of backing into the bank.
     camera.fov=portrait && h.k===50?2*Math.atan(Math.tan(27*Math.PI/180)/aspect)*180/Math.PI:
       portrait?54:49+2*stop

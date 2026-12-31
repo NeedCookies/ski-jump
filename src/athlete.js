@@ -287,7 +287,7 @@ export class Athlete extends T.Group {
   }
 
   land(j,p){
-    const {landing,telemark,stand,fall,plough,edging,pressure,crossing,flex,pitch}=p
+    const {landing,telemark,stand,fall,dive,reach,plough,edging,pressure,crossing,flex,pitch}=p
     const tilt=-pitch
     // Start from the actual flying bindings. A direct blend of local knee
     // rotations would sweep the skis backwards through the snow.
@@ -302,7 +302,7 @@ export class Athlete extends T.Group {
       const wedge=edging*(1+(front?-1:1)*.34*(1-plough))
       const z=leg.s*(.145-.017*telemark+.23*wedge+.036*slip)
       const yaw=turn(Y,leg.s*(.15*crossing+.16*wedge-(front?0:.036*p.wobble)))
-      const heel=turn(Z,front?0:-T.MathUtils.degToRad(20)*stride)
+      const heel=turn(Z,-T.MathUtils.degToRad(20)*(front?dive:stride+dive))
       const pin=V(.199,.032,0).applyQuaternion(yaw).add(V(x,0,z))
       const blade=orientation(leg.ski).multiply(leg.skiRest.clone().invert()).slerp(yaw,landing+(front?.16:-.16)*telemark*(1-landing))
       const boot=orientation(leg.foot).multiply(leg.footRest.clone().invert()).slerp(yaw.multiply(heel),landing)
@@ -312,6 +312,17 @@ export class Athlete extends T.Group {
     this.body.quaternion.slerp(this.clips.telemark.rotation[this.bones.indexOf(this.body)],landing)
     const target=V(-.19*tilt-.06*(1-telemark)-.065*flex+.017*p.extraLoad-.045*pressure,
       .79+.156*stand-.123*flex-.032*edging-.067*pressure,0)
+    if(reach){
+      const pivot=feet.find(f=>f.front).ankle
+      const axis=V(pivot.x,pivot.y,0)
+      target.sub(axis).applyAxisAngle(Z,-.66*reach*(1-telemark)).add(axis)
+    }
+    // Roll over the boots before stretching out along the snow.
+    if(dive){
+      target.lerp(V(.94,.13,0),dive)
+      target.x+=.11*Math.sin(Math.PI*dive)
+      target.y+=.12*Math.sin(Math.PI*dive)
+    }
     if(fall)target.lerp(V(-.61,.14,0),fall)
     // Swing around the leading ankle. A straight line cuts across the arc,
     // folding the knee in midair and extending it again before touchdown.
@@ -339,10 +350,19 @@ export class Athlete extends T.Group {
       if(d>reach)centre.lerp(V(ankle.x,ankle.y,0),1-reach/d)
     }
     move(this.body,centre)
-    rotate(this.spine,turn(Z,mix(tilt*.83-.14*flex-p.forwardLean-.14*p.recovery+.18*stand-.09*edging-.14*pressure,1.65,fall)*landing))
+    const upright=tilt*.83-.14*flex-p.forwardLean-.14*p.recovery+.18*stand-.09*edging-.14*pressure
+    const torso=mix(upright,mix(tilt-1.14,-1.44,dive),reach)
+    rotate(this.spine,turn(Z,mix(torso,1.65,fall)*landing))
     rotate(this.spine,turn(X,j.frontFoot*((.04+.06*flex)*telemark+.12*fall)))
     for(const {leg,ankle,boot,blade} of feet){
       this.plant(leg,ankle,boot,blade)
+      if(dive){
+        for(const [joint,end,down] of [[leg.arm,leg.elbow,.38],[leg.elbow,leg.hand,.16]]){
+          const from=point(end).sub(point(joint)).normalize()
+          const to=V(1,-down,leg.s*.26).normalize()
+          rotate(joint,Q().slerp(Q().setFromUnitVectors(from,to),dive))
+        }
+      }
       if(plough){
         rotate(leg.arm,turn(X,leg.s*.22*plough))
         rotate(leg.arm,turn(Z,.08*edging))

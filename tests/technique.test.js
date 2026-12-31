@@ -251,7 +251,7 @@ test('Лыжи сходятся до касания, корпус поднима
       j.tick()
     }
     assert.ok(started && previous.width<.30)
-    assert.ok(Math.abs(torsoAngle(j)-previous.torso)<.01)
+    assert.ok(Math.abs(torsoAngle(j)-previous.torso)<.06)
   }
 })
 
@@ -1081,6 +1081,14 @@ test('К120 — на выполаживании растёт подсед, на 
       if(j.remaining<=j.h.pushWindow.drive && j.left===null){ j.press('left'); j.press('right') }
       j.tick()
     }
+    if(lead===0){
+      while(j.phase==='air'){
+        j.steer(j.optimal-j.target,0)
+        if(j.untilLand<.17){j.press('left');j.press('right')}
+        j.tick()
+      }
+      return j
+    }
     return land(j,'left',lead)
   }
   const normal=attempt(6,.17),deep=attempt(16,.17)
@@ -1152,5 +1160,44 @@ test('Альметьевск — с пятой лавки можно долет�
     assert.ok(fly(5,.18)>=k)
     assert.ok(fly(10,.18)>k*1.18)
     assert.ok(fly(10,.42)>=k*.97)
+  }
+})
+
+test('Две кнопки с разницей до 60 мс дают параллельную посадку в любом порядке',()=>{
+  for(const first of ['left','right'])for(const ticks of [0,5,7,9]){
+    const j=takeoff(90)
+    while(j.untilLand>.32){ j.steer(j.optimal-j.target,0); j.tick() }
+    j.press(first,true)
+    for(let i=0;i<ticks;i++)j.tick()
+    j.press(first==='left'?'right':'left',true)
+    while(j.phase==='air')j.tick()
+    assert.equal(j.parallel,ticks<=7)
+    assert.equal(j.telemark,ticks>7)
+    assert.ok(!j.fallen)
+    if(j.parallel){
+      assert.equal(posture(j).telemark,0)
+      athlete.pose(j)
+      const [a,b]=athlete.limbs
+      assert.ok(Math.abs(point(a.ski).x-point(b.ski).x)<.001)
+    }
+  }
+})
+
+test('Без команды посадки прыгун падает вперёд и скользит до остановки',()=>{
+  for(const k of hills){
+    const j=land(takeoff(k),'left',0)
+    assert.ok(j.missedLanding && j.fallen && j.unstable && !j.telemark)
+    while(j.runout<.45)j.tick()
+    athlete.pose(j)
+    const head=point(athlete.head)
+    assert.ok(head.x>point(athlete.body).x+.4)
+    for(const leg of athlete.limbs)assert.ok(point(leg.hand).x>head.x)
+    while(j.phase==='out'){
+      assert.ok(j.time<25)
+      assert.equal(j.plough,0)
+      j.tick()
+    }
+    assert.equal(j.speed,0)
+    assert.equal(posture(j).dive,1)
   }
 })

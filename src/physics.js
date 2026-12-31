@@ -106,7 +106,7 @@ export class Jump {
     this.skiRate=this.opening=this.openRate=this.gust=0
     this.bottomTime = this.brakeTime = this.stopped = this.hardness = this.crossing = 0
     this.landingLoad = 0
-    this.fallen = false
+    this.fallen = this.missedLanding = this.parallel = false
     this.lowLanding = this.highLanding = 0
     this.phase = 'ready'
     this.x = hill.startX
@@ -191,7 +191,15 @@ export class Jump {
         this.takeoffAt=Math.min(end,(this.takeoffAt??end)+.05)
       }
     }
-    else if (this.phase === 'air' && this.air > .22 && this.landing === null && this.untilLand<.62) {
+    else if (this.phase === 'air' && this.air > .22 && this.untilLand<.62) {
+      // Mouse buttons arrive separately even when pressed together.
+      if(this.landing!==null){
+        if(!this.parallel && this.air-this.landing<=.06 && this.frontFoot!==(side==='left'?-1:1)){
+          this.parallel=true
+          this.pairDelay=this.air-this.landing
+        }
+        return
+      }
       this.landing=this.air
       // Height relative to this hill's approach speed. A click close to
       // the snow should not add load even on a very slow approach.
@@ -375,10 +383,11 @@ export class Jump {
         const lead = this.landing === null ? 0 : this.air-this.landing
         // Compare normal impact energy with the stance's absorption budget.
         // On flatter snow more of the descent goes into the impact.
-        const split=lead>=.07
+        this.missedLanding=this.landing===null
+        const split=!this.parallel && lead>=.07
         const limit=(split?9.8:11.6)*(1-.16*clamp(Math.abs(this.balance)))
         this.landingLoad=(this.impact/limit)**2
-        this.fallen=this.landingLoad>1
+        this.fallen=this.missedLanding || this.landingLoad>1
         this.unstable=this.fallen || Math.abs(this.balance)>.50 || Math.abs(this.error)>.77
         this.telemark=!this.unstable && split
         // A controlled low approach is intentional. Keep the late penalty

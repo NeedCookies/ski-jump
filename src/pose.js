@@ -33,20 +33,23 @@ export function posture(j) {
   const slope=Math.atan(j.h.grade(j.x)), table=Math.atan(j.h.runGrade(j.x))
   const t=j.air
   const toContact=running?Infinity:out?-j.runout:j.untilLand
-  const fall=j.fallen?smooth((j.runout-.09)/.40):0
+  const dive=j.missedLanding?smooth(j.runout/.38):0
+  const fall=j.fallen&&!j.missedLanding?smooth((j.runout-.09)/.40):0
   const stand=j.fallen?0:smooth((j.bottomTime-.055)/.39)
   const plough=j.plough
   const edging=j.edging,pressure=plough*smooth(j.speed/24)
-  // Re-estimate the approach each frame. A late click joins the automatic
-  // flare already in progress, without restarting it or rushing the split.
+  // The skis align with the snow, but only a landing input opens the torso.
   const elapsed=j.landing===null?0:t-j.landing+(j.telemark?j.runout:0)
+  const sinceClick=j.landing===null?0:t-j.landing+j.runout
+  const reach=1-smooth(sinceClick/.30)
   // Finish a low split on the snow instead of rushing it before contact.
   const low=j.lowLanding??0
   const approach=elapsed/Math.max(.22+.09*low,elapsed+Math.max(0,toContact))
   const close=1-smooth((toContact-.08)/.40)*(1-smooth(approach*1.35))
   const arms=1-smooth((toContact-.035)/.39)*(1-smooth(approach*1.12))
-  const split=smooth(approach)
-  const landing=Math.max(1-smooth(toContact/.36),split)
+  const split=j.parallel ? smooth(Math.min(approach,j.pairDelay/.22))*
+    (1-smooth((sinceClick-j.pairDelay)/.06)) : smooth(approach)
+  const landing=Math.max(1-smooth(toContact/.36),smooth(approach))
   const telemark=split*(out&&!j.telemark?1-smooth(j.runout/.24):1-stand)
   const high=j.telemark?j.highLanding:0
   // At contact the body is still moving down. The legs arrest that
@@ -134,6 +137,6 @@ export function posture(j) {
   const rightSweep=sweep(variant>=7?lag:0)
   const elbow=Math.PI/18*Math.sin(Math.PI*stroke)**2
   const spread=j.halfV*(13*Math.PI/180/.267)*(1-.68*close)
-  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,shoulderLift,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,fall,telemark,flex,
+  return {frame,flight,correction,gap,twist,transfer,flexion,releasePitch,pitch,boot,ski,hinge,shoulderLift,leftSweep,rightSweep,elbow,spread,roll,lean,load,seat,rise,landing,stand,fall,dive,reach,telemark,flex,
     plough,edging,pressure,crossing,arms,recovery,forwardLean,close,extraLoad,wobble,drift,slip}
 }
