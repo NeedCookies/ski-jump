@@ -15,7 +15,7 @@ const styles=output.filter(item=>item.fileName.endsWith('.css'))
 if(scripts.length!==1 || scripts[0].imports.length || scripts[0].dynamicImports.length || styles.length!==1)
   throw new Error('Expected one script and one stylesheet')
 const assets=new Map()
-for(const file of ['flight.png','hills.png','training.png','valley.png','tagil.png','mark.svg']) {
+for(const file of ['k50-start.png','hills.png','training.png','valley.png','tagil.png','mark.svg']) {
   const format=file.endsWith('.svg')?'svg+xml':'png'
   const data=await readFile('public/'+file,'base64')
   assets.set('/'+file,'data:image/'+format+';base64,'+data)

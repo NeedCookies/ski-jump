@@ -1,10 +1,10 @@
 # Иллюстрации и панорама
 
-Изображения созданы встроенным ImageGen. Это художественные виды для игры. Они не являются архивными фотографиями или документальными панорамами Альметьевска.
+## public/k50-start.png
 
-## public/flight.png
+Обложка меню для всех городов — кадр на 6,72 с из видео владельца проекта `references/k-50-head.mp4`. На снимке разгон К50 в Альметьевске. Кадрирование задаёт `.venue img` в `src/menu.css`.
 
-Use case: ads-marketing. Create a full bleed cinematic high-end photorealistic sports video game key art panorama, landscape 2048x1152. NO typography, no watermark, no UI. One adult ski jumping competitor suspended mid flight above the wintry pine forest of the gentle snow-covered hills in Tatarstan. Very dynamic close telephoto view, from side and a little in front and below, the jumper travels to the RIGHT, body stretched forward nearly horizontal, chin thrust forward, hands straight back tight by sides, skis in the classic long V fly position with tips tilted up to the right, two long separate skis below the body. Entire figure contained on RIGHT side of image: white helmet with black details and reflective orange gold goggles at x=82% y=29%, boots around x=58% y=50%, striking bright orange-red skis going diagonally from lower middle to upper right edge. Wearing a saturated vermilion red-orange textured skijumping suit with deep midnight navy side panels, white race bib with simple black number 24, dark gloves, white ski boots. Beautiful sharply detailed believable professional sports photography, powerful, clean and breathtaking. Illuminated from upper right by winter sunshine with golden rim light, subtle glints of snow crystals blowing past in the air. Soft white clouds in ice-blue sky behind the athlete, sunlit hazy layered hills with fir trees covered in snow and a curving snow-covered landing hill in valley, tall floodlights and distant ski jumping tower on snowy hillside on LEFT. Left 43 percent is quiet atmospheric darker blue shaded landscape for future lettering. Bottom quarter shows blue shadows on snowy pines. Deep rich cold blue color grade and contrast with warm sun, natural light and soft motion in distant background, premium AAA winter sports poster. Absolutely no poles, no text or brand logos.
+Остальные иллюстрации ниже созданы в ImageGen.
 
 ## public/hills.png
 
