@@ -332,7 +332,13 @@ export class Jump {
       const glide=smooth((this.air-.14)/.55)*smooth((-path-.12)/.43)
       const windTrim=h.glideSpeed ? .007*this.liftFactor**6 : .015-.005*speedFactor
       const liftScale=1-.14*this.quality+form*(.317-.042*speedFactor-windTrim*this.wind)*glide
-      const efficiency=h.glideSpeed?this.liftFactor*(1+.068*glide*form):1
+      let efficiency=h.glideSpeed?this.liftFactor*(1+.068*glide*form):1
+      if(h.retro){
+        // Build support after takeoff on the slower Almet inruns.
+        // Taper it with speed so the highest gate still has a low arc.
+        const support=.29-.19*smooth((this.vx-17)/4)
+        efficiency+=support*form*smooth((this.air-.48)/.85)
+      }
       const lift = efficiency*liftScale*(.0015 + .0065*area*form / (1+.012*Math.max(h.k-50,0))) * v * (1-.64*flare)
       const drag = (.0078 - .0055*form + .008*flare + .0007*(area-1)) * v
       this.vx += (-dx*drag - dy*lift)*dt

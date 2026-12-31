@@ -1130,3 +1130,26 @@ test('К90 — колени уходят назад до отрыва, лыжи 
   while(j.air<.71)j.tick()
   assert.equal(posture(j).flight,1)
 })
+
+test('Альметьевск — с пятой лавки можно долететь до К70 и К90 в штиль',()=>{
+  for(const k of [70,90]){
+    function fly(gate,lead){
+      const j=new Jump(new Hill(k,'almet',gate),0,1)
+      j.start()
+      while(j.phase==='run'){
+        if(j.remaining<=lead && j.left===null){j.press('left');j.press('right')}
+        j.tick()
+      }
+      j.pointer(0,(j.optimal-j.target)/.006)
+      while(j.phase==='air'){
+        if(j.air>.45 && j.untilLand>.5)j.pointer(0,.32)
+        if(j.untilLand<.27)j.press('left')
+        j.tick()
+      }
+      return j.distance
+    }
+    assert.ok(fly(5,.18)>=k)
+    assert.ok(fly(10,.18)>k*1.18)
+    assert.ok(fly(10,.42)>=k*.97)
+  }
+})
